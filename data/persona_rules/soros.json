@@ -1,0 +1,22 @@
+{
+  "skill_id": "soros",
+  "version": "0.1",
+  "approved_for_live": false,
+  "rules": [
+    {
+      "category": "indicator",
+      "text": "价格会反过来影响基本面：找出股价上涨与基本面相互强化的环节，例如高股价让公司能低成本融资或收购，从而推高业绩",
+      "source": "《金融炼金术》（The Alchemy of Finance）；《索罗斯谈索罗斯》"
+    },
+    {
+      "category": "threshold",
+      "text": "繁荣与萧条的过程：自我强化阶段可以顺势参与；一旦认出它不可持续，就退出或反向",
+      "source": "《金融炼金术》（The Alchemy of Finance）"
+    },
+    {
+      "category": "exit",
+      "text": "始终假设自己的判断有缺陷并主动寻找缺陷；找到了就退出，不等价格证实",
+      "source": "《金融炼金术》（The Alchemy of Finance）（可错性）"
+    }
+  ]
+}

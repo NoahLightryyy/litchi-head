@@ -1,0 +1,130 @@
+"""大师决策规则线上加载（AP-001）单元测试"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import src.agents.persona_rules as persona_rules
+from src.agents.master_agent import MasterAgent
+from src.agents.persona_eval import MasterRules
+from src.agents.persona_rules import RULES_PROMPT_HEADER, load_live_rules, with_rules
+
+
+def write_rules(directory: Path, skill_id: str = "buffett", **overrides: object) -> Path:
+    payload: dict[str, object] = {
+        "skill_id": skill_id,
+        "version": "9.9",
+        "approved_for_live": True,
+        "rules": [
+            {"category": "veto", "text": "看不懂的业务一律不买", "source": "1996 年致股东信"},
+            {"category": "exit", "text": "对管理层失去信心即卖出", "source": "2014 年致股东信"},
+        ],
+    }
+    payload.update(overrides)
+    path = directory / f"{skill_id}.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+class TestLoadLiveRules:
+    def test_approved_rules_are_loaded(self, tmp_path):
+        write_rules(tmp_path)
+        rules = load_live_rules("buffett", tmp_path)
+        assert rules is not None
+        assert rules.version == "9.9"
+
+    def test_missing_file_returns_none(self, tmp_path):
+        assert load_live_rules("buffett", tmp_path) is None
+
+    def test_unapproved_rules_are_not_used(self, tmp_path):
+        write_rules(tmp_path, approved_for_live=False)
+        assert load_live_rules("buffett", tmp_path) is None
+
+    def test_approval_defaults_to_false(self, tmp_path):
+        path = write_rules(tmp_path)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        del payload["approved_for_live"]
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        assert load_live_rules("buffett", tmp_path) is None
+
+    def test_broken_json_is_logged_and_ignored(self, tmp_path, caplog):
+        (tmp_path / "buffett.json").write_text("{ 不是 json", encoding="utf-8")
+        with caplog.at_level("ERROR"):
+            assert load_live_rules("buffett", tmp_path) is None
+        assert "无法读取" in caplog.text
+
+    def test_invalid_schema_is_logged_and_ignored(self, tmp_path, caplog):
+        write_rules(tmp_path, rules=[{"category": "veto", "text": "无出处", "source": " "}])
+        with caplog.at_level("ERROR"):
+            assert load_live_rules("buffett", tmp_path) is None
+        assert "无法读取" in caplog.text
+
+    def test_skill_id_mismatch_is_logged_and_ignored(self, tmp_path, caplog):
+        path = write_rules(tmp_path, skill_id="graham")
+        path.rename(tmp_path / "buffett.json")
+        with caplog.at_level("ERROR"):
+            assert load_live_rules("buffett", tmp_path) is None
+        assert "不一致" in caplog.text
+
+    def test_empty_rule_list_is_logged_and_ignored(self, tmp_path, caplog):
+        write_rules(tmp_path, rules=[])
+        with caplog.at_level("ERROR"):
+            assert load_live_rules("buffett", tmp_path) is None
+        assert "没有任何规则" in caplog.text
+
+
+class TestWithRules:
+    def test_no_rules_leaves_prompt_untouched(self):
+        assert with_rules("你是巴菲特。", None) == "你是巴菲特。"
+
+    def test_rules_are_appended_without_sources(self, tmp_path):
+        write_rules(tmp_path)
+        prompt = with_rules("你是巴菲特。", load_live_rules("buffett", tmp_path))
+        assert prompt.startswith("你是巴菲特。")
+        assert RULES_PROMPT_HEADER in prompt
+        assert "看不懂的业务一律不买" in prompt
+        assert "对管理层失去信心即卖出" in prompt
+        assert "致股东信" not in prompt
+
+
+class TestMasterAgentUsesRules:
+    def test_default_test_environment_has_no_rules(self, buffet_lite):
+        agent = MasterAgent(skill=buffet_lite)
+        assert agent.rules is None
+        assert agent.get_system_prompt() == buffet_lite.system_prompt
+
+    def test_approved_rules_enter_system_prompt(self, buffet_lite, tmp_path, monkeypatch):
+        write_rules(tmp_path)
+        monkeypatch.setattr(persona_rules, "RULES_DIR", tmp_path)
+        agent = MasterAgent(skill=buffet_lite)
+        assert agent.rules is not None
+        prompt = agent.get_system_prompt()
+        assert buffet_lite.system_prompt in prompt
+        assert "看不懂的业务一律不买" in prompt
+
+    def test_unapproved_rules_do_not_enter_system_prompt(
+        self, buffet_lite, tmp_path, monkeypatch
+    ):
+        write_rules(tmp_path, approved_for_live=False)
+        monkeypatch.setattr(persona_rules, "RULES_DIR", tmp_path)
+        agent = MasterAgent(skill=buffet_lite)
+        assert agent.get_system_prompt() == buffet_lite.system_prompt
+
+    def test_other_master_is_unaffected(self, munger_lite, tmp_path, monkeypatch):
+        write_rules(tmp_path)
+        monkeypatch.setattr(persona_rules, "RULES_DIR", tmp_path)
+        agent = MasterAgent(skill=munger_lite)
+        assert agent.rules is None
+
+
+REPO_RULES_DIR = Path(__file__).resolve().parents[2] / "data" / "persona_rules"
+
+
+class TestRepositoryRuleFiles:
+    @pytest.mark.parametrize("path", sorted(REPO_RULES_DIR.glob("*.json")), ids=lambda p: p.stem)
+    def test_rule_file_is_valid(self, path):
+        rules = MasterRules.model_validate(json.loads(path.read_text(encoding="utf-8")))
+        assert rules.skill_id == path.stem
+        assert rules.rules
+        assert rules.as_prompt_text()

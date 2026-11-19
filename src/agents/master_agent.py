@@ -32,6 +32,7 @@ from typing import Any, cast
 from pydantic import BaseModel, Field
 
 from src.agents.base import AgentContext, AgentResult, BaseAgent
+from src.agents.persona_rules import load_live_rules, with_rules
 from src.debate.research_scope import HorizonOpinion, scope_prompt
 from src.memory.knowledge_base import DEFAULT_BASE_PATH, KnowledgeBase
 from src.memory.skill_disk import MasterSkill, SkillDisk
@@ -118,6 +119,9 @@ class MasterAgent(BaseAgent):
             msg = "必须提供 skill（MasterSkill）或 skill_id（从 SkillDisk 加载）"
             raise ValueError(msg)
 
+        # 已批准上线的决策规则（AP-001）；没有或未批准时为 None，沿用原有人设
+        self.rules = load_live_rules(self.skill.skill_id)
+
         self.knowledge_base = KnowledgeBase(base_path=knowledge_base_path)
         self.knowledge_base.load()
 
@@ -128,8 +132,8 @@ class MasterAgent(BaseAgent):
         return []
 
     def get_system_prompt(self) -> str:
-        """返回当前大师的系统提示词"""
-        return self.skill.system_prompt
+        """返回当前大师的系统提示词：人设，加上已批准上线的决策规则（如有）"""
+        return with_rules(self.skill.system_prompt, self.rules)
 
     async def run(self, ctx: AgentContext) -> AgentResult:
         """执行一次大师问答
@@ -263,6 +267,7 @@ class MasterAgent(BaseAgent):
                 "answer": answer_text,
                 "skill_id": self.skill.skill_id,
                 "skill_name": self.skill.name,
+                "rules_version": self.rules.version if self.rules else None,
                 "knowledge_sources": (
                     [r["source"] for r in knowledge_results] if has_knowledge else []
                 ),

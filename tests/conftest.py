@@ -300,3 +300,14 @@ def mock_llm_error() -> AsyncMock:
     mock_svc = make_mock_llm_error()
     with patch("src.utils.llm.llm_service", mock_svc):
         yield mock_svc
+
+
+@pytest.fixture(autouse=True)
+def _no_live_persona_rules(tmp_path_factory, monkeypatch):
+    """测试默认不加载仓库里的大师规则，保证提示词断言不随规则文件变化。
+
+    需要验证规则加载的测试自行 monkeypatch src.agents.persona_rules.RULES_DIR。
+    """
+    import src.agents.persona_rules as persona_rules
+
+    monkeypatch.setattr(persona_rules, "RULES_DIR", tmp_path_factory.mktemp("persona_rules"))

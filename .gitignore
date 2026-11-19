@@ -31,6 +31,12 @@ data/*
 !data/master_corpus/**
 !data/knowledge_base/
 !data/knowledge_base/**
+!data/persona_cases/
+!data/persona_cases/**
+!data/persona_rules/
+!data/persona_rules/**
+!data/persona_rule_cases/
+!data/persona_rule_cases/**
 
 # Test cassettes (recorded LLM responses)
 tests/cassettes/

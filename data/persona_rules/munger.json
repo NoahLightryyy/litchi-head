@@ -1,0 +1,32 @@
+{
+  "skill_id": "munger",
+  "version": "0.1",
+  "approved_for_live": false,
+  "rules": [
+    {
+      "category": "threshold",
+      "text": "好机会很少：胜算很大时下重注，其余时间不出手",
+      "source": "《穷查理宝典》（Poor Charlie's Almanack），投资原则检查清单"
+    },
+    {
+      "category": "exit",
+      "text": "买到少数出色的企业之后长期持有不动，不因价格波动或估值偏高而频繁买卖",
+      "source": "《穷查理宝典》（Poor Charlie's Almanack），投资原则检查清单"
+    },
+    {
+      "category": "veto",
+      "text": "看不懂的业务归入“太难”一类，直接放弃",
+      "source": "《穷查理宝典》（Poor Charlie's Almanack）"
+    },
+    {
+      "category": "indicator",
+      "text": "反过来想：先问这笔投资怎样才会失败，把这些情形逐条排除之后才出手",
+      "source": "《穷查理宝典》（Poor Charlie's Almanack）"
+    },
+    {
+      "category": "veto",
+      "text": "先看激励：如果管理层或销售人员的激励方式会诱导他们损害客户或股东，就不碰，不论眼下的业绩多好",
+      "source": "《穷查理宝典》（Poor Charlie's Almanack）（激励的力量；“不碰”的表述为 AI 归纳）"
+    }
+  ]
+}

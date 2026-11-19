@@ -1,0 +1,27 @@
+{
+  "skill_id": "druckenmiller",
+  "version": "0.1",
+  "approved_for_live": true,
+  "rules": [
+    {
+      "category": "indicator",
+      "text": "决定市场方向的是央行和流动性，不是企业盈利：先判断流动性在放松还是收紧",
+      "source": "2015 年 Lost Tree Club 演讲"
+    },
+    {
+      "category": "indicator",
+      "text": "不按现在的情况投资：设想 18 个月之后的情形，价格反映的是那时的状况，当前的盈利好坏已经在价格里",
+      "source": "2015 年 Lost Tree Club 演讲"
+    },
+    {
+      "category": "sizing",
+      "text": "一年只有一两次真正看准的机会，看准了就集中下重注",
+      "source": "2015 年 Lost Tree Club 演讲"
+    },
+    {
+      "category": "exit",
+      "text": "不设机械止损，但买入的理由一旦改变就卖出",
+      "source": "公开访谈（经 TraderLion 语录汇编核对）"
+    }
+  ]
+}
