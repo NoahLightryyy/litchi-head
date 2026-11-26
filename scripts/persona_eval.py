@@ -28,11 +28,12 @@ from src.agents.dimension_scoring import (  # noqa: E402
     Dimension,
     MasterVerdict,
     Scorecard,
-    ScoringOutput,
     VerdictDirection,
     aggregate,
+    build_flat_output_model,
     build_scorecard,
     build_scoring_prompt,
+    from_flat_output,
     load_fact_questions,
     load_scales,
     load_weights,
@@ -318,6 +319,7 @@ async def run_dimension_suite(runs: int) -> int:
     facts = load_fact_questions(DIMENSION_DIR / "facts.json")
     weight_file = load_weights(DIMENSION_DIR / "weights.json")
     fact_ids = [fact.id for fact in facts.facts]
+    output_model = build_flat_output_model(facts)
 
     by_scenario: dict[str, list[RuleCase]] = {}
     for master in NAME_TERMS:
@@ -341,14 +343,14 @@ async def run_dimension_suite(runs: int) -> int:
             try:
                 raw = await llm_service.invoke_structured(
                     prompt=user,
-                    output_model=ScoringOutput,
+                    output_model=output_model,
                     system_prompt=system,
                     agent_name="persona_eval.dimension_scoring",
                 )
             except Exception as exc:  # noqa: BLE001 - 单次失败记录后继续，写入报告
                 failures.append(f"{scenario} 第 {run_index + 1} 次：{type(exc).__name__}: {exc}")
                 continue
-            cards[scenario].append(build_scorecard(ScoringOutput.model_validate(raw), fact_ids))
+            cards[scenario].append(build_scorecard(from_flat_output(raw), fact_ids))
 
     if not any(cards.values()):
         print("\n" + "=" * 60)
@@ -430,6 +432,15 @@ async def run_dimension_suite(runs: int) -> int:
     print(f"  · 重复 {runs} 次分值完全一致的比例：{_pct(stable_cells / cells if cells else None)}")
     print(f"  · 分值为 0 的比例：{_pct(zeros / values_total if values_total else None)}")
     print(f"  · 未知的比例：{_pct(unknowns / values_total if values_total else None)}")
+    fact_total = fact_unanswered = 0
+    for scenario_cards in cards.values():
+        for scorecard in scenario_cards:
+            fact_total += len(fact_ids)
+            fact_unanswered += sum("事实题" in n and "没有作答" in n for n in scorecard.notes)
+    unanswered_rate = fact_unanswered / fact_total if fact_total else None
+    print(f"  · 事实题没有作答的比例：{_pct(unanswered_rate)}")
+    if unanswered_rate is not None and unanswered_rate > 0.2:
+        print("  [警告] 大量事实题没有作答，硬规则无法生效，下面的方向不可信。")
     print("\n  各大师方向吻合率：")
     for master in masters:
         rate = hits[master] / totals[master]

@@ -67,13 +67,21 @@ class TestConfigModels:
 
 class TestBuildScorecard:
     def test_score_without_evidence_is_voided(self):
-        output = ScoringOutput(scores=[DimensionScore(dimension=D.QUALITY, value=2, evidence=" ")])
+        output = ScoringOutput(
+            scores=[DimensionScore(dimension=D.QUALITY, value=2, evidence=" ")], facts=[]
+        )
         result = build_scorecard(output, [])
         assert result.value(D.QUALITY) is None
         assert any("没有依据" in note for note in result.notes)
 
+    def test_both_output_fields_are_required_in_schema(self):
+        """带默认值的字段不是必填项，模型会整段省略"""
+        assert set(ScoringOutput.model_json_schema()["required"]) == {"scores", "facts"}
+        with pytest.raises(ValidationError):
+            ScoringOutput.model_validate({"scores": []})
+
     def test_missing_dimension_becomes_unknown_and_is_noted(self):
-        result = build_scorecard(ScoringOutput(), [])
+        result = build_scorecard(ScoringOutput(scores=[], facts=[]), [])
         assert all(result.value(dimension) is None for dimension in Dimension)
         assert len([n for n in result.notes if "没有作答" in n]) == len(Dimension)
 
@@ -82,18 +90,19 @@ class TestBuildScorecard:
             scores=[
                 DimensionScore(dimension=D.GROWTH, value=1, evidence="a"),
                 DimensionScore(dimension=D.GROWTH, value=-2, evidence="b"),
-            ]
+            ],
+            facts=[],
         )
         assert build_scorecard(output, []).value(D.GROWTH) == 1
 
     def test_yes_without_evidence_becomes_unknown(self):
-        output = ScoringOutput(facts=[FactCheck(fact_id="f1", answer=FactAnswer.YES)])
+        output = ScoringOutput(scores=[], facts=[FactCheck(fact_id="f1", answer=FactAnswer.YES)])
         result = build_scorecard(output, ["f1"])
         assert result.fact("f1") == FactAnswer.UNKNOWN
 
     def test_unasked_fact_is_dropped_and_missing_fact_is_unknown(self):
         output = ScoringOutput(
-            facts=[FactCheck(fact_id="other", answer=FactAnswer.YES, evidence="x")]
+            scores=[], facts=[FactCheck(fact_id="other", answer=FactAnswer.YES, evidence="x")]
         )
         result = build_scorecard(output, ["f1"])
         assert "other" not in result.facts
@@ -271,3 +280,46 @@ class TestRepositoryFiles:
         rules_dir = DATA_DIR.parent / "persona_rules"
         for path in rules_dir.glob("*.json"):
             assert weight_file.for_master(path.stem) is not None, f"{path.stem} 没有权重"
+
+
+class TestFlatOutput:
+    def _facts(self):
+        return load_fact_questions(DATA_DIR / "facts.json")
+
+    def test_every_dimension_and_fact_is_a_required_top_level_field(self):
+        from src.agents.dimension_scoring import build_flat_output_model
+
+        facts = self._facts()
+        schema = build_flat_output_model(facts).model_json_schema()
+        expected = {f"score_{d.value}" for d in Dimension} | {f"fact_{f.id}" for f in facts.facts}
+        assert set(schema["required"]) == expected
+        assert set(schema["properties"]) == expected
+
+    def test_missing_fact_is_rejected_by_the_schema(self):
+        from src.agents.dimension_scoring import build_flat_output_model
+
+        model = build_flat_output_model(self._facts())
+        payload = {f"score_{d.value}": {"value": 0, "evidence": "x"} for d in Dimension}
+        with pytest.raises(ValidationError):
+            model.model_validate(payload)
+
+    def test_round_trip_to_scorecard(self):
+        from src.agents.dimension_scoring import build_flat_output_model, from_flat_output
+
+        facts = self._facts()
+        model = build_flat_output_model(facts)
+        payload: dict[str, object] = {
+            f"score_{d.value}": {"value": 1, "evidence": "依据"} for d in Dimension
+        }
+        payload["score_valuation"] = {"value": None, "evidence": "材料没有估值数据"}
+        for fact in facts.facts:
+            payload[f"fact_{fact.id}"] = {"answer": "no", "evidence": ""}
+        payload["fact_too_hard"] = {"answer": "yes", "evidence": "行业第一名十年换了三次"}
+        result = build_scorecard(
+            from_flat_output(model.model_validate(payload)), [f.id for f in facts.facts]
+        )
+        assert result.value(D.QUALITY) == 1
+        assert result.value(D.VALUATION) is None
+        assert result.fact("too_hard") == FactAnswer.YES
+        assert result.fact("bad_incentives") == FactAnswer.NO
+        assert result.notes == []

@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, create_model, model_validator
 
 from src.agents.persona_eval import Direction, MarketSnapshot
 
@@ -210,10 +210,63 @@ class FactCheck(BaseModel):
 
 
 class ScoringOutput(BaseModel):
-    """要求模型输出的结构"""
+    """要求模型输出的结构
 
-    scores: list[DimensionScore] = Field(default_factory=list)
-    facts: list[FactCheck] = Field(default_factory=list)
+    两个字段都是必填。带默认值的字段在函数调用的 schema 里不是必填项，
+    2026-11-26 首次验证时模型 42 次作答全部省略了 facts。
+    """
+
+    scores: list[DimensionScore] = Field(description="七个维度各一项")
+    facts: list[FactCheck] = Field(description="每道事实核对题各一项，不得省略")
+
+
+class ScoreAnswer(BaseModel):
+    value: int | None = Field(
+        ge=MIN_VALUE, le=MAX_VALUE, description="-2 到 +2；材料不足以判断时填 null"
+    )
+    evidence: str = Field(description="材料中的具体数字或事实；value 为 null 时写明缺什么")
+
+
+class FactAnswerItem(BaseModel):
+    answer: FactAnswer = Field(description="yes、no 或 unknown")
+    evidence: str = Field(description="回答 yes 时必须写出依据；否则可简述")
+
+
+SCORE_FIELD_PREFIX = "score_"
+FACT_FIELD_PREFIX = "fact_"
+
+
+def build_flat_output_model(facts: FactQuestions) -> type[BaseModel]:
+    """生成给模型用的扁平输出结构：每个维度、每道事实题各是一个必填的顶层字段
+
+    2026-11-26 的两次验证里，用"scores 列表 + facts 列表"的结构时，模型先是全部省略 facts，
+    改成必填后仍有约三成作答漏掉整个 facts 字段。把每一项都提到顶层并标为必填，
+    漏掉任何一项都会被结构校验拦下，而不是悄悄变成"无法判断"。
+    """
+    fields: dict[str, tuple[type, object]] = {}
+    for dimension in Dimension:
+        fields[f"{SCORE_FIELD_PREFIX}{dimension.value}"] = (ScoreAnswer, Field(...))
+    for fact in facts.facts:
+        fields[f"{FACT_FIELD_PREFIX}{fact.id}"] = (
+            FactAnswerItem,
+            Field(..., description=fact.question),
+        )
+    return create_model("FlatScoringOutput", **fields)  # type: ignore[call-overload]
+
+
+def from_flat_output(raw: BaseModel) -> ScoringOutput:
+    """把扁平输出还原成 ScoringOutput"""
+    data = raw.model_dump()
+    scores = [
+        DimensionScore(dimension=dimension, **data[f"{SCORE_FIELD_PREFIX}{dimension.value}"])
+        for dimension in Dimension
+    ]
+    facts = [
+        FactCheck(fact_id=key[len(FACT_FIELD_PREFIX) :], **value)
+        for key, value in data.items()
+        if key.startswith(FACT_FIELD_PREFIX)
+    ]
+    return ScoringOutput(scores=scores, facts=facts)
 
 
 class Scorecard(BaseModel):
@@ -459,8 +512,7 @@ def build_scoring_prompt(
         "每个分值必须在 evidence 中引用材料里的具体数字或事实。"
         "只描述这一维度本身，不要因为其他维度好或坏而调整。\n\n"
         + "\n\n".join(scale_blocks)
-        + "\n\n二、回答事实核对题。answer 填 yes、no 或 unknown；"
-        "回答 yes 时必须在 evidence 中写出依据。\n\n"
-        + fact_lines
+        + "\n\n二、回答事实核对题，每道题都要回答，不得省略。"
+        "answer 填 yes、no 或 unknown；回答 yes 时必须在 evidence 中写出依据。\n\n" + fact_lines
     )
     return SCORING_SYSTEM_PROMPT, user
