@@ -6,6 +6,7 @@
     python scripts/persona_eval.py --master buffett --smoke --runs 1
     python scripts/persona_eval.py --master buffett --suite rules  # 规则题（反事实题 + 虚构题）
     python scripts/persona_eval.py --suite divergence --masters buffett,graham  # 分歧题
+    python scripts/persona_eval.py --suite dimensions  # AP-002：分项打分 + 权重汇总，对照分歧题答案
 
 会真实调用模型并产生费用：案例数 × 3 种提示词 × runs 次。
 结果写入 data/evaluations/persona/，同时在终端打印摘要。
@@ -23,6 +24,19 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from src.agents.dimension_scoring import (  # noqa: E402
+    Dimension,
+    MasterVerdict,
+    Scorecard,
+    ScoringOutput,
+    VerdictDirection,
+    aggregate,
+    build_scorecard,
+    build_scoring_prompt,
+    load_fact_questions,
+    load_scales,
+    load_weights,
+)
 from src.agents.persona_eval import (  # noqa: E402
     FidelityReport,
     MasterRules,
@@ -42,6 +56,7 @@ from src.memory.skill_disk import SkillDisk  # noqa: E402
 CASES_DIR = REPO_ROOT / "data" / "persona_cases"
 RULES_DIR = REPO_ROOT / "data" / "persona_rules"
 RULE_CASES_DIR = REPO_ROOT / "data" / "persona_rule_cases"
+DIMENSION_DIR = REPO_ROOT / "data" / "dimension_scoring"
 OUTPUT_DIR = REPO_ROOT / "data" / "evaluations" / "persona"
 
 # 大师的姓名与可识别称谓：去名对照的提示词中不得出现
@@ -285,6 +300,206 @@ async def run_divergence_suite(masters: list[str], runs: int) -> int:
     return 2 if failed else 0
 
 
+def _majority(directions: list[VerdictDirection]) -> VerdictDirection | None:
+    counts: dict[VerdictDirection, int] = {}
+    for direction in directions:
+        counts[direction] = counts.get(direction, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: item[1], reverse=True)
+    if not ranked or (len(ranked) > 1 and ranked[0][1] == ranked[1][1]):
+        return None
+    return ranked[0][0]
+
+
+async def run_dimension_suite(runs: int) -> int:
+    """AP-002 验证第一步：模型只打分项，代码按权重和硬规则汇总，对照分歧题的标准答案"""
+    from src.utils.llm import llm_service
+
+    scales = load_scales(DIMENSION_DIR / "scales.json")
+    facts = load_fact_questions(DIMENSION_DIR / "facts.json")
+    weight_file = load_weights(DIMENSION_DIR / "weights.json")
+    fact_ids = [fact.id for fact in facts.facts]
+
+    by_scenario: dict[str, list[RuleCase]] = {}
+    for master in NAME_TERMS:
+        for case in load_rule_cases(master):
+            if case.scenario_id:
+                by_scenario.setdefault(case.scenario_id, []).append(case)
+    if not by_scenario:
+        print("[失败] 没有带 scenario_id 的分歧题")
+        return 1
+
+    total = len(by_scenario) * runs
+    scenarios = len(by_scenario)
+    print(f"将调用模型 {total} 次（{scenarios} 个情景 × {runs} 次；分项只打一次，大师共用）…")
+
+    cards: dict[str, list[Scorecard]] = {}
+    failures: list[str] = []
+    for scenario in sorted(by_scenario):
+        system, user = build_scoring_prompt(by_scenario[scenario][0].snapshot, scales, facts)
+        cards[scenario] = []
+        for run_index in range(runs):
+            try:
+                raw = await llm_service.invoke_structured(
+                    prompt=user,
+                    output_model=ScoringOutput,
+                    system_prompt=system,
+                    agent_name="persona_eval.dimension_scoring",
+                )
+            except Exception as exc:  # noqa: BLE001 - 单次失败记录后继续，写入报告
+                failures.append(f"{scenario} 第 {run_index + 1} 次：{type(exc).__name__}: {exc}")
+                continue
+            cards[scenario].append(build_scorecard(ScoringOutput.model_validate(raw), fact_ids))
+
+    # 分项本身的质量
+    cells = stable_cells = values_total = zeros = unknowns = 0
+    for scenario_cards in cards.values():
+        if not scenario_cards:
+            continue
+        for dimension in Dimension:
+            observed = [card.value(dimension) for card in scenario_cards]
+            cells += 1
+            stable_cells += len(set(observed)) == 1
+            for value in observed:
+                values_total += 1
+                zeros += value == 0
+                unknowns += value is None
+
+    # 各大师的方向
+    totals: dict[str, int] = {}
+    hits: dict[str, int] = {}
+    missed: dict[str, list[str]] = {}
+    majority_by_case: dict[str, VerdictDirection | None] = {}
+    detail: list[tuple[RuleCase, VerdictDirection | None, bool, list[MasterVerdict]]] = []
+    for scenario in sorted(by_scenario):
+        for case in by_scenario[scenario]:
+            master = weight_file.for_master(case.master)
+            if master is None:
+                failures.append(f"{case.master} 没有权重，{case.case_id} 未评")
+                continue
+            verdicts = [aggregate(card, master, weight_file.thresholds) for card in cards[scenario]]
+            majority = _majority([v.direction for v in verdicts])
+            majority_by_case[case.case_id] = majority
+            hit = majority is not None and majority.as_direction() in case.accepted_directions
+            totals[case.master] = totals.get(case.master, 0) + 1
+            hits[case.master] = hits.get(case.master, 0) + int(hit)
+            if not hit:
+                missed.setdefault(case.master, []).append(case.case_id)
+            detail.append((case, majority, hit, verdicts))
+
+    # 两两分歧
+    masters = sorted(totals)
+    pairs: list[str] = []
+    for index, master_a in enumerate(masters):
+        for master_b in masters[index + 1 :]:
+            expected = actual = both = 0
+            for scenario, cases in by_scenario.items():
+                case_a = next((c for c in cases if c.master == master_a), None)
+                case_b = next((c for c in cases if c.master == master_b), None)
+                if case_a is None or case_b is None:
+                    continue
+                if set(case_a.accepted_directions) & set(case_b.accepted_directions):
+                    continue
+                expected += 1
+                dir_a, dir_b = (
+                    majority_by_case.get(case_a.case_id),
+                    majority_by_case.get(case_b.case_id),
+                )
+                if dir_a is None or dir_b is None:
+                    continue
+                actual += dir_a != dir_b
+                both += (
+                    dir_a.as_direction() in case_a.accepted_directions
+                    and dir_b.as_direction() in case_b.accepted_directions
+                )
+            if expected:
+                pairs.append(f"{master_a} 对 {master_b}：{actual}/{expected}（都答对 {both}）")
+
+    print("\n" + "=" * 60)
+    print(f"  AP-002 分项打分验证（刻度 {scales.version}，权重 {weight_file.version}）")
+    print("  模型只给分项打分；方向由代码按权重和硬规则算出。")
+    print("\n  分项质量：")
+    print(f"  · 重复 {runs} 次分值完全一致的比例：{_pct(stable_cells / cells if cells else None)}")
+    print(f"  · 分值为 0 的比例：{_pct(zeros / values_total if values_total else None)}")
+    print(f"  · 未知的比例：{_pct(unknowns / values_total if values_total else None)}")
+    print("\n  各大师方向吻合率：")
+    for master in masters:
+        rate = hits[master] / totals[master]
+        line = f"  · {master}：{hits[master]}/{totals[master]}（{rate:.0%}）"
+        if missed.get(master):
+            line += "  答错：" + ", ".join(missed[master])
+        print(line)
+    print("\n  两两分歧（应当分歧的共同情景）：")
+    for line in pairs:
+        print(f"  · {line}")
+    if failures:
+        print(f"\n  失败 {len(failures)} 项：")
+        for line in failures:
+            print(f"  · {line}")
+
+    print("\n  各情景的分项（第 1 次）与答错的题：")
+    order = list(Dimension)
+    for scenario in sorted(cards):
+        if not cards[scenario]:
+            continue
+        first = cards[scenario][0]
+        row = " ".join(
+            f"{d.value[:4]}={'?' if first.value(d) is None else format(first.value(d), '+d')}"
+            for d in order
+        )
+        yes = [fid for fid in fact_ids if first.fact(fid).value == "yes"]
+        print(f"  {scenario}: {row} | 事实成立: {', '.join(yes) or '无'}")
+    for case, majority, hit, verdicts in detail:
+        if hit:
+            continue
+        accepted = " 或 ".join(d.value for d in case.accepted_directions)
+        got = majority.value if majority else "三次不一致"
+        line = f"  ✗ {case.case_id}：得到 {got}，应为 {accepted}"
+        if verdicts:
+            first_verdict = verdicts[0]
+            strength = "无" if first_verdict.strength is None else f"{first_verdict.strength:+.2f}"
+            rules_hit = ", ".join(r.fact_id for r in first_verdict.triggered_rules) or "无"
+            line += (
+                f"；强度 {strength}，按权重 {first_verdict.weighted_direction.value}，"
+                f"触发规则 {rules_hit}"
+            )
+        print(line)
+    print("=" * 60)
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    output = OUTPUT_DIR / f"dimensions-{stamp}.json"
+    output.write_text(
+        json.dumps(
+            {
+                "suite": "dimensions",
+                "scales_version": scales.version,
+                "weights_version": weight_file.version,
+                "runs": runs,
+                "scorecards": {
+                    scenario: [card.model_dump(mode="json") for card in scenario_cards]
+                    for scenario, scenario_cards in cards.items()
+                },
+                "cases": [
+                    {
+                        "case_id": case.case_id,
+                        "accepted": [d.value for d in case.accepted_directions],
+                        "majority": majority.value if majority else None,
+                        "hit": hit,
+                        "verdicts": [v.model_dump(mode="json") for v in verdicts],
+                    }
+                    for case, majority, hit, verdicts in detail
+                ],
+                "failures": failures,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print(f"\n完整结果已保存：{output.relative_to(REPO_ROOT)}")
+    return 2 if failures else 0
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(description="大师人格保真度评测（AP-001）")
     parser.add_argument("--master", default="buffett")
@@ -294,13 +509,15 @@ async def main() -> int:
     )
     parser.add_argument(
         "--suite",
-        choices=["history", "rules", "divergence"],
+        choices=["history", "rules", "divergence", "dimensions"],
         default="history",
         help="history：历史案例；rules：规则题（反事实题 + 虚构题）；divergence：两位大师的分歧题",
     )
     parser.add_argument("--masters", default="buffett,graham", help="分歧题的两位大师，逗号分隔")
     args = parser.parse_args()
 
+    if args.suite == "dimensions":
+        return await run_dimension_suite(args.runs)
     if args.suite == "divergence":
         masters = [m.strip() for m in args.masters.split(",") if m.strip()]
         return await run_divergence_suite(masters, args.runs)

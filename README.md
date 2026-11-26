@@ -16,7 +16,7 @@ Litchi Head 是一个可本地运行的全栈 AI 研究系统。用户可以从�
 
 ## 近期更新
 
-- **2026-11-26 大师决策规则（开发分支，未合并）。** 为七位大师整理了带出处的决策规则，并建立了一套评测：用反事实题和虚构公司题检查规则是否被执行、大师之间是否有区别。巴菲特、格雷厄姆、德鲁肯米勒的规则已通过开关接入辩论。真实辩论中大师的评分仍然集中，这一点尚未解决，后续方案仍在设计。[设计与结论](docs/03-modules/09-agent-persona/specs/AP-001-persona-fidelity-eval.md) · [记录](docs/04-changelog/logs/2026-11-26/2026-11-26-persona-rules-live-check.md)
+- **2026-11-26 大师决策规则（开发分支，未合并）。** 为七位大师整理了带出处的决策规则，并建立了一套评测：用反事实题和虚构公司题检查规则是否被执行、大师之间是否有区别。巴菲特、格雷厄姆、德鲁肯米勒的规则已通过开关接入辩论。真实辩论中大师的评分仍然集中，这一点尚未解决；后续方案（分项打分加大师权重）已有代码，尚未验证，也未接入辩论。[设计与结论](docs/03-modules/09-agent-persona/specs/AP-001-persona-fidelity-eval.md) · [记录](docs/04-changelog/logs/2026-11-26/2026-11-26-persona-rules-live-check.md)
 - **2026-11-17 合并与海外可用性。** 此前只在本地预览的 `codex/market-availability` 已合入，仓库回到单一主线。系统 DNS 解析不了行情域名时（海外网络常见）自动改用备用解析；ETF 目录在来源自报总数与实际条数小幅不符时不再整体拒绝，改为接受并在搜索结果上方披露；模型服务连接中断时先等待重试，仍失败则写明是断网而不是笼统的请求失败。[记录](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md)
 - **2026-11-16 收尾。** 依赖版本锁定到 `constraints.txt`，新增 macOS / Windows 一键启动与停止脚本，辩论编排器拆分为五个模块。[记录](docs/04-changelog/logs/2026-11-16/2026-11-16-v1-stabilize.md)
 - **2026-11-04。** 模型余额不足与市场证据不足分开显示，全部流派失败的任务不再给出方向共识或计入复盘（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-debate-balance-failure.md)）；ETF 日线包含来源已提供的当日数据（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-etf-current-day.md)）；ETF 搜索支持主题与管理人任意顺序组合（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-etf-search.md)）；普通股票研究接入前复权指标与成交量对比（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-adjusted-volume.md)）。

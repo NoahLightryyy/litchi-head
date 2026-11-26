@@ -1,0 +1,165 @@
+{
+  "version": "0.1",
+  "note": "草稿权重，由 AI 根据 AP-001 的规则文件推出，经用户同意按草稿试行。0 表示不考虑，3 表示最看重。",
+  "thresholds": {
+    "direction": 0.5,
+    "min_coverage": 0.6
+  },
+  "masters": [
+    {
+      "skill_id": "buffett",
+      "weights": {
+        "quality": 3,
+        "valuation": 2,
+        "growth": 1,
+        "financial_strength": 2,
+        "management": 3,
+        "macro_liquidity": 0,
+        "sentiment_trend": 0
+      },
+      "hard_rules": [
+        {
+          "fact_id": "too_hard",
+          "effect": "at_most_neutral"
+        },
+        {
+          "fact_id": "valuation_extreme_high",
+          "effect": "at_most_neutral"
+        },
+        {
+          "fact_id": "trust_broken",
+          "effect": "force_bearish"
+        }
+      ]
+    },
+    {
+      "skill_id": "munger",
+      "weights": {
+        "quality": 3,
+        "valuation": 1,
+        "growth": 1,
+        "financial_strength": 2,
+        "management": 3,
+        "macro_liquidity": 0,
+        "sentiment_trend": 0
+      },
+      "hard_rules": [
+        {
+          "fact_id": "too_hard",
+          "effect": "at_most_neutral"
+        },
+        {
+          "fact_id": "valuation_extreme_high",
+          "effect": "at_most_neutral"
+        },
+        {
+          "fact_id": "bad_incentives",
+          "effect": "at_most_neutral"
+        },
+        {
+          "fact_id": "trust_broken",
+          "effect": "force_bearish"
+        }
+      ]
+    },
+    {
+      "skill_id": "graham",
+      "weights": {
+        "quality": 0,
+        "valuation": 3,
+        "growth": 1,
+        "financial_strength": 3,
+        "management": 0,
+        "macro_liquidity": 0,
+        "sentiment_trend": 0
+      },
+      "hard_rules": [
+        {
+          "fact_id": "above_graham_limits",
+          "effect": "at_most_neutral",
+          "unless_fact": "below_two_thirds_ncav"
+        },
+        {
+          "fact_id": "valuation_extreme_high",
+          "effect": "force_bearish"
+        }
+      ]
+    },
+    {
+      "skill_id": "lynch",
+      "weights": {
+        "quality": 1,
+        "valuation": 2,
+        "growth": 3,
+        "financial_strength": 1,
+        "management": 1,
+        "macro_liquidity": 0,
+        "sentiment_trend": 1
+      },
+      "hard_rules": [
+        {
+          "fact_id": "hottest_stock",
+          "effect": "at_most_neutral"
+        },
+        {
+          "fact_id": "pe_above_growth",
+          "effect": "at_most_neutral"
+        }
+      ]
+    },
+    {
+      "skill_id": "dalio",
+      "weights": {
+        "quality": 1,
+        "valuation": 1,
+        "growth": 1,
+        "financial_strength": 2,
+        "management": 0,
+        "macro_liquidity": 3,
+        "sentiment_trend": 1
+      },
+      "hard_rules": [
+        {
+          "fact_id": "deleveraging_high_debt",
+          "effect": "at_most_neutral"
+        }
+      ]
+    },
+    {
+      "skill_id": "druckenmiller",
+      "weights": {
+        "quality": 0,
+        "valuation": 1,
+        "growth": 1,
+        "financial_strength": 0,
+        "management": 0,
+        "macro_liquidity": 3,
+        "sentiment_trend": 2
+      },
+      "hard_rules": [
+        {
+          "fact_id": "liquidity_tightening",
+          "effect": "at_most_neutral"
+        }
+      ]
+    },
+    {
+      "skill_id": "soros",
+      "weights": {
+        "quality": 0,
+        "valuation": 0,
+        "growth": 1,
+        "financial_strength": 0,
+        "management": 0,
+        "macro_liquidity": 2,
+        "sentiment_trend": 3
+      },
+      "hard_rules": [
+        {
+          "fact_id": "reflexive_loop_broken",
+          "effect": "force_bearish"
+        }
+      ]
+    }
+  ]
+}

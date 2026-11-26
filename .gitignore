@@ -37,6 +37,8 @@ data/*
 !data/persona_rules/**
 !data/persona_rule_cases/
 !data/persona_rule_cases/**
+!data/dimension_scoring/
+!data/dimension_scoring/**
 
 # Test cassettes (recorded LLM responses)
 tests/cassettes/
