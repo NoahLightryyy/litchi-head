@@ -126,6 +126,8 @@ class AgentAnalysis(BaseModel):
     error: str | None = None
     latency_ms: float = 0.0
     direction: str = "Neutral"  # D2: 强制方向判断（Bullish/Bearish/Neutral）
+    # AP-001：本次分析所用的大师决策规则版本；未使用规则时为 None
+    rules_version: str | None = None
 
 
 # ═══════════════════════════════════════════════════

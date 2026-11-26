@@ -339,6 +339,7 @@ async def _run_single_master(
             confidence=result.confidence,
             latency_ms=elapsed,
             direction=direction,
+            rules_version=data.get("rules_version"),
         )
 
     except Exception as e:

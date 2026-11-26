@@ -128,3 +128,39 @@ class TestRepositoryRuleFiles:
         assert rules.skill_id == path.stem
         assert rules.rules
         assert rules.as_prompt_text()
+
+
+class TestRulesVersionReachesDebateResult:
+    """规则版本要一路带到辩论结果里，否则无法从结果判断规则是否生效"""
+
+    async def _run(self, skill, monkeypatch, make_analysis):
+        from unittest.mock import AsyncMock
+
+        from src.debate.participants import _run_single_master
+
+        monkeypatch.setattr(
+            "src.agents.master_agent.llm_service.invoke_structured",
+            AsyncMock(return_value=make_analysis()),
+        )
+        return await _run_single_master(
+            skill,
+            session_id="s1",
+            question="值得买吗？",
+            stock_code="600519",
+            stock_name="测试公司",
+            market_data={},
+        )
+
+    async def test_version_present_when_rules_applied(
+        self, buffet_lite, tmp_path, monkeypatch, make_analysis
+    ):
+        write_rules(tmp_path)
+        monkeypatch.setattr(persona_rules, "RULES_DIR", tmp_path)
+        analysis = await self._run(buffet_lite, monkeypatch, make_analysis)
+        assert analysis.success
+        assert analysis.rules_version == "9.9"
+
+    async def test_version_absent_without_rules(self, buffet_lite, monkeypatch, make_analysis):
+        analysis = await self._run(buffet_lite, monkeypatch, make_analysis)
+        assert analysis.success
+        assert analysis.rules_version is None
