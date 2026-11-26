@@ -164,3 +164,62 @@ class TestRulesVersionReachesDebateResult:
         analysis = await self._run(buffet_lite, monkeypatch, make_analysis)
         assert analysis.success
         assert analysis.rules_version is None
+
+
+class TestStrategyInstruction:
+    """大师先独立判断、再评审分析师报告（2026-11-26 用户选定）"""
+
+    async def _prompt(self, skill, monkeypatch, make_analysis, analyst_reports):
+        from unittest.mock import AsyncMock
+
+        from src.debate.participants import _run_single_master
+
+        mock = AsyncMock(return_value=make_analysis())
+        monkeypatch.setattr("src.agents.master_agent.llm_service.invoke_structured", mock)
+        await _run_single_master(
+            skill,
+            session_id="s1",
+            question="值得买吗？",
+            stock_code="600519",
+            stock_name="测试公司",
+            market_data={"brief": "市盈率 22 倍"},
+            analyst_reports=analyst_reports,
+        )
+        return mock.call_args.kwargs["prompt"]
+
+    def _reports(self):
+        from src.debate.models import AnalystReport
+
+        return {
+            "fundamental": AnalystReport(
+                analyst_type="fundamental",
+                key_findings=["零增长"],
+                summary="零增长，方向中性",
+                direction_hint="Neutral",
+            )
+        }
+
+    async def test_independent_judgement_comes_before_review(
+        self, buffet_lite, monkeypatch, make_analysis
+    ):
+        from src.debate.participants import STRATEGY_SYNTHESIS_INSTRUCTION
+
+        prompt = await self._prompt(buffet_lite, monkeypatch, make_analysis, self._reports())
+        assert STRATEGY_SYNTHESIS_INSTRUCTION in prompt
+        first = STRATEGY_SYNTHESIS_INSTRUCTION.index("第一步")
+        second = STRATEGY_SYNTHESIS_INSTRUCTION.index("第二步")
+        assert first < second
+        assert "独立判断" in STRATEGY_SYNTHESIS_INSTRUCTION
+        assert "保持你的方向" in STRATEGY_SYNTHESIS_INSTRUCTION
+
+    async def test_old_instruction_is_gone(self, buffet_lite, monkeypatch, make_analysis):
+        prompt = await self._prompt(buffet_lite, monkeypatch, make_analysis, self._reports())
+        assert "不是重新分析原始数据" not in prompt
+
+    async def test_no_instruction_without_analyst_reports(
+        self, buffet_lite, monkeypatch, make_analysis
+    ):
+        from src.debate.participants import STRATEGY_SYNTHESIS_INSTRUCTION
+
+        prompt = await self._prompt(buffet_lite, monkeypatch, make_analysis, None)
+        assert STRATEGY_SYNTHESIS_INSTRUCTION not in prompt
