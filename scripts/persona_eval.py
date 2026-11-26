@@ -350,6 +350,15 @@ async def run_dimension_suite(runs: int) -> int:
                 continue
             cards[scenario].append(build_scorecard(ScoringOutput.model_validate(raw), fact_ids))
 
+    if not any(cards.values()):
+        print("\n" + "=" * 60)
+        print(f"  [失败] {total} 次调用全部失败，没有任何打分结果，无法评测。")
+        reasons = sorted({line.split("：", 1)[1] for line in failures if "：" in line})
+        for reason in reasons:
+            print(f"  · {reason}")
+        print("=" * 60)
+        return 2
+
     # 分项本身的质量
     cells = stable_cells = values_total = zeros = unknowns = 0
     for scenario_cards in cards.values():
@@ -452,7 +461,10 @@ async def run_dimension_suite(runs: int) -> int:
         if hit:
             continue
         accepted = " 或 ".join(d.value for d in case.accepted_directions)
-        got = majority.value if majority else "三次不一致"
+        if not verdicts:
+            got = "没有作答"
+        else:
+            got = majority.value if majority else "多次作答不一致"
         line = f"  ✗ {case.case_id}：得到 {got}，应为 {accepted}"
         if verdicts:
             first_verdict = verdicts[0]
