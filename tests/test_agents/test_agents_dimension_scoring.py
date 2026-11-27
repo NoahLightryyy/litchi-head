@@ -29,10 +29,19 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "dimension_scoring"
 D = Dimension
 
 
-def weights(hard_rules: list[HardRule] | None = None, **values: int) -> MasterWeights:
+def weights(
+    hard_rules: list[HardRule] | None = None,
+    bullish_requires: dict[Dimension, int] | None = None,
+    **values: int,
+) -> MasterWeights:
     table = dict.fromkeys(Dimension, 0)
     table.update({Dimension(key): value for key, value in values.items()})
-    return MasterWeights(skill_id="tester", weights=table, hard_rules=hard_rules or [])
+    return MasterWeights(
+        skill_id="tester",
+        weights=table,
+        hard_rules=hard_rules or [],
+        bullish_requires=bullish_requires or {},
+    )
 
 
 def card(facts: dict[str, FactAnswer] | None = None, **values: int | None):
@@ -213,6 +222,66 @@ class TestHardRules:
         verdict = aggregate(card(facts, valuation=2), weights([rule], valuation=1))
         assert verdict.direction == VerdictDirection.BULLISH
         assert verdict.triggered_rules == []
+
+
+class TestBullishPreconditions:
+    """看涨的前提：某个维度达不到下限时，再便宜也不看涨"""
+
+    REQUIRES = {D.QUALITY: 1}
+
+    def test_cheap_but_poor_business_is_not_bullish(self):
+        verdict = aggregate(
+            card(quality=-1, valuation=2),
+            weights(bullish_requires=self.REQUIRES, quality=1, valuation=3),
+        )
+        assert verdict.weighted_direction == VerdictDirection.BULLISH
+        assert verdict.direction == VerdictDirection.NEUTRAL
+        assert verdict.unmet_preconditions == [D.QUALITY]
+
+    def test_met_precondition_changes_nothing(self):
+        verdict = aggregate(
+            card(quality=1, valuation=2),
+            weights(bullish_requires=self.REQUIRES, quality=1, valuation=3),
+        )
+        assert verdict.direction == VerdictDirection.BULLISH
+        assert verdict.unmet_preconditions == []
+
+    def test_unknown_dimension_does_not_satisfy_precondition(self):
+        verdict = aggregate(
+            card(quality=None, valuation=2),
+            weights(bullish_requires=self.REQUIRES, quality=1, valuation=3),
+        )
+        assert verdict.weighted_direction == VerdictDirection.BULLISH
+        assert verdict.direction == VerdictDirection.NEUTRAL
+        assert verdict.unmet_preconditions == [D.QUALITY]
+
+    def test_precondition_never_touches_other_directions(self):
+        bearish = aggregate(
+            card(quality=-2, valuation=-2),
+            weights(bullish_requires=self.REQUIRES, quality=1, valuation=1),
+        )
+        assert bearish.direction == VerdictDirection.BEARISH
+        assert bearish.unmet_preconditions == []
+
+    def test_flip_reports_reaching_the_precondition(self):
+        verdict = aggregate(
+            card(quality=0, valuation=2),
+            weights(bullish_requires=self.REQUIRES, quality=1, valuation=3),
+        )
+        assert verdict.direction == VerdictDirection.NEUTRAL
+        flips = {(f.dimension, f.to_value): f.new_direction for f in verdict.flip_conditions}
+        assert flips[(D.QUALITY, 1)] == VerdictDirection.BULLISH
+
+    def test_precondition_range_is_checked(self):
+        with pytest.raises(ValidationError):
+            weights(bullish_requires={D.QUALITY: 3}, quality=1)
+
+    def test_repository_weights_apply_it_to_buffett_and_munger_only(self):
+        masters = {m.skill_id: m for m in load_weights(DATA_DIR / "weights.json").masters}
+        assert masters["buffett"].bullish_requires == {D.QUALITY: 1}
+        assert masters["munger"].bullish_requires == {D.QUALITY: 1}
+        others = [m for sid, m in masters.items() if sid not in {"buffett", "munger"}]
+        assert all(not m.bullish_requires for m in others)
 
 
 class TestFlipConditions:

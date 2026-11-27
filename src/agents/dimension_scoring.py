@@ -131,11 +131,18 @@ class MasterWeights(BaseModel):
     skill_id: str = Field(min_length=1)
     weights: dict[Dimension, int]
     hard_rules: list[HardRule] = Field(default_factory=list)
+    bullish_requires: dict[Dimension, int] = Field(
+        default_factory=dict,
+        description="看涨的前提：这些维度的分值不得低于给定下限；分值未知视为未达到",
+    )
 
     model_config = ConfigDict(frozen=True)
 
     @model_validator(mode="after")
     def _check(self) -> MasterWeights:
+        if any(not MIN_VALUE <= value <= MAX_VALUE for value in self.bullish_requires.values()):
+            msg = f"{self.skill_id} 的看涨前提必须在 {MIN_VALUE} 到 {MAX_VALUE} 之间"
+            raise ValueError(msg)
         if set(self.weights) != set(Dimension):
             msg = f"{self.skill_id} 的权重必须覆盖全部七个维度"
             raise ValueError(msg)
@@ -354,6 +361,9 @@ class MasterVerdict(BaseModel):
     coverage: float = Field(description="已知维度的权重和 / 全部权重和")
     weighted_direction: VerdictDirection = Field(description="只按权重得出、未经硬规则限制的方向")
     triggered_rules: list[HardRule] = Field(default_factory=list)
+    unmet_preconditions: list[Dimension] = Field(
+        default_factory=list, description="本应看涨、但因这些维度没有达到看涨前提而降为中性"
+    )
     contributions: list[Contribution] = Field(default_factory=list, description="按贡献从大到小")
     unknown_dimensions: list[Dimension] = Field(default_factory=list)
     flip_conditions: list[FlipCondition] = Field(default_factory=list)
@@ -406,6 +416,35 @@ def _apply_rules(
     return direction, triggered
 
 
+def _unmet_preconditions(
+    values: Mapping[Dimension, int | None], master: MasterWeights
+) -> list[Dimension]:
+    return [
+        dimension
+        for dimension in Dimension
+        if dimension in master.bullish_requires
+        and ((value := values[dimension]) is None or value < master.bullish_requires[dimension])
+    ]
+
+
+def _decide(
+    values: Mapping[Dimension, int | None],
+    master: MasterWeights,
+    card: Scorecard,
+    limits: Thresholds,
+) -> tuple[VerdictDirection, VerdictDirection, list[HardRule], list[Dimension]]:
+    """返回（最终方向，只按权重的方向，触发的硬规则，挡住看涨的前提）"""
+    strength, coverage = _weighted(values, master.weights)
+    weighted_direction = _direction_from(strength, coverage, limits)
+    direction, triggered = _apply_rules(weighted_direction, master.hard_rules, card)
+    unmet: list[Dimension] = []
+    if direction == VerdictDirection.BULLISH:
+        unmet = _unmet_preconditions(values, master)
+        if unmet:
+            direction = VerdictDirection.NEUTRAL
+    return direction, weighted_direction, triggered, unmet
+
+
 def aggregate(
     card: Scorecard, master: MasterWeights, thresholds: Thresholds | None = None
 ) -> MasterVerdict:
@@ -413,12 +452,12 @@ def aggregate(
 
     强度 = Σ(权重 × 分值) / Σ(权重)，只统计已知且权重大于 0 的维度。
     覆盖度不足时判为资料不足；硬规则在此之后生效，强制看跌的规则不受覆盖度限制。
+    最后检查看涨前提：方向为看涨、但有前提维度没有达到下限（或未知）时，降为中性。
     """
     limits = thresholds or Thresholds()
     values = {dimension: card.value(dimension) for dimension in Dimension}
     strength, coverage = _weighted(values, master.weights)
-    weighted_direction = _direction_from(strength, coverage, limits)
-    direction, triggered = _apply_rules(weighted_direction, master.hard_rules, card)
+    direction, weighted_direction, triggered, unmet = _decide(values, master, card, limits)
 
     known_weight = sum(
         master.weights[d] for d, v in values.items() if v is not None and master.weights[d] > 0
@@ -446,10 +485,7 @@ def aggregate(
             changed = value + step
             if not MIN_VALUE <= changed <= MAX_VALUE:
                 continue
-            new_strength, new_coverage = _weighted({**values, dimension: changed}, master.weights)
-            new_direction, _ = _apply_rules(
-                _direction_from(new_strength, new_coverage, limits), master.hard_rules, card
-            )
+            new_direction = _decide({**values, dimension: changed}, master, card, limits)[0]
             if new_direction != direction:
                 flips.append(
                     FlipCondition(
@@ -467,6 +503,7 @@ def aggregate(
         coverage=coverage,
         weighted_direction=weighted_direction,
         triggered_rules=triggered,
+        unmet_preconditions=unmet,
         contributions=contributions,
         unknown_dimensions=[d for d, v in values.items() if v is None],
         flip_conditions=flips,

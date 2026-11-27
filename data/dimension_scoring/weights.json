@@ -1,6 +1,6 @@
 {
-  "version": "0.1",
-  "note": "草稿权重，由 AI 根据 AP-001 的规则文件推出，经用户同意按草稿试行。0 表示不考虑，3 表示最看重。",
+  "version": "0.2",
+  "note": "草稿权重，由 AI 根据 AP-001 的规则文件推出，经用户同意按草稿试行。0 表示不考虑，3 表示最看重。 0.2：巴菲特与芒格增加看涨前提“生意质量不低于 +1”（用户同意），其余不变。",
   "thresholds": {
     "direction": 0.5,
     "min_coverage": 0.6
@@ -30,7 +30,10 @@
           "fact_id": "trust_broken",
           "effect": "force_bearish"
         }
-      ]
+      ],
+      "bullish_requires": {
+        "quality": 1
+      }
     },
     {
       "skill_id": "munger",
@@ -60,7 +63,10 @@
           "fact_id": "trust_broken",
           "effect": "force_bearish"
         }
-      ]
+      ],
+      "bullish_requires": {
+        "quality": 1
+      }
     },
     {
       "skill_id": "graham",

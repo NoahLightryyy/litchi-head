@@ -481,9 +481,10 @@ async def run_dimension_suite(runs: int) -> int:
             first_verdict = verdicts[0]
             strength = "无" if first_verdict.strength is None else f"{first_verdict.strength:+.2f}"
             rules_hit = ", ".join(r.fact_id for r in first_verdict.triggered_rules) or "无"
+            unmet = ", ".join(d.value for d in first_verdict.unmet_preconditions) or "无"
             line += (
                 f"；强度 {strength}，按权重 {first_verdict.weighted_direction.value}，"
-                f"触发规则 {rules_hit}"
+                f"触发规则 {rules_hit}，未达到的看涨前提 {unmet}"
             )
         print(line)
     print("=" * 60)
