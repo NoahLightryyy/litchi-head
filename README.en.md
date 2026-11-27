@@ -2,7 +2,7 @@
 
 **A multi-agent research platform for Chinese A-share markets, connecting market data, evidence validation and peer review in a traceable workflow.**
 
-[中文](README.md) · [Architecture decisions](docs/05-decisions/README.md) · [Module documentation](docs/03-modules/README.md) · [CI](https://github.com/NoahLightryyy/litchi-head/actions)
+[中文](README.md) · [CI](https://github.com/NoahLightryyy/litchi-head/actions)
 
 Python · LangGraph · Pydantic · FastAPI · Next.js · TypeScript
 
@@ -12,17 +12,17 @@ Litchi Head is a locally runnable, full-stack AI research system. Users can expl
 
 The central engineering question is: **How can multi-agent analysis depend on inspectable evidence while remaining understandable when data is incomplete, services fail or tasks are interrupted?** The implementation connects data provenance, typed contracts, task state and model output within one workflow.
 
-Delivered components include a LangGraph orchestration engine, cross-source data validation, recoverable research tasks, a web application and automated validation. A local re-verification on November 17, 2026 recorded **2,827 passing Python tests and 331 passing frontend tests** (dependencies pinned by `constraints.txt`, Linux, Python 3.12); see the [verification log](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md). For CI after the merge, refer to the [Actions page](https://github.com/NoahLightryyy/litchi-head/actions); the last passing integration snapshot is from [October 22, 2026](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194).
+Delivered components include a LangGraph orchestration engine, cross-source data validation, recoverable research tasks, a web application and automated validation. A local re-verification on November 17, 2026 recorded **2,827 passing Python tests and 331 passing frontend tests** (dependencies pinned by `constraints.txt`, Linux, Python 3.12). For CI after the merge, refer to the [Actions page](https://github.com/NoahLightryyy/litchi-head/actions); the last passing integration snapshot is from [October 22, 2026](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194).
 
 ## Recent changes
 
-- **November 26, 2026 — decision rules for the masters (development branch, not merged).** Each of the seven masters now has a sourced set of decision rules, with an evaluation that uses counterfactual and fictional-company cases to check whether the rules are followed and whether masters differ from one another. The rules for Buffett, Graham and Druckenmiller are switched into the debate. Scores in live debates are still tightly clustered; that is unresolved. The follow-up (per-dimension scoring with per-master weights) is implemented and has only been checked against hand-written scenarios; it is not wired into the debate. [Design and findings](docs/03-modules/09-agent-persona/specs/AP-001-persona-fidelity-eval.md) · [Log](docs/04-changelog/logs/2026-11-26/2026-11-26-persona-rules-live-check.md)
-- **November 17, 2026 — merge and overseas availability.** The `codex/market-availability` line, previously a local preview only, is merged, so the repository has a single mainline again. When the system resolver cannot resolve market-data hosts (common on overseas networks), the backend falls back to DNS over HTTPS. The ETF catalog is no longer rejected outright when the source's reported count differs slightly from the listed entries; it is accepted and the difference is disclosed above search results. When the model service is unreachable, the call waits and retries, and a remaining failure is reported as a network outage instead of a generic request failure. [Log](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md)
-- **November 16, 2026 — stabilization.** Dependencies pinned in `constraints.txt`, one-click start and stop scripts for macOS and Windows, and the debate orchestrator split into five modules. [Log](docs/04-changelog/logs/2026-11-16/2026-11-16-v1-stabilize.md)
+- **November 26, 2026 — decision rules for the masters (development branch, not merged).** Each of the seven masters now has a sourced set of decision rules, with an evaluation that uses counterfactual and fictional-company cases to check whether the rules are followed and whether masters differ from one another. The rules for Buffett, Graham and Druckenmiller are switched into the debate. Scores in live debates are still tightly clustered; that is unresolved. The follow-up (per-dimension scoring with per-master weights) is implemented and has only been checked against hand-written scenarios; it is not wired into the debate.
+- **November 17, 2026 — merge and overseas availability.** The `codex/market-availability` line, previously a local preview only, is merged, so the repository has a single mainline again. When the system resolver cannot resolve market-data hosts (common on overseas networks), the backend falls back to DNS over HTTPS. The ETF catalog is no longer rejected outright when the source's reported count differs slightly from the listed entries; it is accepted and the difference is disclosed above search results. When the model service is unreachable, the call waits and retries, and a remaining failure is reported as a network outage instead of a generic request failure.
+- **November 16, 2026 — stabilization.** Dependencies pinned in `constraints.txt`, one-click start and stop scripts for macOS and Windows, and the debate orchestrator split into five modules.
 - **November 4, 2026.** Insufficient model balance is shown separately from insufficient market evidence, and runs where every school failed no longer produce a consensus or a review record; ETF daily bars include the current day when the source provides it; ETF search matches theme and manager in any order; stock research adds adjusted-price indicators and volume comparison.
 - **October 27, 2026.** Research accepts a single valid quote source; one-click watchlist with plain-language reminders; consolidated policy and news interpretation; technical indicators reuse the fallback daily bars; reviews update historical closing changes automatically; stock quotes and intraday charts recover when some sources fail.
 
-Earlier entries are in the [work log index](docs/04-changelog/logs/README.md) (Chinese).
+Earlier changes are in the commit history.
 
 ## Interface preview
 
@@ -30,11 +30,11 @@ Screenshots from the locally running application on October 22, 2026, showing ma
 
 **Market overview · Cross-source indices and sector rankings**
 
-![Market overview with three indices and sector fund-flow rankings](docs/assets/screenshots/market-overview.jpg)
+![Market overview with three indices and sector fund-flow rankings](assets/screenshots/market-overview.jpg)
 
 | Stock candles and moving averages | News topics and source traceability |
 |---|---|
-| [![Hengrui historical daily candles and moving averages](docs/assets/screenshots/stock-chart.jpg)](docs/assets/screenshots/stock-chart.jpg) | [![News word cloud and semiconductor stories](docs/assets/screenshots/news-topics.jpg)](docs/assets/screenshots/news-topics.jpg) |
+| [![Hengrui historical daily candles and moving averages](assets/screenshots/stock-chart.jpg)](assets/screenshots/stock-chart.jpg) | [![News word cloud and semiconductor stories](assets/screenshots/news-topics.jpg)](assets/screenshots/news-topics.jpg) |
 
 Click an image to view it at full size. The screenshots show the Chinese interface.
 
@@ -81,12 +81,12 @@ Evidence validity, research generation and trade readiness are modeled separatel
 
 ## Validation and research evaluation
 
-**Engineering validation.** The October 22, 2026 integration snapshot recorded 2,451 passing Python tests, 7 skipped and 19 deselected; 160 frontend tests and the production build passed. CI includes Ruff, Pyright, Python 3.12/3.13 tests and coverage checks, plus frontend tests, type checking and builds. These snapshot-specific results are documented in the [validation log](docs/04-changelog/logs/2026-10-22/2026-10-22-remaining-integration.md) and [CI run](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194).
+**Engineering validation.** The October 22, 2026 integration snapshot recorded 2,451 passing Python tests, 7 skipped and 19 deselected; 160 frontend tests and the production build passed. CI includes Ruff, Pyright, Python 3.12/3.13 tests and coverage checks, plus frontend tests, type checking and builds. These snapshot-specific results can be checked against the [CI run](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194).
 
 
-Re-verified on November 17, 2026 after merging `codex/market-availability`, with dependencies pinned by `constraints.txt` (Linux, Python 3.12): Ruff and Pyright pass, 2,827 Python tests pass with 8 skipped, and 331 frontend tests pass; see the [merge log](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md) and the [stabilization log](docs/04-changelog/logs/2026-11-16/2026-11-16-v1-stabilize.md).
+Re-verified on November 17, 2026 after merging `codex/market-availability`, with dependencies pinned by `constraints.txt` (Linux, Python 3.12): Ruff and Pyright pass, 2,827 Python tests pass with 8 skipped, and 331 frontend tests pass.
 
-**Research evaluation.** The repository implements [E0 offline sampling, execution and result storage](src/backtest/e0/) and preserves a [six-case research smoke test with raw records](docs/02-requirements/differentiation/SMOKE_RESULT_2026-10-18.md). The smoke test checks the research workflow; its small sample and unequal call budgets do not establish an advantage over a single-model baseline. Further comparisons follow the [baseline and shadow-validation plan](docs/02-requirements/DECISION_BASELINE_AND_SHADOW_VALIDATION.md).
+**Research evaluation.** The repository implements [E0 offline sampling, execution and result storage](src/backtest/e0/) and has been run through a six-case research smoke test. The smoke test checks the research workflow; its small sample and unequal call budgets do not establish an advantage over a single-model baseline. Further comparisons are designed around a baseline and shadow validation.
 
 **Scope.** The system supports research and human review. Its trading module provides plans and position calculations without live brokerage execution. Complete production provenance, continuous shadow evaluation and confidence calibration against real outcomes remain ongoing; test results do not establish investment returns. AI industry drafts are explicitly unverified inferences, not evidence of actual company relationships. Hand-verified policy evidence packages currently cover three sample subjects only (sector BK0917, stock 688012, ETF 512480); for every other subject the verified-evidence and deep-research panel states that it is unavailable.
 
@@ -136,20 +136,20 @@ pnpm --dir frontend type-check
 pnpm --dir frontend build
 ```
 
-Live model calls incur provider charges. Isolated tests do not replace live quality evaluation. See the [environment guide](docs/01-guides/ENVIRONMENT.md) for configuration details.
+Live model calls incur provider charges. Isolated tests do not replace live quality evaluation. See `.env.example` for configuration variables.
 
 ## Repository guide
 
 - [src/](src/): data, agents, debate, memory, risk and backtesting.
 - [backend/](backend/) / [frontend/](frontend/): API service and web application.
 - [tests/](tests/): unit, contract and integration tests.
-- [Architecture decisions](docs/05-decisions/README.md): design rationale and trade-offs.
-- [Learning notes](docs/learning/README.md): explanations grounded in project code.
-- [Roadmap](docs/00-overview/ROADMAP.md) / [technical debt](docs/01-guides/debt/ROUTER.md): progress and unresolved limitations.
+- [data/persona_rules/](data/persona_rules/) / [data/dimension_scoring/](data/dimension_scoring/): decision rules for the masters and the per-dimension scoring configuration.
 
-Development uses AI-assisted coding and documentation, with records in the [work log](docs/04-changelog/logs/README.md). Technical claims should be checked against code, tests and experiment records. Most detailed project documentation is in Chinese.
+Development uses AI-assisted coding and documentation. Technical claims should be checked against code, tests and experiment records.
 
-[Git-validated session recovery](docs/01-guides/workflow/SESSION_RECOVERY.md) uses Git/worktree evidence as the source of truth; snapshots are validated caches.
+Design documents, architecture decision records, learning notes, the roadmap and work logs are kept in a separate private repository and are not distributed with this one.
+
+Session recovery uses Git/worktree evidence as the source of truth; snapshots are validated caches (`scripts/session_state.py`).
 
 ## License
 

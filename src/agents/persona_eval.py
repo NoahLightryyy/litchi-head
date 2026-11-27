@@ -1,7 +1,7 @@
 """大师人格保真度评测（AP-001）—— 数据模型与评分函数
 
 用大师历史上的真实决策做考题，在匿名化的市场快照上测试人设，量化"扮演得像不像"。
-设计见 docs/03-modules/09-agent-persona/specs/AP-001-persona-fidelity-eval.md。
+设计文档 AP-001 保存在单独的资料仓库（本地位于 docs/03-modules/09-agent-persona/specs/）。
 
 本模块只包含数据契约和纯计算：
     - 案例、规则、答卷、报告的 Pydantic 模型

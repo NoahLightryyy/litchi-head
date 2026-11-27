@@ -38,6 +38,10 @@ RECOVERY_DIRECTIVE_OUTSIDE_BLOCK = re.compile(
 
 
 def read(relative: str) -> str:
+    # docs/ 自 2026-11 起保存在单独的私有仓库，本地仍位于 docs/，但不随代码仓库分发。
+    # 在没有这份资料的环境（例如 CI 的全新克隆）里，依赖它的策略测试跳过，而不是失败。
+    if relative.startswith("docs/") and not (REPO / "docs").is_dir():
+        pytest.skip("docs/ 不在本仓库中（保存在单独的资料仓库）")
     return (REPO / relative).read_text(encoding="utf-8")
 
 

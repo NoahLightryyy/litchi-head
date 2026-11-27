@@ -5,7 +5,7 @@
 
     材料 ──模型──▶ 分项分值 + 事实核对 ──代码（权重、硬规则）──▶ 各位大师的方向
 
-设计见 docs/03-modules/09-agent-persona/specs/AP-002-dimension-scoring.md。
+设计文档 AP-002 保存在单独的资料仓库（本地位于 docs/03-modules/09-agent-persona/specs/）。
 
 本模块不调用 LLM。刻度、事实核对题、权重在 data/dimension_scoring/ 下，均为草稿值。
 汇总结果目前只用于评测，没有进入线上辩论。
