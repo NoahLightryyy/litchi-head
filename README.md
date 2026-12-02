@@ -58,7 +58,7 @@ ETF 详情现可查看三位价格的日/周/月 K 线并启动完整多轮辩�
 | 技术问题 | 实现方式 | 代码入口 |
 |---|---|---|
 | 多角色分析如何保持结构一致？ | 使用 LangGraph 状态图组织分析、互评、独立评审与风控，以 Pydantic 校验跨模块数据 | [编排引擎](src/debate/orchestrator.py) · [节点](src/debate/graph_nodes.py) · [类型模型](src/debate/models.py) |
-| 数据冲突或过期时如何控制分析？ | 记录行情与新闻来源、时间与诊断；关键身份或价格冲突阻断分析，覆盖缺口允许带范围说明的研究 | [证据服务](src/data/evidence_service.py) · [门禁](src/debate/evidence_gate.py) |
+| 数据冲突或过期时如何控制分析？ | 记录行情与新闻来源、时间与诊断；关键身份或价格冲突阻断分析，覆盖缺口允许带范围说明的研究 | [证据采集](src/data/evidence_service.py) · [可用性评估](src/data/evidence.py) · [阻断](src/debate/evidence_gate.py) |
 | 如何区分盘中状态与历史日线？ | 分离完成日线与临时盘中数据，实现 RAW 数据审计、公司行动与复权核验组件 | [K 线契约](src/data/kline_business.py) · [复权核验](src/data/kline_adjustment.py) |
 | 长耗时研究如何恢复和追踪？ | 以 SQLite 保存政策研究任务，关联归档材料与引用，执行预算检查并保留失败状态 | [研究运行时](backend/policy_research.py) · [运行时测试](tests/test_backend/test_policy_research_runtime.py) |
 | 如何避免语言模型承担金额运算？ | 将研究生成与 Decimal 单笔买入计算分离，以类型契约校验账户、费用和权限上下文 | [本金预览](backend/capital_preview.py) · [契约测试](tests/test_backend/test_policy_capital_contract.py) |
@@ -92,6 +92,10 @@ FastAPI API ←→ Next.js Web 界面
 2026-11-17 合并 `codex/market-availability` 后复验（按 `constraints.txt` 锁定依赖，Linux / Python 3.12）：Ruff、Pyright 通过，Python 2,827 项通过、8 项跳过，前端 331 项通过。
 
 **研究评估。** 已实现 [E0 离线评测的采样、运行与结果存储](src/backtest/e0/)，并做过一次六题研究烟测。后者用于检查研究流程：样本小、调用预算不同，因此不用于推断多智能体优于单模型。后续对照按 Baseline 与影子验证的思路设计。
+
+**大师人设评测（开发分支）。** [评测模型与评分](src/agents/persona_eval.py)对每道题使用三种提示做对照：完整人设、去掉姓名只留规则、无人设，各重复 3 次。首轮 10 道巴菲特规则题显示无人设的模型同样能答对（90% 对 80%），题目缺少区分度，于是改用“分歧题”：同一情景下两位大师按各自规则应得出不同方向。巴菲特与格雷厄姆的 4 个应分歧情景中，完整人设与只留规则均为 4/4 分歧且两人都答对，无人设为 1/4。只留规则与完整人设表现一致，说明起作用的是带出处的决策规则，而不是大师的姓名。评测已推广到七位大师，格雷厄姆与德鲁肯米勒过线，其余五位尚未过线。
+
+题库目前为 42 道自编题、14 个情景，[题目](data/persona_rule_cases/)与[规则](data/persona_rules/)均在仓库中。评测衡量的是“是否按规则行事”，不涉及投资收益；评测与真实辩论之间的差异见“近期更新”。
 
 **适用范围。** 本项目用于研究辅助与人工审阅，交易模块提供计划和仓位计算，未连接券商自动下单。完整生产数据血缘、连续影子验证与真实结果上的置信度校准仍在推进；测试成绩不代表投资收益。AI 草图是明确标注的未核验推断，不能作为真实公司关系证据。人工核验的政策证据包目前只覆盖 3 个示例标的（板块 BK0917、股票 688012、ETF 512480），其余标的的“已核验证据与 AI 深入研究”会说明不可用。
 
