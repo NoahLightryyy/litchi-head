@@ -1,0 +1,32 @@
+{
+  "skill_id": "lynch",
+  "version": "0.1",
+  "approved_for_live": false,
+  "rules": [
+    {
+      "category": "threshold",
+      "text": "市盈率要和盈利增长率相称：市盈率不高于增长率才算价格合理，明显低于增长率才算便宜；有分红的公司可以把股息率加到增长率上再比较",
+      "source": "《彼得·林奇的成功投资》（One Up on Wall Street）；AAII Journal 1997 年 1 月对其方法的整理"
+    },
+    {
+      "category": "veto",
+      "text": "回避最热门行业里最热门的股票，尤其是被称为“下一个某某”的公司",
+      "source": "《彼得·林奇的成功投资》（One Up on Wall Street）"
+    },
+    {
+      "category": "indicator",
+      "text": "存货增长快于销售增长是危险信号",
+      "source": "《彼得·林奇的成功投资》（One Up on Wall Street）"
+    },
+    {
+      "category": "indicator",
+      "text": "先把公司归入六类之一（缓慢增长、稳健、快速增长、周期、困境反转、隐蔽资产），再按该类别的标准判断",
+      "source": "《彼得·林奇的成功投资》（One Up on Wall Street）"
+    },
+    {
+      "category": "indicator",
+      "text": "偏好名字乏味、行业冷门、机构持股少的公司",
+      "source": "《彼得·林奇的成功投资》（One Up on Wall Street）"
+    }
+  ]
+}

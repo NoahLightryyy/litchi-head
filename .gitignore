@@ -31,6 +31,14 @@ data/*
 !data/master_corpus/**
 !data/knowledge_base/
 !data/knowledge_base/**
+!data/persona_cases/
+!data/persona_cases/**
+!data/persona_rules/
+!data/persona_rules/**
+!data/persona_rule_cases/
+!data/persona_rule_cases/**
+!data/dimension_scoring/
+!data/dimension_scoring/**
 
 # Test cassettes (recorded LLM responses)
 tests/cassettes/
@@ -54,3 +62,6 @@ Thumbs.db
 **来源**：*
 **核心思想**：*
 **状态**：*
+
+# 设计文档、工作日志等资料保存在单独的私有仓库（本地仍位于 docs/），不随代码仓库分发
+/docs/

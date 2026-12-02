@@ -202,6 +202,24 @@ async def _run_single_analyst(
         )
 
 
+# 大师先按自己的规则独立得出方向，再评审分析师报告。
+# 旧指示要求大师"不重新分析原始数据"，只对分析师的结论做综合裁决，
+# 结果是几位大师复述同一份报告、给出相同的方向（2026-11-26 实测，见 TD-097）。
+STRATEGY_SYNTHESIS_INSTRUCTION = (
+    "【战略合成指示】\n"
+    "第一步，独立判断：先不要采纳分析师的结论。"
+    "只使用上面的市场数据和分析师报告中的事实与数字，"
+    "按你自己的决策规则和投资原则逐条对照，得出你的方向。"
+    "规则明确指向某个方向时，以规则为准。\n"
+    "第二步，评审报告：再看分析师团队的结论，"
+    "指出你同意和不同意的地方以及原因。"
+    "分析师的结论不能替代第一步的判断；"
+    "如果你的方向与多数分析师不同，保持你的方向并说明依据。\n"
+    "在详细分析中先写第一步的逐条对照，再写第二步。"
+    "关键证据必须来自第一步，并且是你的规则或原则所看重的事实。"
+)
+
+
 async def _run_single_master(
     skill: MasterSkill,
     session_id: str,
@@ -249,15 +267,7 @@ async def _run_single_master(
 
     # 3. 战略合成指示（角色转换关键）
     if analyst_reports:
-        enhanced += (
-            "\n\n【战略合成指示】\n"
-            "你正在审阅上述专业分析师团队的报告。"
-            "请运用你的投资哲学对这些专家分析进行综合评判，"
-            "形成你自己的最终判断。\n"
-            "注意：分析师报告可能存在分歧或盲区。"
-            "你的角色不是重新分析原始数据，"
-            "而是运用经验和智慧对不同维度的专业分析做出综合裁决。"
-        )
+        enhanced += f"\n\n{STRATEGY_SYNTHESIS_INSTRUCTION}"
 
     # 4. 历史决策上下文
     if history_context:
@@ -339,6 +349,7 @@ async def _run_single_master(
             confidence=result.confidence,
             latency_ms=elapsed,
             direction=direction,
+            rules_version=data.get("rules_version"),
         )
 
     except Exception as e:

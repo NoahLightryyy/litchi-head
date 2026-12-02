@@ -1,0 +1,49 @@
+{
+  "version": "0.1",
+  "facts": [
+    {
+      "id": "too_hard",
+      "question": "十年后的竞争格局是否无法判断（例如产品换代很快、行业领先者频繁更替）"
+    },
+    {
+      "id": "valuation_extreme_high",
+      "question": "估值是否处于自身历史最高区间，或市盈率（按近三年平均盈利）是否超过 30 倍"
+    },
+    {
+      "id": "above_graham_limits",
+      "question": "按近三年平均盈利计算的市盈率是否超过 15 倍，或市盈率与市净率的乘积是否超过 22.5"
+    },
+    {
+      "id": "below_two_thirds_ncav",
+      "question": "股价（或总市值）是否低于净流动资产价值（流动资产减去全部负债）的三分之二"
+    },
+    {
+      "id": "bad_incentives",
+      "question": "管理层或销售人员的激励方式是否会诱导他们损害客户或股东"
+    },
+    {
+      "id": "hottest_stock",
+      "question": "这是否是当前最热门行业里最热门、关注度最高的股票"
+    },
+    {
+      "id": "pe_above_growth",
+      "question": "市盈率是否高于当前可持续的盈利增长率与股息率之和"
+    },
+    {
+      "id": "liquidity_tightening",
+      "question": "流动性或信贷是否正在收紧，且未来 18 个月内看不到转向"
+    },
+    {
+      "id": "reflexive_loop_broken",
+      "question": "股价与业务相互强化的环节是否已经出现缺陷或开始反转"
+    },
+    {
+      "id": "deleveraging_high_debt",
+      "question": "是否处于信贷收缩阶段，且公司负债高、近期需要再融资"
+    },
+    {
+      "id": "trust_broken",
+      "question": "盈利是否被证实虚增，或是否有充分依据对管理层失去信任（违背承诺、否认已查实的问题）"
+    }
+  ]
+}

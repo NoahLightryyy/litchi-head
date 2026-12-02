@@ -1,0 +1,22 @@
+{
+  "skill_id": "dalio",
+  "version": "0.1",
+  "approved_for_live": false,
+  "rules": [
+    {
+      "category": "sizing",
+      "text": "不在任何单一标的上下重注：用 15 个以上互不相关的回报来源分散风险",
+      "source": "《原则》（Principles）（投资的圣杯）"
+    },
+    {
+      "category": "indicator",
+      "text": "先判断所处的债务周期位置和信贷松紧，再看具体资产",
+      "source": "《原则》（Principles）；《经济机器是怎样运行的》"
+    },
+    {
+      "category": "veto",
+      "text": "信贷收缩、去杠杆的阶段回避高负债、需要再融资的企业",
+      "source": "债务周期框架的推论（AI 归纳，非原文）"
+    }
+  ]
+}

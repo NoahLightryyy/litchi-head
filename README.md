@@ -2,7 +2,7 @@
 
 **面向 A 股研究的多智能体平台，将市场数据、证据校验与交叉评审连接成可追溯的分析流程。**
 
-[English](README.en.md) · [架构决策](docs/05-decisions/README.md) · [模块文档](docs/03-modules/README.md) · [CI](https://github.com/NoahLightryyy/litchi-head/actions)
+[English](README.en.md) · [CI](https://github.com/NoahLightryyy/litchi-head/actions)
 
 Python · LangGraph · Pydantic · FastAPI · Next.js · TypeScript
 
@@ -12,16 +12,17 @@ Litchi Head 是一个可本地运行的全栈 AI 研究系统。用户可以从�
 
 项目关注的技术问题是：**如何让多智能体分析依赖可检查的数据，并在证据不足、外部服务失败或任务中断时保持行为可解释？** 为此，系统将数据来源、类型契约、任务状态和模型输出纳入同一条处理链路。
 
-已交付的工程成果包括 LangGraph 编排引擎、多源数据校验、可恢复研究任务、Web 应用与自动化验证。2026-11-17 本地复验为 **2,827 项 Python 测试、331 项前端测试通过**（按 `constraints.txt` 锁定依赖，Linux / Python 3.12）；[复验记录](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md)。合并后的 GitHub CI 以 [Actions 页面](https://github.com/NoahLightryyy/litchi-head/actions) 为准，上一次通过的集成快照是 [2026-10-22](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194)。
+已交付的工程成果包括 LangGraph 编排引擎、多源数据校验、可恢复研究任务、Web 应用与自动化验证。2026-11-17 本地复验为 **2,827 项 Python 测试、331 项前端测试通过**（按 `constraints.txt` 锁定依赖，Linux / Python 3.12）。合并后的 GitHub CI 以 [Actions 页面](https://github.com/NoahLightryyy/litchi-head/actions) 为准，上一次通过的集成快照是 [2026-10-22](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194)。
 
 ## 近期更新
 
-- **2026-11-17 合并与海外可用性。** 此前只在本地预览的 `codex/market-availability` 已合入，仓库回到单一主线。系统 DNS 解析不了行情域名时（海外网络常见）自动改用备用解析；ETF 目录在来源自报总数与实际条数小幅不符时不再整体拒绝，改为接受并在搜索结果上方披露；模型服务连接中断时先等待重试，仍失败则写明是断网而不是笼统的请求失败。[记录](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md)
-- **2026-11-16 收尾。** 依赖版本锁定到 `constraints.txt`，新增 macOS / Windows 一键启动与停止脚本，辩论编排器拆分为五个模块。[记录](docs/04-changelog/logs/2026-11-16/2026-11-16-v1-stabilize.md)
-- **2026-11-04。** 模型余额不足与市场证据不足分开显示，全部流派失败的任务不再给出方向共识或计入复盘（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-debate-balance-failure.md)）；ETF 日线包含来源已提供的当日数据（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-etf-current-day.md)）；ETF 搜索支持主题与管理人任意顺序组合（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-etf-search.md)）；普通股票研究接入前复权指标与成交量对比（[记录](docs/04-changelog/logs/2026-11-04/2026-11-04-adjusted-volume.md)）。
-- **2026-10-27。** 行情研究统一为一个有效来源即可使用（[记录](docs/04-changelog/logs/2026-10-27/2026-10-27-single-source-research.md)）；自选一键关注与通俗提醒（[记录](docs/04-changelog/logs/2026-10-27/2026-10-27-plain-watchlist.md)）；政策新闻综合解读（[记录](docs/04-changelog/logs/2026-10-27/2026-10-27-policy-synthesis.md)）；技术指标复用备用日线（[记录](docs/04-changelog/logs/2026-10-27/2026-10-27-technical-indicators.md)）；复盘自动更新历史收盘变化（[记录](docs/04-changelog/logs/2026-10-27/2026-10-27-retro-and-sector-summary.md)）；个股报价与分时在部分来源故障时恢复显示（[报价](docs/04-changelog/logs/2026-10-27/2026-10-27-stock-quote-recovery.md)、[分时](docs/04-changelog/logs/2026-10-27/2026-10-27-intraday-recovery.md)）。
+- **2026-11-26 大师决策规则（开发分支，未合并）。** 为七位大师整理了带出处的决策规则，并建立了一套评测：用反事实题和虚构公司题检查规则是否被执行、大师之间是否有区别。巴菲特、格雷厄姆、德鲁肯米勒的规则已通过开关接入辩论。真实辩论中大师的评分仍然集中，这一点尚未解决；后续方案（分项打分加大师权重）已有代码，只在自编的情景题上验证过，尚未接入辩论。
+- **2026-11-17 合并与海外可用性。** 此前只在本地预览的 `codex/market-availability` 已合入，仓库回到单一主线。系统 DNS 解析不了行情域名时（海外网络常见）自动改用备用解析；ETF 目录在来源自报总数与实际条数小幅不符时不再整体拒绝，改为接受并在搜索结果上方披露；模型服务连接中断时先等待重试，仍失败则写明是断网而不是笼统的请求失败。
+- **2026-11-16 收尾。** 依赖版本锁定到 `constraints.txt`，新增 macOS / Windows 一键启动与停止脚本，辩论编排器拆分为五个模块。
+- **2026-11-04。** 模型余额不足与市场证据不足分开显示，全部流派失败的任务不再给出方向共识或计入复盘；ETF 日线包含来源已提供的当日数据；ETF 搜索支持主题与管理人任意顺序组合；普通股票研究接入前复权指标与成交量对比。
+- **2026-10-27。** 行情研究统一为一个有效来源即可使用；自选一键关注与通俗提醒；政策新闻综合解读；技术指标复用备用日线；复盘自动更新历史收盘变化；个股报价与分时在部分来源故障时恢复显示。
 
-更早的记录见 [工作日志索引](docs/04-changelog/logs/README.md)。
+更早的变更见提交历史。
 
 ## 界面预览
 
@@ -29,11 +30,11 @@ Litchi Head 是一个可本地运行的全栈 AI 研究系统。用户可以从�
 
 **市场总览 · 多源指数与板块排行**
 
-![市场总览：三大指数与板块资金排行](docs/assets/screenshots/market-overview.jpg)
+![市场总览：三大指数与板块资金排行](assets/screenshots/market-overview.jpg)
 
 | 个股 K 线与均线 | 新闻主题与来源追踪 |
 |---|---|
-| [![恒瑞医药历史日线与均线](docs/assets/screenshots/stock-chart.jpg)](docs/assets/screenshots/stock-chart.jpg) | [![新闻词云与半导体主题报道](docs/assets/screenshots/news-topics.jpg)](docs/assets/screenshots/news-topics.jpg) |
+| [![恒瑞医药历史日线与均线](assets/screenshots/stock-chart.jpg)](assets/screenshots/stock-chart.jpg) | [![新闻词云与半导体主题报道](assets/screenshots/news-topics.jpg)](assets/screenshots/news-topics.jpg) |
 
 点击图片可查看原尺寸。
 
@@ -57,7 +58,7 @@ ETF 详情现可查看三位价格的日/周/月 K 线并启动完整多轮辩�
 | 技术问题 | 实现方式 | 代码入口 |
 |---|---|---|
 | 多角色分析如何保持结构一致？ | 使用 LangGraph 状态图组织分析、互评、独立评审与风控，以 Pydantic 校验跨模块数据 | [编排引擎](src/debate/orchestrator.py) · [节点](src/debate/graph_nodes.py) · [类型模型](src/debate/models.py) |
-| 数据冲突或过期时如何控制分析？ | 记录行情与新闻来源、时间与诊断；关键身份或价格冲突阻断分析，覆盖缺口允许带范围说明的研究 | [证据服务](src/data/evidence_service.py) · [门禁](src/debate/evidence_gate.py) |
+| 数据冲突或过期时如何控制分析？ | 记录行情与新闻来源、时间与诊断；关键身份或价格冲突阻断分析，覆盖缺口允许带范围说明的研究 | [证据采集](src/data/evidence_service.py) · [可用性评估](src/data/evidence.py) · [阻断](src/debate/evidence_gate.py) |
 | 如何区分盘中状态与历史日线？ | 分离完成日线与临时盘中数据，实现 RAW 数据审计、公司行动与复权核验组件 | [K 线契约](src/data/kline_business.py) · [复权核验](src/data/kline_adjustment.py) |
 | 长耗时研究如何恢复和追踪？ | 以 SQLite 保存政策研究任务，关联归档材料与引用，执行预算检查并保留失败状态 | [研究运行时](backend/policy_research.py) · [运行时测试](tests/test_backend/test_policy_research_runtime.py) |
 | 如何避免语言模型承担金额运算？ | 将研究生成与 Decimal 单笔买入计算分离，以类型契约校验账户、费用和权限上下文 | [本金预览](backend/capital_preview.py) · [契约测试](tests/test_backend/test_policy_capital_contract.py) |
@@ -86,11 +87,15 @@ FastAPI API ←→ Next.js Web 界面
 
 ## 验证与研究评估
 
-**工程验证。** 2026-10-22 集成快照中，Python 测试 2,451 项通过、7 项跳过、19 项排除；前端 160 项通过，生产构建通过。CI 包含 Ruff、Pyright、Python 3.12/3.13 测试与覆盖率检查，以及前端测试、类型检查和构建。数字对应该快照，可通过 [验收记录](docs/04-changelog/logs/2026-10-22/2026-10-22-remaining-integration.md) 和 [CI 运行](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194) 核查。
+**工程验证。** 2026-10-22 集成快照中，Python 测试 2,451 项通过、7 项跳过、19 项排除；前端 160 项通过，生产构建通过。CI 包含 Ruff、Pyright、Python 3.12/3.13 测试与覆盖率检查，以及前端测试、类型检查和构建。数字对应该快照，可通过 [CI 运行](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194) 核查。
 
-2026-11-17 合并 `codex/market-availability` 后复验（按 `constraints.txt` 锁定依赖，Linux / Python 3.12）：Ruff、Pyright 通过，Python 2,827 项通过、8 项跳过，前端 331 项通过；[合并记录](docs/04-changelog/logs/2026-11-17/2026-11-17-merge-and-etf-catalog.md)、[收尾记录](docs/04-changelog/logs/2026-11-16/2026-11-16-v1-stabilize.md)。
+2026-11-17 合并 `codex/market-availability` 后复验（按 `constraints.txt` 锁定依赖，Linux / Python 3.12）：Ruff、Pyright 通过，Python 2,827 项通过、8 项跳过，前端 331 项通过。
 
-**研究评估。** 已实现 [E0 离线评测的采样、运行与结果存储](src/backtest/e0/)，并保存 [六题研究烟测及原始记录](docs/02-requirements/differentiation/SMOKE_RESULT_2026-10-18.md)。后者用于检查研究流程：样本小、调用预算不同，因此不用于推断多智能体优于单模型。后续对照设计见 [Baseline 与影子验证计划](docs/02-requirements/DECISION_BASELINE_AND_SHADOW_VALIDATION.md)。
+**研究评估。** 已实现 [E0 离线评测的采样、运行与结果存储](src/backtest/e0/)，并做过一次六题研究烟测。后者用于检查研究流程：样本小、调用预算不同，因此不用于推断多智能体优于单模型。后续对照按 Baseline 与影子验证的思路设计。
+
+**大师人设评测（开发分支）。** [评测模型与评分](src/agents/persona_eval.py)对每道题使用三种提示做对照：完整人设、去掉姓名只留规则、无人设，各重复 3 次。首轮 10 道巴菲特规则题显示无人设的模型同样能答对（90% 对 80%），题目缺少区分度，于是改用“分歧题”：同一情景下两位大师按各自规则应得出不同方向。巴菲特与格雷厄姆的 4 个应分歧情景中，完整人设与只留规则均为 4/4 分歧且两人都答对，无人设为 1/4。只留规则与完整人设表现一致，说明起作用的是带出处的决策规则，而不是大师的姓名。评测已推广到七位大师，格雷厄姆与德鲁肯米勒过线，其余五位尚未过线。
+
+题库目前为 42 道自编题、14 个情景，[题目](data/persona_rule_cases/)与[规则](data/persona_rules/)均在仓库中。评测衡量的是“是否按规则行事”，不涉及投资收益；评测与真实辩论之间的差异见“近期更新”。
 
 **适用范围。** 本项目用于研究辅助与人工审阅，交易模块提供计划和仓位计算，未连接券商自动下单。完整生产数据血缘、连续影子验证与真实结果上的置信度校准仍在推进；测试成绩不代表投资收益。AI 草图是明确标注的未核验推断，不能作为真实公司关系证据。人工核验的政策证据包目前只覆盖 3 个示例标的（板块 BK0917、股票 688012、ETF 512480），其余标的的“已核验证据与 AI 深入研究”会说明不可用。
 
@@ -140,20 +145,20 @@ pnpm --dir frontend type-check
 pnpm --dir frontend build
 ```
 
-真实模型调用涉及供应商费用；常规隔离测试不能代替实网质量验收。环境和数据源细节见 [环境指南](docs/01-guides/ENVIRONMENT.md)。
+真实模型调用涉及供应商费用；常规隔离测试不能代替实网质量验收。环境变量示例见 `.env.example`。
 
 ## 仓库导航
 
 - [src/](src/)：数据、Agent、辩论、记忆、风控和回测模块。
 - [backend/](backend/) / [frontend/](frontend/)：API 服务与 Web 应用。
 - [tests/](tests/)：契约、单元与集成测试。
-- [架构决策记录](docs/05-decisions/README.md)：选型理由与权衡。
-- [学习卡片](docs/learning/README.md)：结合实际代码解释关键技术。
-- [路线图](docs/00-overview/ROADMAP.md) / [技术债务](docs/01-guides/debt/ROUTER.md)：进度与未解决问题。
+- [data/persona_rules/](data/persona_rules/) / [data/dimension_scoring/](data/dimension_scoring/)：大师决策规则与分项打分配置。
 
-开发过程中使用 AI 辅助编码与文档整理，相关工作日志保留在 [changelog](docs/04-changelog/logs/README.md)。技术结论应通过代码、测试与实验记录核查。
+开发过程中使用 AI 辅助编码与文档整理。技术结论应通过代码、测试与实验记录核查。
 
-[Git 校验的会话恢复](docs/01-guides/workflow/SESSION_RECOVERY.md)：Git/worktree 是恢复依据，会话快照仅作为校验后的缓存。
+设计文档、架构决策记录、学习卡片、路线图与工作日志保存在单独的私有仓库，不随本仓库分发。
+
+Git 校验的会话恢复：Git/worktree 是恢复依据，会话快照仅作为校验后的缓存（`scripts/session_state.py`）。
 
 ## License
 
