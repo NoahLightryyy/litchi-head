@@ -156,3 +156,110 @@ async def test_failed_refresh_retains_original_dates_and_single_flights_failures
     assert reader.await_count == 1
     service._cache.clear()
     service._locks.clear()
+
+
+# ── 固定观察期 + 沪深300 对比 ─────────────────────────────────────
+
+from datetime import timedelta  # noqa: E402
+
+from src.data.providers.tencent_benchmark_daily import BenchmarkClose, BenchmarkDaily  # noqa: E402
+
+
+def trading_dates(n, start=date(2026, 10, 7)):
+    days, current = [], start
+    while len(days) < n:
+        if current.weekday() < 5:
+            days.append(current.isoformat())
+        current += timedelta(days=1)
+    return days
+
+
+def benchmark(points, status="ok"):
+    return BenchmarkDaily(
+        status=status,
+        fetched_at=datetime.now(UTC),
+        closes=[BenchmarkClose(trade_date=d, close=p) for d, p in points],
+    )
+
+
+def test_fixed_horizons_report_excess_over_csi300():
+    dates = trading_dates(30)
+    # 股票每天 -1，指数每天 -2：股价跌了，但跑赢了大盘
+    stock = history(*[(d, 100 - i) for i, d in enumerate(dates)])
+    index = benchmark([(d, 4000 - 2 * i) for i, d in enumerate(dates)])
+    item = record()
+    item.consensus = "看跌"
+    result = service.build_observation(item, stock, index)
+    by_days = {h.trading_days: h for h in result.horizons}
+    assert set(by_days) == {5, 20, 60}
+    five = by_days[5]
+    assert five.status == "observed" and five.end_date == date.fromisoformat(dates[5])
+    assert five.change_pct == pytest.approx(-5.0)
+    assert five.benchmark_change_pct == pytest.approx(-0.25)
+    assert five.excess_pct == pytest.approx(-4.75)
+    assert five.excess_alignment == "same"
+    assert by_days[20].end_date == date.fromisoformat(dates[20])
+    assert by_days[60].status == "waiting" and by_days[60].change_pct is None
+    # 起点到最新也给出超额，原有的绝对方向标签保持不变
+    assert result.alignment == "same" and result.excess_pct is not None
+    assert result.benchmark_status == "ok"
+
+
+def test_bullish_call_that_lagged_the_market_is_opposite_by_excess():
+    dates = trading_dates(8)
+    stock = history(*[(d, 10 + 0.1 * i) for i, d in enumerate(dates)])
+    index = benchmark([(d, 4000 * (1 + 0.05 * i)) for i, d in enumerate(dates)])
+    result = service.build_observation(record(), stock, index)
+    five = result.horizons[0]
+    assert five.change_pct > 0 and five.excess_pct < 0
+    assert five.excess_alignment == "opposite"
+    assert result.alignment == "same"
+
+
+def test_missing_benchmark_keeps_stock_change_without_excess():
+    dates = trading_dates(8)
+    stock = history(*[(d, 10 + i) for i, d in enumerate(dates)])
+    for bench in (None, benchmark([], status="failed")):
+        result = service.build_observation(record(), stock, bench)
+        five = result.horizons[0]
+        assert five.status == "observed" and five.change_pct == pytest.approx(50.0)
+        assert five.excess_pct is None and five.excess_alignment is None
+        assert result.benchmark_status == "unavailable" and "沪深300" in result.message
+
+
+def test_benchmark_without_the_exact_closing_date_gives_no_excess():
+    dates = trading_dates(8)
+    stock = history(*[(d, 10 + i) for i, d in enumerate(dates)])
+    index = benchmark([(d, 4000) for d in dates if d != dates[5]])
+    five = service.build_observation(record(), stock, index).horizons[0]
+    assert five.change_pct is not None and five.excess_pct is None
+
+
+def test_neutral_call_has_excess_but_no_direction():
+    dates = trading_dates(8)
+    item = record()
+    item.consensus = "观望"
+    result = service.build_observation(
+        item,
+        history(*[(d, 10) for d in dates]),
+        benchmark([(d, 4000 - i) for i, d in enumerate(dates)]),
+    )
+    assert result.horizons[0].excess_alignment == "no_direction"
+    assert result.horizons[0].excess_pct > 0
+
+
+@pytest.mark.asyncio
+async def test_observe_survives_benchmark_failure(monkeypatch):
+    dates = trading_dates(8)
+
+    async def stock(code):
+        return history(*[(d, 10 + i) for i, d in enumerate(dates)])
+
+    async def broken():
+        raise TimeoutError()
+
+    monkeypatch.setattr(service, "load_history", stock)
+    monkeypatch.setattr(service, "load_benchmark", broken)
+    result = await service.observe(record())
+    assert result.status == "observed" and result.horizons[0].change_pct == pytest.approx(50.0)
+    assert result.benchmark_status == "unavailable"

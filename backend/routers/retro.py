@@ -152,6 +152,21 @@ async def market_observations(
     )
 
 
+@router.get("/scorecard")
+async def get_scorecard():
+    """全部记录相对沪深300的固定周期成绩（同一股票同一天只算一次）"""
+    from backend import retro_scorecard  # noqa: PLC0415
+
+    try:
+        store = _get_store()
+        records = await store.list_records(limit=500)
+        card = await retro_scorecard.compute_scorecard(records)
+        return {"data": card.model_dump(mode="json")}
+    except Exception:
+        logger.exception("计算复盘成绩失败")
+        raise HTTPException(status_code=500, detail="复盘成绩暂时无法计算，请稍后重试")
+
+
 @router.get("/summary")
 async def get_summary():
     """获取复盘聚合统计"""

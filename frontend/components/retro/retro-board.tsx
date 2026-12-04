@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { readRetroObservations, observationLabel, type RetroObservation } from "@/lib/retro-observations";
+import { readRetroObservations, readRetroScorecard, isScorecard, observationLabel, excessLabel, type RetroObservation, type RetroScorecard } from "@/lib/retro-observations";
 import {
   BarChart3,
   TrendingUp,
@@ -42,6 +42,12 @@ export function RetroBoard() {
     staleTime: 30_000, refetchInterval: 60_000, retry: false,
   });
   const byId = new Map(observations.data?.map(item => [item.record_id, item]));
+  const scorecard = useQuery({
+    queryKey: ["retro", "scorecard", records.length],
+    queryFn: ({ signal }) => readRetroScorecard(AbortSignal.any([signal, AbortSignal.timeout(120_000)])),
+    enabled: records.length > 0,
+    staleTime: 300_000, retry: false,
+  });
   return (
     <div className="space-y-6">
       <div>
@@ -82,6 +88,10 @@ export function RetroBoard() {
           color="blue"
         />
       </div>
+
+      {records.length > 0 && <ScorecardPanel
+        card={isScorecard(scorecard.data) ? scorecard.data : undefined}
+        loading={scorecard.isLoading} failed={scorecard.isError} onRetry={() => void scorecard.refetch()} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-text-muted">
         <p>每页10条 · 使用已取得的历史日线，通常次日补齐；不复权，分红和除权可能影响比较。</p>
@@ -227,6 +237,7 @@ export function RetroRow({
           {observation?.status === "observed" && observation.change_pct != null ? <>
             <span className={`font-number ${observation.change_pct >= 0 ? "text-accent-green" : "text-accent-red"}`}>{observation.change_pct >= 0 ? "+" : ""}{observation.change_pct.toFixed(2)}%</span>
             <span className="block text-xs text-text-muted whitespace-nowrap">{observation.baseline_date} →<br />{observation.latest_date}</span>
+            {observation.excess_pct != null && <span className="block text-xs text-text-muted whitespace-nowrap">相对沪深300 <span className="font-number">{fmtPct(observation.excess_pct)}</span></span>}
           </> : <span className="text-text-muted text-xs">{observation?.status === "waiting" ? "等后续收盘" : observation || observationFailed ? "暂无行情" : "正在查看…"}</span>}
         </td>
         <td className="px-4 py-3 min-w-36 text-xs">
@@ -251,12 +262,75 @@ export function RetroRow({
             {observation && <div className="mb-4 text-sm text-text-muted">
               <p>{observation.message}</p>
               {observation.baseline_price != null && <p>起点收盘 {observation.baseline_date}：¥{observation.baseline_price}；最新收盘 {observation.latest_date}：¥{observation.latest_price} · 腾讯 · 不复权</p>}
+              {observation.horizons?.length > 0 && <HorizonTable observation={observation} />}
             </div>}
             <DetailPanel record={record} />
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+const fmtPct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+
+/* ── 固定观察期（交易日） ── */
+export function HorizonTable({ observation }: { observation: RetroObservation }) {
+  return (
+    <table className="mt-3 text-xs">
+      <thead><tr className="text-text-muted">
+        <th className="pr-4 text-left font-normal">观察期</th><th className="pr-4 text-left font-normal">截止收盘</th>
+        <th className="pr-4 text-left font-normal">股价变化</th><th className="pr-4 text-left font-normal">沪深300</th>
+        <th className="pr-4 text-left font-normal">相对大盘</th><th className="text-left font-normal">按相对大盘看</th>
+      </tr></thead>
+      <tbody>{observation.horizons.map(h => (
+        <tr key={h.trading_days}>
+          <td className="pr-4">{h.trading_days} 个交易日</td>
+          {h.status === "waiting" ? <td colSpan={5} className="text-text-muted">还没到这个观察期，到期后自动计算</td> : <>
+            <td className="pr-4 font-number">{h.end_date}</td>
+            <td className="pr-4 font-number">{h.change_pct != null ? fmtPct(h.change_pct) : "-"}</td>
+            <td className="pr-4 font-number">{h.benchmark_change_pct != null ? fmtPct(h.benchmark_change_pct) : "未取得"}</td>
+            <td className="pr-4 font-number">{h.excess_pct != null ? fmtPct(h.excess_pct) : "-"}</td>
+            <td>{h.excess_alignment ? excessLabel[h.excess_alignment] : "未取得大盘数据"}</td>
+          </>}
+        </tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
+/* ── 相对沪深300的整体成绩 ── */
+export function ScorecardPanel({ card, loading, failed, onRetry }: {
+  card?: RetroScorecard; loading: boolean; failed: boolean; onRetry: () => void;
+}) {
+  return (
+    <section aria-label="相对沪深300的整体表现" className="rounded-md border border-bg-tertiary bg-bg-secondary p-4 text-sm">
+      <h2 className="font-medium">相对沪深300的整体表现</h2>
+      <p className="mt-1 text-xs text-text-muted">同一只股票同一天跑多次只算最后一次；看多跑赢大盘、看跌跑输大盘，记为与判断同向。观望和中性只看平均相对涨跌，不计入同向比例。不是账户盈亏。</p>
+      {failed ? <p role="alert" className="mt-3 text-accent-gold">整体表现这次没有算出来，可能是行情暂时取不到。<button className="ml-2 underline" onClick={onRetry}>重新计算</button></p>
+        : loading || !card ? <div className="mt-3 h-16 rounded bg-bg-tertiary animate-pulse" />
+        : <>
+          <p className={`mt-3 text-xs ${card.sample_sufficient ? "text-text-muted" : "text-accent-gold"}`}>{card.sample_note}</p>
+          <table className="mt-3 w-full text-xs">
+            <thead><tr className="text-text-muted">
+              <th className="text-left font-normal">观察期</th><th className="text-left font-normal">有方向的判断</th>
+              <th className="text-left font-normal">与判断同向</th><th className="text-left font-normal">看跌平均相对大盘</th>
+              <th className="text-left font-normal">看多平均相对大盘</th><th className="text-left font-normal">观望/中性平均相对大盘</th>
+            </tr></thead>
+            <tbody>{card.horizons.map(h => (
+              <tr key={h.trading_days}>
+                <td>{h.trading_days} 个交易日</td>
+                <td className="font-number">{h.directional_observed}{h.waiting > 0 && <span className="text-text-muted">（另有 {h.waiting} 次未到期）</span>}{h.missing_benchmark > 0 && <span className="text-accent-gold">（{h.missing_benchmark} 次缺沪深300数据，未计入）</span>}</td>
+                <td className="font-number">{h.hit_rate != null ? `${h.excess_same} / ${h.directional_observed}（${(h.hit_rate * 100).toFixed(0)}%）` : "-"}</td>
+                {[h.bearish, h.bullish, h.neutral].map((g, i) => (
+                  <td key={i} className="font-number">{g.avg_excess_pct != null ? `${fmtPct(g.avg_excess_pct)}（${g.count} 次）` : "无"}</td>
+                ))}
+              </tr>
+            ))}</tbody>
+          </table>
+          <p className="mt-2 text-xs text-text-muted">共 {card.records_total} 条记录，合并后 {card.independent_calls} 次独立判断{card.unavailable > 0 ? `，其中 ${card.unavailable} 次暂时取不到行情` : ""}。</p>
+        </>}
+    </section>
   );
 }
 
