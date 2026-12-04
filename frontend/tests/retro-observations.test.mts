@@ -87,3 +87,11 @@ test("整体表现写明样本不足、按相对大盘计，展开行显示三�
   assert.match(detail, /5 个交易日/); assert.match(detail, /相对大盘与判断反向/); assert.match(detail, /还没到这个观察期/);
   assert.doesNotMatch(html + detail, /正确|收益/);
 });
+test("成绩算不出来时给出重试；缺大盘数据的判断会写明未计入", () => {
+  let retried = false;
+  const failed = loaded.exports.ScorecardPanel({ card: undefined, loading: false, failed: true, onRetry: () => { retried = true; } });
+  assert.match(renderToStaticMarkup(failed), /没有算出来/);
+  const missing = { ...card, horizons: card.horizons.map(h => ({ ...h, directional_observed: 0, excess_same: 0, hit_rate: null, missing_benchmark: 4 })) };
+  assert.match(renderToStaticMarkup(createElement(loaded.exports.ScorecardPanel, { card: missing, loading: false, failed: false, onRetry: () => {} })), /4 次缺沪深300数据，未计入/);
+  assert.equal(retried, false);
+});

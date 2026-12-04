@@ -320,7 +320,7 @@ export function ScorecardPanel({ card, loading, failed, onRetry }: {
             <tbody>{card.horizons.map(h => (
               <tr key={h.trading_days}>
                 <td>{h.trading_days} 个交易日</td>
-                <td className="font-number">{h.directional_observed}{h.waiting > 0 && <span className="text-text-muted">（另有 {h.waiting} 次未到期）</span>}</td>
+                <td className="font-number">{h.directional_observed}{h.waiting > 0 && <span className="text-text-muted">（另有 {h.waiting} 次未到期）</span>}{h.missing_benchmark > 0 && <span className="text-accent-gold">（{h.missing_benchmark} 次缺沪深300数据，未计入）</span>}</td>
                 <td className="font-number">{h.hit_rate != null ? `${h.excess_same} / ${h.directional_observed}（${(h.hit_rate * 100).toFixed(0)}%）` : "-"}</td>
                 {[h.bearish, h.bullish, h.neutral].map((g, i) => (
                   <td key={i} className="font-number">{g.avg_excess_pct != null ? `${fmtPct(g.avg_excess_pct)}（${g.count} 次）` : "无"}</td>
