@@ -39,7 +39,7 @@ class RetroObservation(BaseModel):
     latest_price: float | None = Field(default=None, gt=0)
     change_pct: float | None = None
     alignment: Alignment | None = None
-    source: Literal["tencent"] = "tencent"
+    source: Literal["tencent", "sina"] = "tencent"
     price_basis: Literal["raw"] = "raw"
     baseline_method: Literal["first_available_close_on_or_after_record_date"] = (
         "first_available_close_on_or_after_record_date"

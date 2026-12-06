@@ -48,7 +48,9 @@ def test_etf_identity_flow_persistence_and_history_separation(client):
     engine.assert_awaited_once_with("560780")
     stock_lookup.assert_not_called()
     stock_engine.assert_not_called()
-    retro.assert_not_awaited()
+    retro.assert_awaited_once()
+    assert retro.await_args.args[2] == "560780"
+    assert retro.await_args.kwargs == {"instrument_type": "etf"}
     sid = response.json()["data"]["session_id"]
     result = client.get(f"/api/debate/result/{sid}").json()["data"]
     assert result["instrument_type"] == "etf" and result["stock_code"] == "560780"

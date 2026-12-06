@@ -195,6 +195,7 @@ export function RetroRow({
   onToggle: () => void;
   onDelete: (id: string) => void;
 }) {
+  const isEtf = record.instrument_type === "etf";
   const timeStr = record.created_at
     ? new Date(record.created_at).toLocaleString("zh-CN", {
         month: "2-digit",
@@ -212,8 +213,8 @@ export function RetroRow({
       >
         <td className="px-4 py-3 text-text-muted font-number text-xs">{timeStr}</td>
         <td className="px-4 py-3">
-          <Link href={`/stock/${record.stock_code}`} onClick={e => e.stopPropagation()} className="text-accent-blue hover:underline block min-w-24">
-            <span className="block font-medium">{record.stock_code}</span>
+          <Link href={`/${isEtf ? "etf" : "stock"}/${record.stock_code}`} onClick={e => e.stopPropagation()} className="text-accent-blue hover:underline block min-w-24">
+            <span className="block font-medium">{record.stock_code}{isEtf && <span className="ml-1 rounded bg-bg-tertiary px-1 text-[10px] text-text-muted align-middle">ETF</span>}</span>
             <span className="text-xs">{record.stock_name}</span>
           </Link>
         </td>
@@ -261,7 +262,8 @@ export function RetroRow({
           <td colSpan={9} className="px-6 py-4 bg-bg-secondary/30">
             {observation && <div className="mb-4 text-sm text-text-muted">
               <p>{observation.message}</p>
-              {observation.baseline_price != null && <p>起点收盘 {observation.baseline_date}：¥{observation.baseline_price}；最新收盘 {observation.latest_date}：¥{observation.latest_price} · 腾讯 · 不复权</p>}
+              {observation.baseline_price != null && <p>起点收盘 {observation.baseline_date}：¥{observation.baseline_price}；最新收盘 {observation.latest_date}：¥{observation.latest_price} · {observation.source === "sina" ? "新浪" : "腾讯"} · 不复权{isEtf ? " · 场内价格，不是基金净值" : ""}</p>}
+              {isEtf && observation.horizons?.length > 0 && <p className="text-xs">ETF 与沪深300比较：行业或主题 ETF 反映的是这个板块相对大盘的表现。</p>}
               {observation.horizons?.length > 0 && <HorizonTable observation={observation} />}
             </div>}
             <DetailPanel record={record} />

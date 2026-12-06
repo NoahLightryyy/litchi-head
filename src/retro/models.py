@@ -23,7 +23,8 @@ class RetroRecord(BaseModel):
     Attributes:
         record_id: 记录唯一标识（UUID）
         session_id: 关联的辩论会话 ID
-        stock_code: 股票代码
+        stock_code: 股票或场内 ETF 代码
+        instrument_type: 品种类型（stock/etf）；旧记录缺字段时视为 stock
         stock_name: 股票名称
         created_at: 记录创建时间
         debate_latency_ms: 辩论耗时（毫秒）
@@ -45,6 +46,7 @@ class RetroRecord(BaseModel):
     record_id: str = ""
     session_id: str = ""
     stock_code: str = ""
+    instrument_type: Literal["stock", "etf"] = "stock"
     stock_name: str = ""
     created_at: datetime = Field(default_factory=datetime.now)
     debate_latency_ms: float = 0.0
@@ -132,7 +134,7 @@ def compute_retro_summary(records: list[RetroRecord]) -> RetroSummary:
     last_at: datetime | None = None
     if records:
         # 按 created_at 降序取最新
-        sorted_records = sorted(records, key=lambda r: r.created_at, reverse=True)
+        sorted_records = sorted(records, key=lambda r: r.created_at.timestamp(), reverse=True)
         last_at = sorted_records[0].created_at
 
     return RetroSummary(

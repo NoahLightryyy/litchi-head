@@ -102,7 +102,8 @@ class RetroStore:
             records = [r for r in records if r.outcome == outcome]
 
         # 按 created_at 降序
-        records.sort(key=lambda r: r.created_at, reverse=True)
+        # timestamp() 让不带时区（本机时间）与带时区的记录可以一起排序
+        records.sort(key=lambda r: r.created_at.timestamp(), reverse=True)
 
         # 分页
         return records[offset : offset + limit]

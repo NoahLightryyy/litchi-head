@@ -252,7 +252,7 @@ def test_neutral_call_has_excess_but_no_direction():
 async def test_observe_survives_benchmark_failure(monkeypatch):
     dates = trading_dates(8)
 
-    async def stock(code):
+    async def stock(code, instrument_type="stock"):
         return history(*[(d, 10 + i) for i, d in enumerate(dates)])
 
     async def broken():
@@ -263,3 +263,99 @@ async def test_observe_survives_benchmark_failure(monkeypatch):
     result = await service.observe(record())
     assert result.status == "observed" and result.horizons[0].change_pct == pytest.approx(50.0)
     assert result.benchmark_status == "unavailable"
+
+
+# ── ETF 复盘 ────────────────────────────────────────────────────
+
+from backend.etf_contract import EtfDailyBar, EtfKlineDisplay  # noqa: E402
+
+
+def etf_record(**values):
+    return RetroRecord(
+        record_id="e", stock_code="560780", instrument_type="etf",
+        created_at=datetime(2026, 10, 7), consensus="看跌", **values,
+    )
+
+
+def etf_display(identity, status="ready", source="sina", points=()):
+    from backend.etf_contract import EtfKlineDiagnostic
+
+    bars = [
+        EtfDailyBar(date=d, open=p, high=p, low=p, close=p, volume=100) for d, p in points
+    ]
+    return EtfKlineDisplay(
+        identity=identity, status=status, source=source if bars else None,
+        fetched_at=datetime.now(UTC), requested_start=date(2025, 1, 1),
+        requested_end=date(2026, 12, 3), bars=bars,
+        data_start=bars[0].date if bars else None, data_end=bars[-1].date if bars else None,
+        diagnostics=[EtfKlineDiagnostic(source=source, status="success" if bars else "empty")],
+        limitations=[],
+    )
+
+
+def etf_identity():
+    from backend.etf_contract import EtfIdentity
+
+    return EtfIdentity(code="560780", symbol="sh560780", exchange="SH", name="半导体设备ETF广发")
+
+
+@pytest.mark.asyncio
+async def test_etf_record_reads_etf_daily_and_reports_its_source(monkeypatch):
+    service._cache.clear()
+    service._locks.clear()
+    identity = etf_identity()
+    dates = trading_dates(8)
+
+    async def catalog_lookup(code):
+        assert code == "560780"
+        return identity
+
+    async def etf_kline(found, days, include_today):
+        assert found is identity and include_today is False
+        points = [(d, round(1.0 + 0.01 * i, 3)) for i, d in enumerate(dates)]
+        return etf_display(identity, points=points)
+
+    async def stock_history(code):
+        raise AssertionError("ETF must not use the stock daily source")
+
+    monkeypatch.setattr(service, "_etf_identity", catalog_lookup)
+    monkeypatch.setattr(service, "get_etf_kline", etf_kline)
+    monkeypatch.setattr(service, "_stock_history", stock_history)
+    monkeypatch.setattr(service, "load_benchmark", AsyncMock(return_value=benchmark(
+        [(d, 4000) for d in dates])))
+    result = await service.observe(etf_record())
+    assert result.status == "observed" and result.source == "sina"
+    assert result.horizons[0].change_pct == pytest.approx(5.0)
+    assert result.horizons[0].excess_alignment == "opposite"
+    service._cache.clear()
+    service._locks.clear()
+
+
+@pytest.mark.asyncio
+async def test_etf_and_stock_with_same_code_do_not_share_cache(monkeypatch):
+    service._cache.clear()
+    service._locks.clear()
+    identity = etf_identity()
+    monkeypatch.setattr(service, "_etf_identity", AsyncMock(return_value=identity))
+    monkeypatch.setattr(service, "get_etf_kline", AsyncMock(
+        return_value=etf_display(identity, points=[("2026-10-07", 1.0)])))
+    stock = AsyncMock(return_value=history(("2026-10-07", 10)))
+    monkeypatch.setattr(service, "_stock_history", stock)
+    await service.load_history("560780", "etf")
+    await service.load_history("560780")
+    stock.assert_awaited_once()
+    service._cache.clear()
+    service._locks.clear()
+
+
+@pytest.mark.asyncio
+async def test_etf_missing_from_catalog_is_unsupported(monkeypatch):
+    service._cache.clear()
+    service._locks.clear()
+    monkeypatch.setattr(service, "_etf_identity", AsyncMock(return_value=None))
+    data = await service.load_history("560780", "etf")
+    assert data.status is SourceStatus.UNSUPPORTED
+    result = service.build_observation(etf_record(), data)
+    assert result.status == "unavailable" and "ETF" in result.message
+    service._cache.clear()
+    service._locks.clear()

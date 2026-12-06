@@ -376,6 +376,36 @@ async def test_retro_quote_timeout_does_not_lose_completed_analysis():
     assert put.call_args.args[0].price_at_debate is None
 
 
+@pytest.mark.asyncio
+async def test_etf_retro_record_is_typed_and_skips_stock_quote():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    result = SimpleNamespace(
+        vote_summary=SimpleNamespace(consensus="观望"), stock_name="半导体设备ETF"
+    )
+    put = AsyncMock()
+    quote = AsyncMock()
+    with (
+        patch("backend.routers.debate._retro_quote_runner.run", quote),
+        patch("src.retro.store.RetroStore") as store,
+        patch("src.data.collector.DataCollector"),
+    ):
+        store.return_value.put = put
+        await _auto_create_retro_record("s-etf", result, "560780", instrument_type="etf")
+    record = put.call_args.args[0]
+    assert record.instrument_type == "etf" and record.stock_code == "560780"
+    assert record.price_at_debate is None
+    quote.assert_not_awaited()
+
+
+def test_old_retro_records_default_to_stock():
+    from src.retro.models import RetroRecord
+
+    old = RetroRecord.model_validate({"record_id": "x", "stock_code": "600519"})
+    assert old.instrument_type == "stock"
+
+
 def test_history_and_result_survive_store_reopen(client, tmp_path):
     from backend.routers import debate
 
