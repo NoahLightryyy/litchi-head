@@ -30,6 +30,7 @@ SERVICE_NAME = "litchi-head"
 # 需要保护的 API Key 列表（名称 → 用途说明）
 PROTECTED_KEYS: dict[str, str] = {
     "DEEPSEEK_API_KEY": "DeepSeek LLM API",
+    "LITCHI_SMTP_PASSWORD": "每日推送邮箱 SMTP 授权码（可选）",
 }
 
 

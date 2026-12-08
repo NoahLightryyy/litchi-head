@@ -1,0 +1,61 @@
+{
+  "name": "荔枝头每日漏斗与证伪提醒",
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Shanghai" },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "6b1d2c10-3a4e-4f51-9c0a-2f6a7d1e0b01",
+      "name": "说明",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-420, -260],
+      "parameters": {
+        "width": 540,
+        "height": 300,
+        "content": "## 荔枝头每日漏斗与证伪提醒\n每个工作日 18:00 调用荔枝头后端，运行全市场漏斗和证伪检查，再用 n8n 发邮件。\n\n**使用前：**\n- 后端不要同时开 LITCHI_DAILY_DIGEST=1，避免一天跑两次\n- 「生成日报」的地址：n8n 在 Docker 里用 host.docker.internal:8000，同机直接运行用 localhost:8000\n- 「发送邮件」节点选择 SMTP 凭证，改成你的邮箱\n- 先点 Test workflow 手动跑一次（首次约 5~10 分钟），再打开 Active"
+      }
+    },
+    {
+      "id": "6b1d2c10-3a4e-4f51-9c0a-2f6a7d1e0b02",
+      "name": "每个工作日18:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-380, 120],
+      "parameters": {
+        "rule": { "interval": [ { "field": "cronExpression", "expression": "0 18 * * 1-5" } ] }
+      }
+    },
+    {
+      "id": "6b1d2c10-3a4e-4f51-9c0a-2f6a7d1e0b03",
+      "name": "生成日报",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-120, 120],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/daily-digest/run?send=false",
+        "options": { "timeout": 1800000 }
+      }
+    },
+    {
+      "id": "6b1d2c10-3a4e-4f51-9c0a-2f6a7d1e0b04",
+      "name": "发送邮件",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [140, 120],
+      "parameters": {
+        "fromEmail": "改成你的邮箱@example.com",
+        "toEmail": "改成你的邮箱@example.com",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "每个工作日18:00": { "main": [ [ { "node": "生成日报", "type": "main", "index": 0 } ] ] },
+    "生成日报": { "main": [ [ { "node": "发送邮件", "type": "main", "index": 0 } ] ] }
+  }
+}

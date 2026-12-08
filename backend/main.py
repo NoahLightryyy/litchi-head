@@ -27,13 +27,16 @@ from backend.policy_capital_contract import EvidencePackage
 from backend.routers import (
     capital_preview,
     company_research,
+    daily_digest,
     debate,
     discovery,
     entry_plan,
     etfs,
     evidence,
+    falsification,
     financials,
     market,
+    market_funnel,
     news,
     news_archive,
     policy_research,
@@ -158,9 +161,20 @@ async def lifespan(app: FastAPI):
     from src.data.news_archive import run_archive_loop  # noqa: PLC0415
 
     archive_task = asyncio.create_task(run_archive_loop(), name="multi-channel-news-archive")
+    # 每日简报（全市场筛选 + 证伪盯梢）：默认关闭，LITCHI_DAILY_DIGEST=1 开启
+    from backend.daily_digest import enabled as digest_enabled  # noqa: PLC0415
+    from backend.daily_digest import run_digest_loop  # noqa: PLC0415
+
+    digest_task = (
+        asyncio.create_task(run_digest_loop(), name="daily-digest") if digest_enabled() else None
+    )
     try:
         yield
     finally:
+        if digest_task is not None:
+            digest_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await digest_task
         await policy_research.stop_runtime()
         archive_task.cancel()
         with suppress(asyncio.CancelledError):
@@ -226,6 +240,9 @@ app.include_router(user_actions.router)
 app.include_router(policy_research.router)
 app.include_router(related_research.router)
 app.include_router(related_interpretation.router)
+app.include_router(market_funnel.router)
+app.include_router(falsification.router)
+app.include_router(daily_digest.router)
 
 
 def policy_evidence_for_preview(package_id: str) -> EvidencePackage | None:
