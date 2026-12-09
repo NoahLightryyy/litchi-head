@@ -141,7 +141,7 @@ pnpm --dir frontend dev
 这三项都只调用公开数据源（东方财富财报与估值、腾讯日线、沪深交易所融资明细），不调用付费模型。
 
 - **全市场漏斗** `POST /api/funnel/refresh` 开始一次后台筛选，`GET /api/funnel/latest` 查看结果。首次运行要下载全市场财报，约 5~10 分钟；之后有磁盘缓存。门槛与权重在 [config/market_funnel.yaml](config/market_funnel.yaml)，每行有中文注释。结果是研究候选，不是买入清单。
-- **证伪笔记** `POST /api/falsification/notes` 记下买入理由和“出现什么情况说明看错了”（营收连续下滑、毛利率下降、现金流变差、亏损、跌破记录价 20%、ST 等），`POST /api/falsification/check` 用最新财报和收盘价逐条检查。数据缺失时不判定为触发，并在 `warnings` 里说明。笔记保存在 `data/user_profiles/falsification.sqlite3`。
+- **证伪笔记** `POST /api/falsification/notes` 记下买入理由和“出现什么情况说明看错了”（营收连续下滑、毛利率下降、现金流变差、亏损、跌破记录价 20%、ST 等；期间有送转或分红时，记录价先按前复权折算再比），`POST /api/falsification/check` 用最新财报和收盘价逐条检查。数据缺失时不判定为触发，并在 `warnings` 里说明。笔记保存在 `data/user_profiles/falsification.sqlite3`。
 - **每日推送** 在 `.env` 设置 `LITCHI_DAILY_DIGEST=1` 后，后端每个工作日 18:00（`LITCHI_DAILY_DIGEST_TIME` 可改）自动运行漏斗和证伪检查，结果可在 `GET /api/daily-digest/latest/html` 查看。法定节假日不会跳过，节假日当天的结果与前一交易日相同。想收邮件，再填 `LITCHI_SMTP_HOST`、`LITCHI_SMTP_USER`、`LITCHI_DIGEST_TO`，授权码写入凭据管理器：
 
 ```bash

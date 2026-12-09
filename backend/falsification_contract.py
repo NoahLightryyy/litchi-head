@@ -27,7 +27,7 @@ CONDITION_HOW: dict[str, str] = {
     "gm_drop2": "最新报告期毛利率比去年同期低2个百分点以上",
     "ocf_low": "最新报告期 每股经营现金流 ÷ 每股收益 < 0.5（每股收益为正时）",
     "np_neg": "最新报告期净利润同比小于0",
-    "price_drop20": "最新收盘价比记录价低20%以上",
+    "price_drop20": "最新收盘价比记录价低20%以上；期间有送转或分红时，记录价按前复权折算后再比",
     "st": "股票简称出现 ST 或“退”",
 }
 
@@ -61,6 +61,10 @@ class Note(BaseModel):
     conditions: list[ConditionKey]
     custom: str
     ref_price: float | None
+    ref_close: float | None = Field(
+        default=None, description="记录时最近一个完整交易日的收盘价，用作送转/分红复权基准"
+    )
+    ref_close_date: date | None = Field(default=None, description="ref_close 对应的交易日")
     created_at: datetime
     active: bool
     triggered: list[ConditionKey] = Field(description="上次检查时已触发的条件")
