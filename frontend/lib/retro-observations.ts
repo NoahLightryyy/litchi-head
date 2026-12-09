@@ -13,7 +13,7 @@ export interface RetroObservation {
   message: string; recorded_date: string | null; baseline_date: string | null; latest_date: string | null;
   baseline_price: number | null; latest_price: number | null; change_pct: number | null;
   alignment: "same" | "opposite" | "flat" | "no_direction" | null;
-  source: "tencent"; price_basis: "raw"; baseline_method: "first_available_close_on_or_after_record_date";
+  source: "tencent" | "sina"; price_basis: "raw"; baseline_method: "first_available_close_on_or_after_record_date";
   fetched_at: string | null;
   benchmark: "csi300"; benchmark_status: "ok" | "unavailable" | null;
   benchmark_change_pct: number | null; excess_pct: number | null; excess_alignment: Alignment | null;
@@ -41,7 +41,7 @@ export async function readRetroObservations(records: Pick<RetroRecord, "record_i
     const record = records.find(r => r.record_id === item?.record_id);
     if (!record || seen.has(item.record_id) || (item.status !== "not_found" && record.stock_code !== item.stock_code)
       || !["observed", "waiting", "unavailable", "not_found"].includes(item.status)
-      || item.source !== "tencent" || item.price_basis !== "raw" || typeof item.message !== "string"
+      || !["tencent", "sina"].includes(item.source) || item.price_basis !== "raw" || typeof item.message !== "string"
       || item.baseline_method !== "first_available_close_on_or_after_record_date") throw new Error("市场观察和研究记录没有对上");
     seen.add(item.record_id);
     if (item.status === "observed" && (

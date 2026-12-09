@@ -95,3 +95,21 @@ test("成绩算不出来时给出重试；缺大盘数据的判断会写明未�
   assert.match(renderToStaticMarkup(createElement(loaded.exports.ScorecardPanel, { card: missing, loading: false, failed: false, onRetry: () => {} })), /4 次缺沪深300数据，未计入/);
   assert.equal(retried, false);
 });
+test("ETF 记录链到 ETF 页面、标出 ETF 并写明来源与基准含义", () => {
+  const full = { ...record, session_id: "deb_fixture0001", debate_latency_ms: 1000, avg_score: 50, direction_distribution: {}, rating_distribution: {}, price_at_debate: null, user_action: null, user_action_at: null, actual_return_pct: null, actual_price: null, outcome: "pending", notes: "" };
+  const etf = { ...full, record_id: "e", stock_code: "560780", stock_name: "半导体设备ETF", instrument_type: "etf" };
+  const html = renderToStaticMarkup(loaded.exports.RetroRow({ record: etf, observation: { ...item, record_id: "e", stock_code: "560780", source: "sina" }, expanded: true, onToggle: () => {}, onDelete: () => {} }));
+  assert.match(html, /href="\/etf\/560780"/); assert.match(html, />ETF</);
+  assert.match(html, /新浪 · 不复权 · 场内价格，不是基金净值/); assert.match(html, /板块相对大盘/);
+  const stock = renderToStaticMarkup(loaded.exports.RetroRow({ record: full, observation: item, expanded: true, onToggle: () => {}, onDelete: () => {} }));
+  assert.match(stock, /href="\/stock\/300916"/); assert.doesNotMatch(stock, /基金净值|>ETF</);
+});
+test("观察来源只接受腾讯或新浪", async () => {
+  const old = api.get;
+  try {
+    api.get = async () => [{ ...item, source: "sina" }] as never;
+    assert.equal((await observation.readRetroObservations([record], new AbortController().signal))[0].source, "sina");
+    api.get = async () => [{ ...item, source: "akshare" }] as never;
+    await assert.rejects(observation.readRetroObservations([record], new AbortController().signal));
+  } finally { api.get = old; }
+});

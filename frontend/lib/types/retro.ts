@@ -4,6 +4,8 @@ export interface RetroRecord {
   record_id: string;
   session_id: string;
   stock_code: string;
+  /** 旧记录没有这个字段，按股票处理 */
+  instrument_type?: "stock" | "etf";
   stock_name: string;
   created_at: string;
   debate_latency_ms: number;

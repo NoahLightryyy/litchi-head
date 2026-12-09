@@ -40,8 +40,14 @@ async def _auto_create_retro_record(
     session_id: str,
     result: object,
     stock_code: str,
+    *,
+    instrument_type: Literal["stock", "etf"] = "stock",
 ) -> None:
-    """辩论完成后自动创建复盘记录，静默失败不影响主流程"""
+    """辩论完成后自动创建复盘记录，静默失败不影响主流程
+
+    ETF 不取股票实时报价（股票报价接口不按基金语义解析）；
+    复盘观察按收盘价计算，不依赖 ``price_at_debate``。
+    """
     try:
         from uuid import uuid4 as _uuid4  # noqa: PLC0415
 
@@ -63,23 +69,25 @@ async def _auto_create_retro_record(
         total_latency = getattr(result, "total_latency_ms", 0.0)
 
         price_at_debate: float | None = None
-        try:
-            collector = DataCollector()
-            quote = await asyncio.wait_for(
-                _retro_quote_runner.run(collector.get_realtime_quote, stock_code),
-                timeout=DATA_TIMEOUT,
-            )
-            if quote is not None:
-                price_at_debate = float(quote.price)
-            if price_at_debate is not None and price_at_debate <= 0:
-                price_at_debate = None
-        except Exception:
-            logger.warning("Retro entry price unavailable: symbol=%s", stock_code)
+        if instrument_type == "stock":
+            try:
+                collector = DataCollector()
+                quote = await asyncio.wait_for(
+                    _retro_quote_runner.run(collector.get_realtime_quote, stock_code),
+                    timeout=DATA_TIMEOUT,
+                )
+                if quote is not None:
+                    price_at_debate = float(quote.price)
+                if price_at_debate is not None and price_at_debate <= 0:
+                    price_at_debate = None
+            except Exception:
+                logger.warning("Retro entry price unavailable: symbol=%s", stock_code)
 
         record = RetroRecord(
             record_id=f"retro_{_uuid4().hex[:12]}",
             session_id=session_id,
             stock_code=stock_code,
+            instrument_type=instrument_type,
             stock_name=stock_name,
             debate_latency_ms=round(total_latency, 0),
             consensus=consensus,
@@ -397,8 +405,9 @@ async def run_debate(request: Request, req: DebateRequest):
         )
 
         # ── 自动记录复盘 ──────────────────────────────
-        if req.instrument_type == "stock":
-            await _auto_create_retro_record(session_id, result, req.stock_code)
+        await _auto_create_retro_record(
+            session_id, result, req.stock_code, instrument_type=req.instrument_type
+        )
         return {
             "data": {
                 "session_id": session_id,

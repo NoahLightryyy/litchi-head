@@ -59,6 +59,7 @@ def _record_to_dict(record: object) -> dict[str, Any]:
         "record_id": getattr(r, "record_id", ""),
         "session_id": getattr(r, "session_id", ""),
         "stock_code": getattr(r, "stock_code", ""),
+        "instrument_type": getattr(r, "instrument_type", "stock"),
         "stock_name": getattr(r, "stock_name", ""),
         "created_at": (
             getattr(r, "created_at").isoformat()

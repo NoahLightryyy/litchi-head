@@ -6,10 +6,15 @@ import asyncio
 import logging
 import time
 from collections import OrderedDict
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from backend.async_utils import run_sync
+from backend.etf_contract import EtfIdentity
+from backend.etf_display import get_catalog
+from backend.etf_kline import get_etf_kline
 from backend.kline_display import RawDailyDisplay, get_raw_daily_display
 from backend.retro_observation_contract import (
     HORIZON_TRADING_DAYS,
@@ -18,7 +23,7 @@ from backend.retro_observation_contract import (
     RetroObservation,
 )
 from src.data.evidence import SourceStatus
-from src.data.kline import RawDailyBar
+from src.data.kline import MarketCode, RawDailyBar
 from src.data.providers.tencent_benchmark_daily import BenchmarkDaily, fetch_benchmark_daily
 from src.retro.models import RetroRecord
 
@@ -46,18 +51,80 @@ async def load_benchmark() -> BenchmarkDaily:
         return result
 
 
-async def load_history(code: str) -> RawDailyDisplay:
-    async with _locks.setdefault(code, asyncio.Lock()):
-        cached = _cache.get(code)
+class EtfRetroDisplay(RawDailyDisplay):
+    """ETF RAW closes for retro; the ETF chart may fall back from Tencent to Sina."""
+
+    source: Literal["tencent", "sina"] = "tencent"  # type: ignore[assignment]
+
+
+HISTORY_TIMEOUT_SECONDS = 15
+
+
+async def _stock_history(code: str) -> RawDailyDisplay:
+    async with _slots, asyncio.timeout(HISTORY_TIMEOUT_SECONDS):
+        return await run_sync(get_raw_daily_display, code, days=950)
+
+
+async def _etf_identity(code: str) -> EtfIdentity | None:
+    catalog = await get_catalog()
+    return next((item for item in catalog.items if item.code == code), None)
+
+
+async def _etf_history(code: str) -> RawDailyDisplay:
+    """ETF closes from the ETF chart source, bound to the catalog's exchange.
+
+    The catalog lookup has its own (longer) timeout and is cached after the first
+    load; only the daily-price request shares the retro slots and timeout.
+    """
+    identity = await _etf_identity(code)
+    if identity is None:
+        return EtfRetroDisplay(
+            symbol=code, status=SourceStatus.UNSUPPORTED,
+            fetched_at=datetime.now(ZoneInfo("Asia/Shanghai")), error_code="etf_not_in_catalog",
+        )
+    async with _slots, asyncio.timeout(HISTORY_TIMEOUT_SECONDS):
+        display = await get_etf_kline(identity, days=730, include_today=False)
+    market = MarketCode.SSE if identity.exchange == "SH" else MarketCode.SZSE
+    bars = [
+        RawDailyBar(
+            code=code, market=market, trade_date=bar.date,
+            open=Decimal(str(bar.open)), high=Decimal(str(bar.high)),
+            low=Decimal(str(bar.low)), close=Decimal(str(bar.close)),
+            price_tick=Decimal("0.001"), volume=bar.volume,
+        )
+        for bar in display.bars
+    ] if display.status == "ready" else []
+    status = (
+        SourceStatus.SUCCESS_DATA if bars
+        else SourceStatus.SUCCESS_EMPTY if display.status == "empty"
+        else SourceStatus.FAILED
+    )
+    return EtfRetroDisplay(
+        symbol=code, status=status, source=display.source or "tencent",
+        fetched_at=display.fetched_at, bars=bars,
+        data_start=bars[0].trade_date if bars else None,
+        data_end=bars[-1].trade_date if bars else None,
+        error_code=None if bars else f"etf_daily_{display.status}",
+    )
+
+
+async def load_history(
+    code: str, instrument_type: Literal["stock", "etf"] = "stock"
+) -> RawDailyDisplay:
+    # Stocks keep the bare code as cache key; ETFs are namespaced so a fund and a
+    # stock never share history.
+    key = code if instrument_type == "stock" else f"etf:{code}"
+    reader = _stock_history if instrument_type == "stock" else _etf_history
+    async with _locks.setdefault(key, asyncio.Lock()):
+        cached = _cache.get(key)
         if cached and time.monotonic() - cached[0] < 300:
             return cached[1]
         try:
-            async with _slots, asyncio.timeout(15):
-                result = await run_sync(get_raw_daily_display, code, days=950)
+            result = await reader(code)
         except Exception:
             if not cached or cached[1].status is not SourceStatus.SUCCESS_DATA:
                 raise
-            logger.exception("Retro refresh failed; retaining dated history: %s", code)
+            logger.exception("Retro refresh failed; retaining dated history: %s", key)
             result = cached[1].model_copy(update={"error_code": "retro_refresh_failed"})
         if (
             result.status is not SourceStatus.SUCCESS_DATA
@@ -66,8 +133,8 @@ async def load_history(code: str) -> RawDailyDisplay:
         ):
             result = cached[1].model_copy(update={"error_code": "retro_refresh_failed"})
         # Cache empty/unsupported results too, so records of the same stock do not repeat requests.
-        _cache[code] = (time.monotonic(), result)
-        _cache.move_to_end(code)
+        _cache[key] = (time.monotonic(), result)
+        _cache.move_to_end(key)
         while len(_cache) > 100:
             _cache.popitem(last=False)
         return result
@@ -146,13 +213,18 @@ def build_observation(
         status="unavailable",
         message="暂未取得历史日线，稍后会重新查看。",
         fetched_at=history.fetched_at,
+        source=history.source,
     )
     if history.symbol != record.stock_code or any(
         b.code != record.stock_code for b in history.bars
     ):
         raise ValueError("Retro history belongs to another stock")
     if history.status is SourceStatus.UNSUPPORTED:
-        result.message = "当前历史日线来源暂不支持这只股票，其他记录照常更新。"
+        result.message = (
+            "当前ETF目录里找不到这只基金，暂时无法查看行情，其他记录照常更新。"
+            if record.instrument_type == "etf"
+            else "当前历史日线来源暂不支持这只股票，其他记录照常更新。"
+        )
         return result
     if history.status is not SourceStatus.SUCCESS_DATA or not history.bars:
         return result
@@ -201,7 +273,7 @@ def build_observation(
 
 async def observe(record: RetroRecord) -> RetroObservation:
     try:
-        history = await load_history(record.stock_code)
+        history = await load_history(record.stock_code, record.instrument_type)
         benchmark: BenchmarkDaily | None = None
         try:
             benchmark = await load_benchmark()
