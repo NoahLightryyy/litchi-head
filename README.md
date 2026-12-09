@@ -16,6 +16,7 @@ Litchi Head 是一个可本地运行的全栈 AI 研究系统。用户可以从�
 
 ## 近期更新
 
+- **2026-12-08 全市场漏斗、证伪提醒与每日推送（开发分支，仅后端，未合并）。** 新增全市场财报漏斗（三年年报 + 最新季报 + 现金流 + 负债 + 流动性，再按基本面/估值/活跃度/资金四项打分，输出前 10 个研究候选）、写下“什么情况说明我看错了”的证伪笔记与自动检查，以及可选的工作日定时推送。前端页面尚未接入。
 - **2026-11-26 大师决策规则（开发分支，未合并）。** 为七位大师整理了带出处的决策规则，并建立了一套评测：用反事实题和虚构公司题检查规则是否被执行、大师之间是否有区别。巴菲特、格雷厄姆、德鲁肯米勒的规则已通过开关接入辩论。真实辩论中大师的评分仍然集中，这一点尚未解决；后续方案（分项打分加大师权重）已有代码，只在自编的情景题上验证过，尚未接入辩论。
 - **2026-11-17 合并与海外可用性。** 此前只在本地预览的 `codex/market-availability` 已合入，仓库回到单一主线。系统 DNS 解析不了行情域名时（海外网络常见）自动改用备用解析；ETF 目录在来源自报总数与实际条数小幅不符时不再整体拒绝，改为接受并在搜索结果上方披露；模型服务连接中断时先等待重试，仍失败则写明是断网而不是笼统的请求失败。
 - **2026-11-16 收尾。** 依赖版本锁定到 `constraints.txt`，新增 macOS / Windows 一键启动与停止脚本，辩论编排器拆分为五个模块。
@@ -134,6 +135,20 @@ pnpm --dir frontend dev
 ```
 
 打开 [Web 界面](http://localhost:3000) 或 [OpenAPI 文档](http://localhost:8000/docs)。从市场榜单进入板块和个股，查看数据时间与来源，再按页面提示发起研究。数据门禁未满足时应查看诊断，不能把阻断当成“无风险”结论。
+
+## 每日漏斗与证伪提醒（可选，仅后端）
+
+这三项都只调用公开数据源（东方财富财报与估值、腾讯日线、沪深交易所融资明细），不调用付费模型。
+
+- **全市场漏斗** `POST /api/funnel/refresh` 开始一次后台筛选，`GET /api/funnel/latest` 查看结果。首次运行要下载全市场财报，约 5~10 分钟；之后有磁盘缓存。门槛与权重在 [config/market_funnel.yaml](config/market_funnel.yaml)，每行有中文注释。结果是研究候选，不是买入清单。
+- **证伪笔记** `POST /api/falsification/notes` 记下买入理由和“出现什么情况说明看错了”（营收连续下滑、毛利率下降、现金流变差、亏损、跌破记录价 20%、ST 等），`POST /api/falsification/check` 用最新财报和收盘价逐条检查。数据缺失时不判定为触发，并在 `warnings` 里说明。笔记保存在 `data/user_profiles/falsification.sqlite3`。
+- **每日推送** 在 `.env` 设置 `LITCHI_DAILY_DIGEST=1` 后，后端每个工作日 18:00（`LITCHI_DAILY_DIGEST_TIME` 可改）自动运行漏斗和证伪检查，结果可在 `GET /api/daily-digest/latest/html` 查看。法定节假日不会跳过，节假日当天的结果与前一交易日相同。想收邮件，再填 `LITCHI_SMTP_HOST`、`LITCHI_SMTP_USER`、`LITCHI_DIGEST_TO`，授权码写入凭据管理器：
+
+```bash
+python scripts/store-api-keys.py --set LITCHI_SMTP_PASSWORD
+```
+
+已经在用 n8n 的话，可以不开内置定时：导入 [scripts/n8n/litchi-daily-digest.json](scripts/n8n/litchi-daily-digest.json)，它会调用 `POST /api/daily-digest/run?send=false` 并用 n8n 自己的邮件节点发送。
 
 ## 开发验证
 
