@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
@@ -43,21 +44,34 @@ def conditions() -> list[ConditionInfo]:
 def create_note(req: NoteCreate) -> Note | JSONResponse:
     """记录一条研究笔记。不填记录价时用最新收盘价；取不到收盘价则「股价下跌」条件无法检查。"""
     ref_price = req.ref_price
-    if ref_price is None and "price_drop20" in req.conditions:
+    ref_close: float | None = None
+    ref_close_date: date | None = None
+    if "price_drop20" in req.conditions:
         try:
             from src.data.providers import market_funnel_sources as src  # noqa: PLC0415
 
-            ref_price = float(src.daily_bars(req.stock_code)["close"].iloc[-1])
+            last = src.daily_bars(req.stock_code).iloc[-1]
+            ref_close = float(last["close"])
+            ref_close_date = date.fromisoformat(str(last["date"])[:10])
         except Exception:
             logger.warning("ref price unavailable for %s", req.stock_code, exc_info=True)
-            return _error(
-                status=503,
-                code="REF_PRICE_UNAVAILABLE",
-                message="暂时取不到最新收盘价，请手动填写记录价，或稍后再试",
-                retryable=True,
-            )
+            if ref_price is None:
+                return _error(
+                    status=503,
+                    code="REF_PRICE_UNAVAILABLE",
+                    message="暂时取不到最新收盘价，请手动填写记录价，或稍后再试",
+                    retryable=True,
+                )
+        if ref_price is None:
+            ref_price = ref_close
     name = resolve_stock_name(req.stock_code)
-    return falsification_notes.get_store().add(req, stock_name=name, ref_price=ref_price)
+    return falsification_notes.get_store().add(
+        req,
+        stock_name=name,
+        ref_price=ref_price,
+        ref_close=ref_close,
+        ref_close_date=ref_close_date,
+    )
 
 
 @router.get("/notes", response_model=NoteListResponse)

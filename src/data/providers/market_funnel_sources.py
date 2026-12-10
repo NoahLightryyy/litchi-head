@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 HOUR = 3600.0
 DAY = 24 * HOUR
+MIN_MARGIN_TARGETS = 300  # each exchange lists well over 1000 margin targets
 FULL_COVERAGE = 3000  # a report date counts as disclosed once this many companies filed
 
 _CACHE_DIR = Path(os.getenv("LITCHI_FUNNEL_CACHE_DIR", "data/cache/market_funnel"))
@@ -92,8 +93,31 @@ def market(code: str) -> str:
     return "sh" if code.startswith(("6", "9")) else "sz"
 
 
+SHANGHAI = dt.timezone(dt.timedelta(hours=8))
+# Tencent's daily bar is final a little after the 15:00 close
+SESSION_FINAL = dt.time(15, 30)
+
+
+def now() -> dt.datetime:
+    """Shanghai time: A-share dates must not follow this machine's time zone."""
+    return dt.datetime.now(SHANGHAI)
+
+
 def today() -> dt.date:
-    return dt.date.today()
+    return now().date()
+
+
+def session_final(at: dt.datetime | None = None) -> bool:
+    """Whether today's daily bar is final (after the close, Shanghai time)."""
+    return (at or now()).time() >= SESSION_FINAL
+
+
+def drop_unfinished_bar(df: pd.DataFrame, at: dt.datetime | None = None) -> pd.DataFrame:
+    """Drop today's bar before it is final: a half-day bar skews volume and turnover."""
+    at = at or now()
+    if session_final(at) or df.empty:
+        return df
+    return cast(pd.DataFrame, df[df["date"].dt.date < at.date()].reset_index(drop=True))
 
 
 def quarter_ends(n: int, until: dt.date | None = None) -> list[str]:
@@ -254,7 +278,10 @@ def disclosed_report_dates(k: int, *, annual_only: bool) -> list[str]:
 
 
 def daily_bars(code: str) -> pd.DataFrame:
-    """近5年腾讯前复权日线：date/open/close/high/low/volume/turnover(比例)/amount(元)。"""
+    """近5年腾讯前复权日线：date/open/close/high/low/volume/turnover(比例)/amount(元)。
+
+    收盘前不含当天这根未走完的 K 线。
+    """
 
     def fetch() -> pd.DataFrame:
         start = (today() - dt.timedelta(days=365 * 5 + 10)).strftime("%Y%m%d")
@@ -265,9 +292,11 @@ def daily_bars(code: str) -> pd.DataFrame:
             adjust="qfq",
         )
         df["date"] = pd.to_datetime(df["date"])
-        return df.sort_values("date").reset_index(drop=True)
+        return drop_unfinished_bar(df.sort_values("date").reset_index(drop=True))
 
-    return cached(f"hist:{code}:{today()}", 6 * HOUR, "funnel_tencent_daily", fetch)
+    # before and after the close are different data: a midday copy must not serve the evening
+    phase = "final" if session_final() else "intraday"
+    return cached(f"hist:{code}:{today()}:{phase}", 6 * HOUR, "funnel_tencent_daily", fetch)
 
 
 def valuation_history(code: str) -> pd.DataFrame:
@@ -283,39 +312,44 @@ def trading_dates() -> list[pd.Timestamp]:
     return list(daily_bars("600519")["date"])
 
 
+def margin_complete(s: pd.Series) -> bool:
+    """Both exchanges present (Shanghai codes start with 6, Shenzhen with 0/3)."""
+    codes = s.index.astype(str)
+    sh = int(codes.str.startswith("6").sum())
+    return sh >= MIN_MARGIN_TARGETS and len(codes) - sh >= MIN_MARGIN_TARGETS
+
+
 def margin_balance(trade_date: str) -> pd.Series | None:
     """某交易日两市每只融资标的的融资余额（元）；数据未发布时返回 None。"""
 
     def fetch() -> pd.Series:
         ak = _ak()
-        parts: list[pd.Series] = []
-        try:
-            sh = ak.stock_margin_detail_sse(date=trade_date)
-            parts.append(
-                pd.Series(
-                    sh["融资余额"].to_numpy(), index=sh["标的证券代码"].astype(str).str.zfill(6)
-                )
-            )
-        except Exception:
-            logger.warning("SSE margin detail %s unavailable", trade_date, exc_info=True)
-        try:
-            sz = ak.stock_margin_detail_szse(date=trade_date)
-            parts.append(
-                pd.Series(sz["融资余额"].to_numpy(), index=sz["证券代码"].astype(str).str.zfill(6))
-            )
-        except Exception:
-            logger.warning("SZSE margin detail %s unavailable", trade_date, exc_info=True)
-        if not parts:
-            return pd.Series(dtype=float)
+        # both exchanges or nothing: a half-market series cached for 30 days would
+        # silently give every stock of the missing exchange a neutral funds score
+        sh = ak.stock_margin_detail_sse(date=trade_date)
+        sz = ak.stock_margin_detail_szse(date=trade_date)
+        parts = [
+            pd.Series(sh["融资余额"].to_numpy(), index=sh["标的证券代码"].astype(str).str.zfill(6)),
+            pd.Series(sz["融资余额"].to_numpy(), index=sz["证券代码"].astype(str).str.zfill(6)),
+        ]
         s = cast(pd.Series, pd.to_numeric(pd.concat(parts), errors="coerce"))
-        return cast(pd.Series, s[~s.index.duplicated()])
+        s = cast(pd.Series, s[~s.index.duplicated()])
+        if not margin_complete(s):
+            raise ValueError(
+                f"margin detail {trade_date} incomplete: SSE {len(parts[0])}, SZSE {len(parts[1])}"
+            )
+        return s
 
-    s = cached(f"margin:{trade_date}", 30 * DAY, "funnel_margin_detail", fetch)
-    # published the next morning; an incomplete day must not be cached as truth
-    if len(s) < 500:
-        (_CACHE_DIR / (hashlib.md5(f"margin:{trade_date}".encode()).hexdigest() + ".pkl")).unlink(
-            missing_ok=True
-        )
+    key = f"margin:{trade_date}"
+    try:
+        s = cached(key, 30 * DAY, "funnel_margin_detail", fetch)
+    except Exception:
+        # not yet published (next morning), or one exchange failed: nothing is cached
+        logger.warning("margin detail %s unavailable", trade_date, exc_info=True)
+        return None
+    if not margin_complete(s):  # a half-market copy written by an older version
+        logger.warning("cached margin detail %s incomplete, discarding", trade_date)
+        (_CACHE_DIR / (hashlib.md5(key.encode()).hexdigest() + ".pkl")).unlink(missing_ok=True)
         return None
     return s
 
