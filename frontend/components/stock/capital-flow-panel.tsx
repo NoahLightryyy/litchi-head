@@ -1,6 +1,7 @@
 "use client";
 
 import { useCapitalFlow } from "@/lib/hooks/use-stock";
+import { formatYuan } from "@/lib/capital-flow-display";
 
 interface CapitalFlowPanelProps {
   code: string;
@@ -103,19 +104,11 @@ function SummaryCard({
   value: number;
   colorClass: string;
 }) {
-  const absValue = Math.abs(value);
-  const displayValue =
-    absValue >= 1_000_000_000
-      ? `${(value / 1_000_000_000).toFixed(2)}亿`
-      : absValue >= 10_000
-        ? `${(value / 10_000).toFixed(0)}万`
-        : value.toFixed(0);
-
   return (
     <div className="p-3 rounded-md border border-bg-tertiary bg-bg-primary/50">
       <div className="text-xs text-text-muted mb-1">{label}</div>
       <div className={`font-number text-sm font-semibold ${colorClass}`}>
-        {value >= 0 ? "+" : ""}{displayValue}
+        {formatYuan(value)}
       </div>
     </div>
   );
@@ -128,5 +121,5 @@ function FlowValue({ value }: { value: number }) {
       : value < 0
         ? "text-accent-green"
         : "text-text-muted";
-  return <span className={`text-right font-number ${color}`}>{value > 0 ? "+" : ""}{value.toFixed(0)}</span>;
+  return <span className={`text-right font-number ${color}`}>{formatYuan(value)}</span>;
 }
