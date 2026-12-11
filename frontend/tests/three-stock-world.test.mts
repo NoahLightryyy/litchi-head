@@ -64,3 +64,9 @@ test("财务城市：按时间从旧到新，负增长往地下长，缺数据�
   assert.equal(s.reportLabel("2025-12-31"), "2025年报");
   assert.equal(s.reportLabel("2026-09-30"), "2026Q3");
 });
+
+test("展台子集：ETF 只摆 K 线和圆桌，均匀分布", () => {
+  const list = s.stations(["kline", "debate"]);
+  assert.deepEqual(list.map(x => x.id), ["kline", "debate"]);
+  assert.ok(Math.abs(list[0].position[2] + list[1].position[2]) < 0.01, "两个展台对面摆");
+});

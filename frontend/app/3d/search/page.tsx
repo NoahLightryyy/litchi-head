@@ -13,7 +13,7 @@ const RadarScene = dynamic(() => import("@/components/three/more-worlds").then(m
   ssr: false, loading: () => <SceneMessage title="正在启动雷达…" />,
 });
 const KIND: Record<DiscoveryHit["kind"], string> = { stock: "股票", etf: "ETF", industry: "行业", concept: "概念" };
-const hrefOf = (h: DiscoveryHit) => h.kind === "stock" ? `/stock/${h.code}` : h.kind === "etf" ? `/etf/${h.code}` : `/3d/chain?sector=${encodeURIComponent(h.code)}&name=${encodeURIComponent(h.name)}`;
+const hrefOf = (h: DiscoveryHit) => h.kind === "stock" ? `/stock/${h.code}` : h.kind === "etf" ? `/3d/etf?code=${h.code}` : `/3d/sector?id=${encodeURIComponent(h.code)}`;
 
 /** 搜索与发现 · 3D：雷达盘上升起今天涨幅榜的股票；左边玻璃面板搜索股票、ETF、行业和概念。 */
 export default function SearchWorldPage() {

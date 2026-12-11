@@ -10,8 +10,9 @@ export type Vec3 = [number, number, number];
 export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow";
 export interface Station { id: StationId; label: string; hint: string; position: Vec3 }
 export const STATION_RADIUS = 9;
-export function stations(): Station[] {
-  const list: [StationId, string, string][] = [
+/** ids 给了就只摆这几个展台（比如 ETF 只有 K 线和圆桌），按给的顺序均匀排一圈。 */
+export function stations(ids?: StationId[]): Station[] {
+  const all: [StationId, string, string][] = [
     ["kline", "K 线山脉", "最近的日线：每根立柱一天，红涨绿跌"],
     ["battle", "盘中战场", "今天每分钟的价格：光带在昨收平面上方是涨、下方是跌"],
     ["finance", "财务城市", "每条街一个财务指标，每栋楼一期财报"],
@@ -19,6 +20,7 @@ export function stations(): Station[] {
     ["trust", "信任擂台", "每位分析师过去说得准不准（全部股票的整体战绩）"],
     ["flow", "资金水库", "主力资金每天流进流出多少"],
   ];
+  const list = ids ? ids.map(id => all.find(x => x[0] === id)!).filter(Boolean) : all;
   return list.map(([id, label, hint], i) => {
     const a = (i / list.length) * Math.PI * 2;
     return { id, label, hint, position: [round3(Math.sin(a) * STATION_RADIUS), 0, round3(Math.cos(a) * STATION_RADIUS)] as Vec3 };

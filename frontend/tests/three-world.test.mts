@@ -179,3 +179,10 @@ test("行业星系高度：涨在上、跌在下，越多越远，±10% 封顶",
   const p = w.galaxyLayout([{ id: "a", name: "a", change_pct: 3, fund_flow: 1 }, { id: "b", name: "b", change_pct: -2, fund_flow: 2 }]);
   assert.ok(p.find(x => x.id === "a")!.position[1] > p.find(x => x.id === "b")!.position[1]);
 });
+
+test("二维详情页在 3D 模式下转到对应场景", () => {
+  assert.equal(w.threeDTarget("/etf/560780"), "/3d/etf?code=560780");
+  assert.equal(w.threeDTarget("/sector/BK1326"), "/3d/sector?id=BK1326");
+  assert.equal(w.threeDTarget("/stock/600519"), null);
+  assert.equal(w.threeDTarget("/etf/abc"), null);
+});

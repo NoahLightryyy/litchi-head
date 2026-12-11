@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { Group, Mesh } from "three";
-import { corridor, radarSpots, tideColumns, type FlowSector, type RetroLike } from "@/lib/three/more-scenes";
+import { corridor, radarSpots, sectorCity, tideColumns, type FlowSector, type RetroLike } from "@/lib/three/more-scenes";
 import { DOWN, UP } from "@/lib/three/world";
 import { Html, SpaceBackdrop, onCanvas, useHoverCursor } from "./scene-kit";
 
@@ -120,4 +120,27 @@ function Crystal({ at, color, label }: { at: [number, number, number]; color: st
     <mesh><octahedronGeometry args={[0.4]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.7} /></mesh>
     <Html position={[0, 0.75, 0]} center distanceFactor={10} zIndexRange={[4, 0]} className="pointer-events-none"><div className="whitespace-nowrap rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white">{label}</div></Html>
   </group>;
+}
+
+/* ── 板块详情：板块城 ── */
+/** 板块城：中间一颗板块水晶（红涨绿跌），成分股是围着它的楼，涨的往上长、跌的往下沉。 */
+export function SectorCityScene<T extends { code: string; name: string; change_pct: number | null }>({ name, changePct, stocks, selected, onSelect, reducedMotion }: { name: string; changePct: number | null; stocks: T[]; selected: string | null; onSelect: (code: string | null) => void; reducedMotion: boolean }) {
+  const city = useMemo(() => sectorCity(stocks), [stocks]);
+  const color = changePct == null ? "#8b949e" : changePct > 0 ? UP : changePct < 0 ? DOWN : "#8b949e";
+  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 7, 15], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
+    <SpaceBackdrop reducedMotion={reducedMotion} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[8.6, 96]} /><meshStandardMaterial color="#cfe0ff" transparent opacity={0.07} side={2} depthWrite={false} /></mesh>
+    {[4.2, 7].map(r => <mesh key={r} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[r - 0.03, r + 0.03, 128]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.25} /></mesh>)}
+    <SectorCore color={color} reducedMotion={reducedMotion} />
+    <Html position={[0, 3.1, 0]} center distanceFactor={14} zIndexRange={[4, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap rounded-xl bg-black/60 px-3 py-1 text-center text-sm text-white">{name}{changePct != null && <span style={{ color }}> {changePct > 0 ? "+" : ""}{changePct.toFixed(2)}%</span>}</div>
+    </Html>
+    {city.map(c => <Column key={c.stock.code} at={[c.x, c.z]} h={c.h} color={c.h > 0 ? UP : c.h < 0 ? DOWN : "#8b949e"} label={c.stock.name} sub={`${c.stock.change_pct! > 0 ? "+" : ""}${c.stock.change_pct!.toFixed(2)}%`} selected={selected === c.stock.code} onClick={() => onSelect(c.stock.code)} width={0.4} />)}
+    <OrbitControls enablePan={false} minDistance={6} maxDistance={28} maxPolarAngle={Math.PI / 1.7} autoRotate={!reducedMotion && selected === null} autoRotateSpeed={0.35} />
+  </Canvas>;
+}
+function SectorCore({ color, reducedMotion }: { color: string; reducedMotion: boolean }) {
+  const gem = useRef<Mesh>(null);
+  useFrame((_, dt) => { if (gem.current && !reducedMotion) gem.current.rotation.y += dt * 0.5; });
+  return <mesh ref={gem} position={[0, 1.4, 0]}><octahedronGeometry args={[0.9]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.7} transparent opacity={0.9} /></mesh>;
 }

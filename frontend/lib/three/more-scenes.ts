@@ -170,3 +170,17 @@ export function corridor<T extends RetroLike>(records: T[], { spacing = 1.15 } =
     return { record: r, x: r3((i - (n - 1) / 2) * spacing), z: r3(-t * t * n * 0.9), h: r3(0.4 + (score / 100) * 2.6), color: OUTCOME_COLORS[r.outcome] ?? OUTCOME_COLORS.pending };
   });
 }
+
+/* ── 板块详情：板块城 ── */
+export interface CityStock { code: string; name: string; change_pct: number | null }
+/** 成分股按涨跌从高到低排成两圈（内圈 12 只），最多 36 只；涨的往上长、跌的往下沉，每 1% 高 0.3（±10% 封顶）。 */
+export function sectorCity<T extends CityStock>(stocks: T[], { limit = 36 } = {}) {
+  const list = [...stocks].filter(s => typeof s.change_pct === "number" && Number.isFinite(s.change_pct)).sort((a, b) => b.change_pct! - a.change_pct!).slice(0, limit);
+  const inner = Math.min(12, list.length);
+  return list.map((s, i) => {
+    const ring = i < inner ? 0 : 1, k = ring ? i - inner : i, count = ring ? list.length - inner : inner;
+    const a = (k / Math.max(1, count)) * Math.PI * 2 + (ring ? Math.PI / Math.max(1, count) : 0);
+    const r = ring ? 7 : 4.2;
+    return { stock: s, x: r3(Math.cos(a) * r), z: r3(Math.sin(a) * r), h: r3(Math.max(-10, Math.min(10, s.change_pct!)) * 0.3) };
+  });
+}

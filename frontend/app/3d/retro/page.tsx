@@ -52,7 +52,7 @@ export default function RetroWorldPage() {
       {pick.notes && <p className="mt-2 whitespace-pre-line rounded bg-white/5 p-2 text-xs text-white/80">{pick.notes}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href={`/3d/debate?session=${encodeURIComponent(pick.session_id)}`} className="rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25">回到那次大师圆桌 →</Link>
-        {pick.instrument_type !== "etf" && <Link href={`/stock/${pick.stock_code}`} className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 hover:bg-white/20">个股 3D</Link>}
+        <Link href={pick.instrument_type === "etf" ? `/3d/etf?code=${pick.stock_code}` : `/stock/${pick.stock_code}`} className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 hover:bg-white/20">{pick.instrument_type === "etf" ? "ETF 3D" : "个股 3D"}</Link>
       </div>
       <p className="mt-2 text-[11px] text-white/40">过去的研究记录，不是实时建议。</p>
     </Glass>}

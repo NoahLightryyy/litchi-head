@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { BackendStatusIndicator, HeaderStatusDot } from "@/components/shared/backend-status";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { isScenePath, landmarkFor, landmarks } from "@/lib/three/world";
+import { isScenePath, landmarkFor, landmarks, threeDTarget } from "@/lib/three/world";
 import { StockWorldView } from "@/components/three/stock-world-view";
 import { LanguageSelect, useLocale } from "@/components/shared/locale-provider";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import Link from "next/link";
 function useRouteMeta(pathname: string): { title: string } {
   const { t } = useLocale();
   if (pathname === "/") return { title: t("市场总览") };
-  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌", "/3d/market": "市场总览 · 3D", "/3d/watchlist": "自选与跟踪 · 3D", "/3d/data": "数据状态 · 3D", "/3d/portfolio": "持仓与风险 · 3D", "/3d/screening": "选股与对比 · 3D", "/3d/chain": "产业链 · 3D", "/3d/search": "搜索与发现 · 3D", "/3d/industries": "行业研究 · 3D", "/3d/retro": "研究与复盘 · 3D", "/3d/settings": "设置 · 3D" };
+  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌", "/3d/market": "市场总览 · 3D", "/3d/watchlist": "自选与跟踪 · 3D", "/3d/data": "数据状态 · 3D", "/3d/portfolio": "持仓与风险 · 3D", "/3d/screening": "选股与对比 · 3D", "/3d/chain": "产业链 · 3D", "/3d/search": "搜索与发现 · 3D", "/3d/industries": "行业研究 · 3D", "/3d/retro": "研究与复盘 · 3D", "/3d/settings": "设置 · 3D", "/3d/etf": "ETF · 3D", "/3d/sector": "板块 · 3D" };
   if (titles[pathname]) return { title: t(titles[pathname]) };
   if (pathname === "/industries") return { title: t("行业研究") };
   if (pathname === "/retro") return { title: t("研究与复盘") };
@@ -105,6 +105,9 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const landmark = landmarkFor(pathname);
   const stockCode = /^\/stock\/(\d{6})(?:\/|$)/.exec(pathname)?.[1] ?? null;
+  // 3D 模式下 ETF 和板块的二维详情页一律换成 3D 版本（2D 模式不受影响）
+  const forward = threeDTarget(pathname);
+  useEffect(() => { if (forward) router.replace(forward); }, [forward, router]);
   // 在岛上挑地标：只转镜头，不加载页面；离开当前页面后自动作废。
   const [pick, setPick] = useState<{ route: string; at: string } | null>(null);
   const ring = useMemo(() => landmarks(), []);

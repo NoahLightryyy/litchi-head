@@ -77,6 +77,7 @@ function Chain() {
       {!verified && draft.data && <p className="mt-2 text-[11px] text-white/45">{draft.data.model} · {new Date(draft.data.generated_at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}（北京时间） · {draft.data.cached ? "已保存草图" : "本次生成，已保存"}</p>}
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
         <Link href={`/3d/galaxy`} className="rounded-full bg-white/10 px-3 py-1 text-white/80 hover:bg-white/20">← 回行业星系</Link>
+        <Link href={`/3d/sector?id=${encodeURIComponent(id)}`} className="rounded-full bg-white/10 px-3 py-1 text-white/80 hover:bg-white/20">板块城 3D</Link>
       </div>
     </Glass>
 

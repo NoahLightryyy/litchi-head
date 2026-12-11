@@ -238,3 +238,12 @@ const SOURCE_NAMES: Record<string, string> = {
   "market_index:eastmoney": "大盘指数·东方财富", "market_index:sina": "大盘指数·新浪", "market_index:tencent": "大盘指数·腾讯",
 };
 export function sourceLabel(name: string): string { return SOURCE_NAMES[name] ?? name; }
+
+/** 二维详情页在 3D 世界里对应的场景；没有对应就返回 null。 */
+export function threeDTarget(pathname: string): string | null {
+  const etf = /^\/etf\/(\d{6})(?:\/|$)/.exec(pathname)?.[1];
+  if (etf) return `/3d/etf?code=${etf}`;
+  const sector = /^\/sector\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (sector) return `/3d/sector?id=${sector}`;
+  return null;
+}

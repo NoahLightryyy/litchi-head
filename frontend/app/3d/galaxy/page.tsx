@@ -87,6 +87,7 @@ export default function GalaxyPage() {
           </li>)}
         </ul>
         <Link href={`/3d/chain?sector=${encodeURIComponent(focus.id)}&name=${encodeURIComponent(focus.name)}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">产业链 3D →</Link>
+        <Link href={`/3d/sector?id=${encodeURIComponent(focus.id)}`} className="ml-2 mt-3 inline-block rounded-full bg-white/10 px-3 py-1 text-xs text-white/85 hover:bg-white/20">板块城 3D</Link>
       </>}
     </Glass>}
   </div>;

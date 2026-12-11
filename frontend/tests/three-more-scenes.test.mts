@@ -76,3 +76,12 @@ test("复盘长廊：旧在左新在右，高度按加权分，颜色按结果",
   assert.equal(c[1].h, 2.48);
   assert.equal(c[1].color, m.OUTCOME_COLORS.correct);
 });
+
+test("板块城：涨的往上跌的往下，缺涨跌的不画，内圈最多 12", () => {
+  const stocks = Array.from({ length: 15 }, (_, i) => ({ code: String(i), name: String(i), change_pct: 7 - i }));
+  const c = m.sectorCity([...stocks, { code: "x", name: "x", change_pct: null }]);
+  assert.equal(c.length, 15);
+  assert.equal(c[0].h, 2.1); assert.ok(c[14].h < 0);
+  assert.ok(Math.abs(Math.hypot(c[0].x, c[0].z) - 4.2) < 0.01);
+  assert.ok(Math.abs(Math.hypot(c[12].x, c[12].z) - 7) < 0.01);
+});

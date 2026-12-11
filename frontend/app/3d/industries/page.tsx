@@ -40,6 +40,7 @@ export default function IndustriesWorldPage() {
         <div className="flex justify-between"><dt className="text-white/55">分类</dt><dd className="text-white">{pick.category === "concept" ? "概念" : pick.category === "industry" ? "行业" : pick.category || "—"}</dd></div>
       </dl>
       <Link href={`/3d/chain?sector=${encodeURIComponent(pick.id)}&name=${encodeURIComponent(pick.name)}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">产业链 3D →</Link>
+      <Link href={`/3d/sector?id=${encodeURIComponent(pick.id)}`} className="ml-2 mt-3 inline-block rounded-full bg-white/10 px-3 py-1 text-xs text-white/85 hover:bg-white/20">板块城 3D</Link>
     </Glass>}
   </div>;
 }

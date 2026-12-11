@@ -14,7 +14,7 @@ import { Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor } from 
 
 /** 每个展台的数据状态：读取中 / 失败 / 没数据 / 有数据。没数据和失败都要在展台上直接说出来。 */
 export type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "empty"; message: string } | { state: "ok"; data: T };
-export interface Quote { name: string; price: number; change_pct: number }
+export interface Quote { name: string; price: number; change_pct: number; /** 价格小数位：个股 2 位，ETF 3 位 */ digits?: number }
 /** 点中某根 K 线、某天资金或某栋楼时，在页面卡片里显示的内容。 */
 export interface Pick { title: string; lines: [string, string][] }
 /** 盘中战场：今天的分钟价格 + 昨收（日期对不上时为 null，不画昨收平面）。 */
@@ -23,10 +23,13 @@ export interface Battle { points: MinutePoint[]; ref: number | null; asOf: strin
 export interface StockSceneProps {
   quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
   focus: StationId | null; onFocus: (id: StationId | null) => void; onPick: (p: Pick | null) => void; reducedMotion: boolean;
+  /** 只摆这几个展台；不给就是个股的全部六个。 */
+  only?: StationId[];
 }
 
 export function StockScene(props: StockSceneProps) {
-  const list = useMemo(() => stations(), []);
+  const only = props.only?.join(",");
+  const list = useMemo(() => stations(only ? (only.split(",") as StationId[]) : undefined), [only]);
   const { focus, onFocus, onPick } = props;
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 16, 25], fov: 45 }}
     onPointerMissed={e => { if (!onCanvas(e)) return; onPick(null); onFocus(null); }}>
@@ -76,7 +79,7 @@ function Pedestal({ quote, reducedMotion }: { quote: Load<Quote>; reducedMotion:
       <div className="whitespace-nowrap rounded-xl bg-black/65 px-4 py-2 text-center backdrop-blur">
         {q ? <>
           <p className="text-sm text-white/80">{q.name}</p>
-          <p className="text-2xl font-semibold" style={{ color }}>{q.price.toFixed(2)} <span className="text-base">{q.change_pct > 0 ? "+" : ""}{q.change_pct.toFixed(2)}%</span></p>
+          <p className="text-2xl font-semibold" style={{ color }}>{q.price.toFixed(q.digits ?? 2)} <span className="text-base">{q.change_pct > 0 ? "+" : ""}{q.change_pct.toFixed(2)}%</span></p>
         </> : <p className="text-sm text-white/70">{quote.state === "loading" ? "正在读取报价…" : quote.state === "ok" ? "" : quote.message}</p>}
       </div>
     </Html>
