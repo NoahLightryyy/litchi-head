@@ -103,3 +103,21 @@ export async function readDebate(sessionId: string): Promise<DebateTable> {
 export function fmt(v: number | null | undefined, digits = 1, suffix = ""): string {
   return v == null || !Number.isFinite(v) ? "—" : `${v.toFixed(digits)}${suffix}`;
 }
+
+/* ── 数据状态（发电站） ── */
+export interface SourceStat { name: string; status: "healthy" | "empty" | "failed"; total_calls: number; failures: number; failure_rate: number; avg_latency_ms: number | null; last_error: string | null; last_success_ago_s: number | null }
+/** 读 /health/data-source 的每个数据源统计；格式不对就报错，不猜。 */
+export async function readSourceStats(): Promise<{ overall: string; sources: SourceStat[] }> {
+  const raw = await api.getRaw<{ status?: unknown; stats?: Record<string, unknown> }>("/health/data-source");
+  if (!raw || (raw.status !== "ok" && raw.status !== "degraded") || !raw.stats || typeof raw.stats !== "object") throw new Error("数据源诊断格式不对，请刷新");
+  const sources: SourceStat[] = [];
+  for (const [name, v] of Object.entries(raw.stats)) {
+    if (name.startsWith("__") || !v || typeof v !== "object") continue;
+    const r = v as Record<string, unknown>;
+    if (r.current_status !== "healthy" && r.current_status !== "empty" && r.current_status !== "failed") continue;
+    const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+    sources.push({ name, status: r.current_status, total_calls: n(r.total_calls) ?? 0, failures: n(r.failures) ?? 0, failure_rate: n(r.failure_rate) ?? 0,
+      avg_latency_ms: n(r.avg_latency_ms), last_error: typeof r.last_error === "string" ? r.last_error : null, last_success_ago_s: n(r.last_success_ago_s) });
+  }
+  return { overall: String(raw.status), sources: sources.sort((a, b) => (a.status === b.status ? a.name.localeCompare(b.name) : a.status === "failed" ? -1 : b.status === "failed" ? 1 : a.status === "empty" ? -1 : 1)) };
+}

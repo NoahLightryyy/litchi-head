@@ -1,16 +1,95 @@
 "use client";
-import { Html as DreiHtml, Stars } from "@react-three/drei";
-import { useThree } from "@react-three/fiber";
-import { useEffect, useState } from "react";
+import { Html as DreiHtml, Sparkles, Stars } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AdditiveBlending, BackSide, CanvasTexture, DoubleSide, SRGBColorSpace, type Group } from "three";
 
 /** 场景共用：背景、灯光、悬停时的手型光标、毛玻璃卡片。 */
 export function SpaceBackdrop({ reducedMotion = false }: { reducedMotion?: boolean }) {
   return <>
-    <color attach="background" args={["#05070d"]} />
     <ambientLight intensity={0.4} />
     <directionalLight position={[8, 14, 6]} intensity={1} />
-    <Stars radius={90} depth={40} count={reducedMotion ? 600 : 2000} factor={4} fade speed={reducedMotion ? 0 : 0.5} />
+    <DeepSpace reducedMotion={reducedMotion} />
   </>;
+}
+
+/** 用画布画一张径向渐变贴图（星云、远处的光晕用），只画一次。 */
+function glowTexture(inner: string, outer: string): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, inner);
+  grad.addColorStop(0.45, outer);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** 天空球：从头顶的深蓝紫渐变到脚下的近黑，代替纯黑背景。 */
+function skyTexture(): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 4; c.height = 512;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, "#1a2160");
+  grad.addColorStop(0.35, "#121842");
+  grad.addColorStop(0.5, "#0e1333");
+  grad.addColorStop(0.62, "#080b1e");
+  grad.addColorStop(1, "#020308");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 512);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** 六团星云绕着地平线一圈摆开，镜头转到哪一边都能看到彩色的远景。 */
+const NEBULA_COLORS: [string, string][] = [
+  ["rgba(150,90,255,0.95)", "rgba(80,40,180,0.4)"],
+  ["rgba(60,200,255,0.9)", "rgba(20,90,170,0.35)"],
+  ["rgba(255,150,90,0.8)", "rgba(160,60,90,0.3)"],
+  ["rgba(255,90,170,0.8)", "rgba(120,30,110,0.3)"],
+  ["rgba(90,255,200,0.7)", "rgba(20,120,110,0.28)"],
+  ["rgba(110,140,255,0.9)", "rgba(40,60,170,0.35)"],
+];
+const NEBULAE = NEBULA_COLORS.map(([inner, outer], i) => {
+  const a = (i / NEBULA_COLORS.length) * Math.PI * 2 + 0.4;
+  return { pos: [Math.cos(a) * 105, 8 + (i % 3) * 12, Math.sin(a) * 105] as [number, number, number], size: 75 + (i % 2) * 35, inner, outer, opacity: 0.5 };
+});
+
+/**
+ * 深空背景：渐变天空 + 远近三层星星（远层慢转，形成视差）+ 几团彩色星云 + 远处一颗带环的行星 + 近处漂浮的星尘。
+ * 只是背景：不接收点击，不受雾影响；减少动态效果时全部静止、星星减半。
+ */
+export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }) {
+  const far = useRef<Group>(null);
+  const sky = useMemo(() => skyTexture(), []);
+  const glows = useMemo(() => NEBULAE.map(n => glowTexture(n.inner, n.outer)), []);
+  const planetGlow = useMemo(() => glowTexture("rgba(255,190,120,0.55)", "rgba(255,120,60,0.12)"), []);
+  useEffect(() => () => { sky.dispose(); glows.forEach(t => t.dispose()); planetGlow.dispose(); }, [sky, glows, planetGlow]);
+  useFrame((_, dt) => { if (far.current && !reducedMotion) far.current.rotation.y += dt * 0.004; });
+  const k = reducedMotion ? 0.5 : 1;
+  return <group raycast={() => null}>
+    <color attach="background" args={["#05070d"]} />
+    <mesh raycast={() => null}><sphereGeometry args={[160, 32, 16]} /><meshBasicMaterial map={sky} side={BackSide} fog={false} depthWrite={false} /></mesh>
+    <group ref={far}>
+      <Stars radius={115} depth={30} count={Math.round(6000 * k)} factor={8} saturation={0.5} fade speed={reducedMotion ? 0 : 0.4} />
+      {NEBULAE.map((n, i) => <sprite key={i} position={n.pos} scale={[n.size, n.size, 1]} raycast={() => null}>
+        <spriteMaterial map={glows[i]} transparent opacity={n.opacity} blending={AdditiveBlending} depthWrite={false} fog={false} />
+      </sprite>)}
+      <group position={[-85, 24, -70]}>
+        <sprite scale={[40, 40, 1]} raycast={() => null}><spriteMaterial map={planetGlow} transparent opacity={0.5} blending={AdditiveBlending} depthWrite={false} fog={false} /></sprite>
+        <mesh raycast={() => null}><sphereGeometry args={[7, 32, 32]} /><meshStandardMaterial color="#c98a5a" emissive="#5a2f1a" emissiveIntensity={0.6} roughness={0.8} fog={false} /></mesh>
+        <mesh rotation={[1.2, 0.3, 0]} raycast={() => null}><ringGeometry args={[9, 13, 64]} /><meshBasicMaterial color="#e8c9a0" transparent opacity={0.35} side={DoubleSide} fog={false} depthWrite={false} /></mesh>
+      </group>
+    </group>
+    <Stars radius={60} depth={25} count={Math.round(2000 * k)} factor={4.5} saturation={0.8} fade speed={reducedMotion ? 0 : 0.8} />
+    {!reducedMotion && <Sparkles count={120} scale={[60, 24, 60]} size={1.6} speed={0.15} opacity={0.5} color="#9fb7ff" />}
+  </group>;
 }
 
 export function usePointerCursor(): [boolean, (v: boolean) => void] {

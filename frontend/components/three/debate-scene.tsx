@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { Line, OrbitControls } from "@react-three/drei";
 import type { Group, Mesh } from "three";
-import { directionColor, directionLabel, seatPositions } from "@/lib/three/world";
+import { directionColor, directionLabel, excerpt, gaugeArc, pillarHeight, seatPositions } from "@/lib/three/world";
 import type { DebateTable } from "@/lib/three/scene-data";
 import { Html, SpaceBackdrop, onCanvas, usePointerCursor } from "./scene-kit";
 
@@ -22,6 +22,11 @@ export function DebateScene({ table, selected, onSelect, reducedMotion }: { tabl
     <spotLight position={[0, 9, 0]} angle={0.7} penumbra={0.6} intensity={60} castShadow />
     <Floor />
     <Table table={table} reducedMotion={reducedMotion} />
+    <Gauge score={table.vote.weighted_score} confidence={table.vote.confidence} reducedMotion={reducedMotion} />
+    {table.analyses.map((a, i) => <Pillar key={`p${i}`} seat={seats[i]} score={a.success ? a.score : null} color={a.success ? directionColor(a.direction) : "#4a5060"} lit={talking === i} />)}
+    {table.analyses[talking] && seats[talking] && <Speech seat={seats[talking]} name={table.analyses[talking].skill_name || table.analyses[talking].agent_name}
+      text={table.analyses[talking].success ? excerpt(table.analyses[talking].summary) : "这位分析师没有完成分析"}
+      color={table.analyses[talking].success ? directionColor(table.analyses[talking].direction) : "#4a5060"} />}
     {table.analyses.map((a, i) => <Seat key={i} index={i} seat={seats[i]} name={a.skill_name || a.agent_name} direction={a.success ? a.direction : null} failed={!a.success} talking={talking === i} selected={selected === i} onSelect={onSelect} reducedMotion={reducedMotion} />)}
     <OrbitControls enablePan={false} minDistance={6} maxDistance={18} maxPolarAngle={Math.PI / 2.15} target={[0, 0.8, 0]} />
   </Canvas>;
@@ -81,4 +86,47 @@ function Seat({ index, seat, name, direction, failed, talking, selected, onSelec
       </button>
     </Html>
   </group>;
+}
+
+/** 每位大师面前桌上的分数柱：越高分数越高，颜色是方向；正在发言的那根更亮。 */
+function Pillar({ seat, score, color, lit }: { seat: { position: [number, number, number] }; score: number | null | undefined; color: string; lit: boolean }) {
+  const h = pillarHeight(score);
+  const [x, , z] = seat.position;
+  const k = 1.75 / 3.4; // 从座位往桌子中心收，落在桌面边缘
+  return <group position={[x * k, 0.82, z * k]}>
+    <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.09, 0.09, h, 16]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 1.4 : 0.45} transparent opacity={0.9} /></mesh>
+    <Html position={[0, h + 0.18, 0]} center distanceFactor={8} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap text-[10px] font-semibold" style={{ color }}>{score == null ? "—" : Math.round(score)}</div>
+    </Html>
+  </group>;
+}
+
+/** 桌子中央的仪表：外圈＝加权分（满 100），内圈＝置信度（满 100%）。 */
+function Gauge({ score, confidence, reducedMotion }: { score: number | null | undefined; confidence: number | null | undefined; reducedMotion: boolean }) {
+  const g = useRef<Group>(null);
+  useFrame((_, dt) => { if (g.current && !reducedMotion) g.current.rotation.z += dt * 0.15; });
+  const outer = gaugeArc(score);
+  const inner = gaugeArc(confidence == null ? null : confidence * 100);
+  return <group position={[0, 0.9, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh><torusGeometry args={[1.05, 0.015, 8, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.12} /></mesh>
+    <mesh><torusGeometry args={[0.8, 0.015, 8, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.12} /></mesh>
+    <group ref={g}>
+      {outer > 0 && <mesh><torusGeometry args={[1.05, 0.05, 10, 96, outer]} /><meshStandardMaterial color="#f6ad55" emissive="#f6ad55" emissiveIntensity={1.1} /></mesh>}
+    </group>
+    {inner > 0 && <mesh><torusGeometry args={[0.8, 0.04, 10, 96, inner]} /><meshStandardMaterial color="#7aa2f7" emissive="#7aa2f7" emissiveIntensity={1.1} /></mesh>}
+  </group>;
+}
+
+/** 发言气泡和一道从发言人射向桌心的光。 */
+function Speech({ seat, name, text, color }: { seat: { position: [number, number, number] }; name: string; text: string; color: string }) {
+  const [x, , z] = seat.position;
+  return <>
+    <Line points={[[x, 1.4, z], [0, 1.55, 0]]} color={color} lineWidth={2} transparent opacity={0.7} />
+    <Html position={[x * 1.08, 3.05, z * 1.08]} center distanceFactor={9} zIndexRange={[8, 0]} className="pointer-events-none">
+      <div className="w-[240px] rounded-xl border px-3 py-2 text-xs leading-relaxed text-white backdrop-blur" style={{ borderColor: color, background: "rgba(0,0,0,0.72)" }}>
+        <p className="mb-0.5 font-semibold" style={{ color }}>{name}</p>
+        <p className="text-white/90">{text || "（没有留下论点摘要）"}</p>
+      </div>
+    </Html>
+  </>;
 }

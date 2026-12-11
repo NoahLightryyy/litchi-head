@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { BackendStatusIndicator, HeaderStatusDot } from "@/components/shared/backend-status";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { isScenePath, landmarkFor } from "@/lib/three/world";
+import { isScenePath, landmarkFor, landmarks } from "@/lib/three/world";
 import { StockWorldView } from "@/components/three/stock-world-view";
 import { LanguageSelect, useLocale } from "@/components/shared/locale-provider";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import Link from "next/link";
 function useRouteMeta(pathname: string): { title: string } {
   const { t } = useLocale();
   if (pathname === "/") return { title: t("市场总览") };
-  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌" };
+  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌", "/3d/market": "市场总览 · 3D", "/3d/watchlist": "自选与跟踪 · 3D", "/3d/data": "数据状态 · 3D" };
   if (titles[pathname]) return { title: t(titles[pathname]) };
   if (pathname === "/industries") return { title: t("行业研究") };
   if (pathname === "/retro") return { title: t("研究与复盘") };
@@ -105,6 +105,31 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const landmark = landmarkFor(pathname);
   const stockCode = /^\/stock\/(\d{6})(?:\/|$)/.exec(pathname)?.[1] ?? null;
+  // 在岛上挑地标：只转镜头，不加载页面；离开当前页面后自动作废。
+  const [pick, setPick] = useState<{ route: string; at: string } | null>(null);
+  const ring = useMemo(() => landmarks(), []);
+  const focusRoute = pick && pick.at === pathname ? pick.route : landmark.route;
+  const focusIndex = Math.max(0, ring.findIndex(l => l.route === focusRoute));
+  const focus = ring[focusIndex];
+  const atCurrent = focus.route === landmark.route;
+  const step = (d: number) => setPick({ route: ring[(focusIndex + d + ring.length) % ring.length].route, at: pathname });
+  const enter = () => {
+    if (atCurrent) { setPanelOpen(true); return; }
+    setPick(null);
+    setPanelOpen(!isScenePath(focus.route));
+    router.push(focus.route);
+  };
+  const browsing = !scene && !stockCode && !panelOpen;
+  useEffect(() => {
+    if (!browsing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable]")) return;
+      if (e.key === "ArrowLeft") setPick(p => ({ route: ring[(Math.max(0, ring.findIndex(l => l.route === (p && p.at === pathname ? p.route : landmark.route))) - 1 + ring.length) % ring.length].route, at: pathname }));
+      if (e.key === "ArrowRight") setPick(p => ({ route: ring[(Math.max(0, ring.findIndex(l => l.route === (p && p.at === pathname ? p.route : landmark.route))) + 1) % ring.length].route, at: pathname }));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [browsing, ring, pathname, landmark.route]);
   useEffect(() => {
     if (!panelOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanelOpen(false); };
@@ -118,10 +143,9 @@ function WorldShell({ children }: { children: React.ReactNode }) {
         <StockWorldView key={stockCode} code={stockCode} reducedMotion={reducedMotion} />
       </div>}
       {!scene && !stockCode && <div className="absolute inset-0" aria-hidden={panelOpen}>
-        <HubWorld pathname={pathname} reducedMotion={reducedMotion} onNavigate={route => {
-          if (route === landmark.route) { setPanelOpen(true); return; }
-          setPanelOpen(false);
-          router.push(route);
+        <HubWorld focusRoute={focus.route} currentRoute={landmark.route} reducedMotion={reducedMotion} onSelect={route => {
+          if (route === focus.route) { enter(); return; } // 再点一次已选中的地标＝进入
+          setPick({ route, at: pathname });
         }} />
       </div>}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-3">
@@ -145,13 +169,28 @@ function WorldShell({ children }: { children: React.ReactNode }) {
       {scene
         ? <main className="absolute inset-0">{children}</main>
         : <main
-            className={`absolute bottom-4 right-4 top-20 z-10 w-[min(1040px,calc(100vw-2rem))] origin-right overflow-y-auto rounded-2xl border border-white/10 bg-bg-primary/85 p-3 shadow-2xl backdrop-blur-md transition duration-500 sm:p-6 ${panelOpen ? "opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"}`}
+            className={`space-theme absolute bottom-4 right-4 top-20 z-10 flex w-[min(1040px,calc(100vw-2rem))] origin-right flex-col overflow-hidden rounded-2xl border border-[#7aa2f7]/25 bg-bg-primary/80 text-text-primary shadow-[0_0_40px_rgba(122,162,247,0.15)] backdrop-blur-xl transition duration-500 ${panelOpen ? "opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"}`}
             style={{ transform: panelOpen ? "perspective(2000px) rotateY(-3deg)" : undefined }}
             aria-hidden={!panelOpen}
           >
-            {children}
+            <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-black/20 px-3 py-2">
+              <button onClick={() => router.back()} className="rounded-full px-3 py-1 text-sm text-white/80 hover:bg-white/10" title={t("回到上一个页面")}>← {t("返回")}</button>
+              <span className="min-w-0 flex-1 truncate text-center text-sm font-medium text-white">{meta.title}</span>
+              <button onClick={() => setPanelOpen(false)} className="rounded-full px-3 py-1 text-sm text-white/80 hover:bg-white/10" title={t("收起页面，回到 3D 世界（Esc）")}>✕ {t("关闭")}</button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">{children}</div>
           </main>}
-      {!scene && !panelOpen && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/55 py-1.5 pl-4 pr-1.5 text-xs text-white/70 backdrop-blur">
+      {browsing && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/60 p-1.5 text-xs text-white/70 backdrop-blur">
+        <button onClick={() => step(-1)} aria-label={t("上一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">◀</button>
+        <span className="min-w-[180px] px-2 text-center">
+          <span className="block text-sm font-medium text-white">{focus.label}{atCurrent ? ` · ${t("当前")}` : ""}</span>
+          <span className="hidden text-white/55 sm:block">{focus.hint}</span>
+        </span>
+        {focus.scene && <button onClick={() => { setPick(null); router.push(focus.scene!); }} className="rounded-full bg-[#e8a33d] px-4 py-2 text-sm font-medium text-black hover:bg-[#f0b65a]">🌐 {t("3D 场景")}</button>}
+        <button onClick={enter} className={`rounded-full px-4 py-2 text-sm font-medium ${focus.scene ? "bg-white/15 text-white hover:bg-white/25" : "bg-[#e8a33d] text-black hover:bg-[#f0b65a]"}`}>{atCurrent ? `📄 ${t("打开页面内容")}` : focus.scene ? `📄 ${t("页面")}` : `${t("进入")} →`}</button>
+        <button onClick={() => step(1)} aria-label={t("下一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">▶</button>
+      </div>}
+      {!scene && stockCode && !panelOpen && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/55 py-1.5 pl-4 pr-1.5 text-xs text-white/70 backdrop-blur">
         <span><span className="font-medium text-white">{meta.title}</span><span className="hidden sm:inline"> · {t("拖动旋转、滚轮缩放，点别的地标飞过去")}</span></span>
         <button onClick={() => setPanelOpen(true)} className="rounded-full bg-white/15 px-3 py-1 text-white hover:bg-white/25">📄 {t("打开页面内容")}</button>
       </div>}

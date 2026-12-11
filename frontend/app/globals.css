@@ -24,6 +24,38 @@
   --chart-volume: rgba(47, 101, 85, 0.18);
 }
 
+/* ── 3D 世界里的页面面板：深色玻璃，和星空背景搭配。只作用于 .space-theme 内部，二维布局不受影响。 ── */
+.space-theme {
+  color-scheme: dark;
+  --bg-primary: #0c1122;
+  --bg-secondary: #141b31;
+  --bg-tertiary: #1f2843;
+  --bg-elevated: #2a3454;
+
+  --text-primary: #e8ecf5;
+  --text-secondary: #aab4c8;
+  --text-muted: #8f99ad;
+
+  --accent-blue: #7aa2f7;
+  --accent-green: #3fb970;
+  --accent-red: #f0645a;
+  --accent-gold: #f6ad55;
+  --accent-purple: #b49cf0;
+
+  --chart-bull: #3fb970;
+  --chart-bear: #f0645a;
+  --chart-grid: #263049;
+  --chart-volume: rgba(122, 162, 247, 0.2);
+}
+.space-theme input,
+.space-theme textarea,
+.space-theme select {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border-color: var(--bg-elevated);
+}
+.space-theme ::placeholder { color: var(--text-muted); }
+
 @layer base {
   * {
     box-sizing: border-box;

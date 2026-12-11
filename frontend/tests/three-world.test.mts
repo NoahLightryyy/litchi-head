@@ -8,7 +8,10 @@ test("每个页面都有地标，路由不重复，子页面归到父地标", ()
   const list = w.landmarks();
   assert.equal(new Set(list.map(l => l.route)).size, list.length);
   for (const route of ["/", "/3d/galaxy", "/3d/funnel", "/3d/debate", "/search", "/retro", "/settings"]) assert.ok(list.some(l => l.route === route), route);
-  for (const l of list) assert.ok(Math.abs(Math.hypot(l.position[0], l.position[2]) - w.WORLD_RADIUS) < 0.01, "都在岛的圆周上");
+  for (const l of list) assert.ok(Math.abs(Math.hypot(l.position[0], l.position[1] - w.BAND_LIFT, l.position[2]) - w.WORLD_RADIUS) < 0.01, "都在倾斜光带上");
+  const heights = list.map(l => l.position[1]);
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 1, "高低不一");
+  assert.ok(Math.min(...heights) > 0, "最低的也在岛面之上");
   assert.equal(w.landmarkFor("/stock/600519").route, "/search");
   assert.equal(w.landmarkFor("/sector/BK1036").route, "/industries");
   assert.equal(w.landmarkFor("/unknown-page").route, "/");
@@ -114,4 +117,58 @@ test("读取辩论：缺 analyses 时报错，失败的分析师标记为未完�
     api.getRaw = async () => ({ data: null }) as never;
     await assert.rejects(data.readDebate("deb_x"), /不完整或已过期/);
   } finally { api.getRaw = old; }
+});
+
+test("圆桌：分数柱、论点摘要、仪表弧度", () => {
+  assert.equal(w.pillarHeight(100), 1.4);
+  assert.equal(w.pillarHeight(50), 0.7);
+  assert.equal(w.pillarHeight(150), 1.4, "越界夹住");
+  assert.equal(w.pillarHeight(null), 0.04, "没分数给最矮");
+  assert.equal(w.excerpt("  估值 偏高\n 暂时观望  ", 60), "估值 偏高 暂时观望");
+  assert.equal(w.excerpt("一二三四五六", 3), "一二三…");
+  assert.equal(w.excerpt(null), "");
+  assert.ok(Math.abs(w.gaugeArc(50) - Math.PI) < 1e-9);
+  assert.equal(w.gaugeArc(null), 0);
+  assert.ok(Math.abs(w.gaugeArc(120) - Math.PI * 2) < 1e-9);
+});
+
+test("市场：指数塔高度与涨跌榜信标", () => {
+  assert.equal(w.towerHeight(0), 3);
+  assert.ok(w.towerHeight(2) > w.towerHeight(-1));
+  assert.equal(w.towerHeight(30), w.towerHeight(10), "±10% 封顶");
+  assert.ok(w.towerHeight(-10) >= 0.6, "跌停也不消失");
+  assert.equal(w.towerHeight(null), 3);
+  const s = (id: string, c: number | null) => ({ id, name: id, change_pct: c });
+  const { up, down } = w.sectorBeacons([s("a", 3), s("b", -2), s("c", 5), s("d", 0), s("e", null), s("f", -6)], 8);
+  assert.deepEqual(up.map(b => b.id), ["c", "a"], "涨幅从大到小，不含平盘和缺数据");
+  assert.deepEqual(down.map(b => b.id), ["f", "b"], "跌幅从大到小");
+  assert.ok(up.every(b => b.position[0] > 0 && b.color === w.UP));
+  assert.ok(down.every(b => b.position[0] < 0 && b.color === w.DOWN));
+  assert.ok(up[0].height > up[1].height);
+});
+
+test("有 3D 场景的地标：场景路径也归到同一个地标", () => {
+  assert.equal(w.landmarkFor("/3d/market").route, "/");
+  assert.equal(w.landmarkFor("/3d/watchlist").route, "/watchlist");
+  assert.equal(w.landmarkFor("/3d/data").route, "/data-status");
+  assert.equal(w.landmarks().find(l => l.route === "/")?.scene, "/3d/market");
+});
+
+test("数据状态与自选轨道布局", () => {
+  assert.notEqual(w.sourceColor("healthy"), w.sourceColor("failed"));
+  assert.notEqual(w.sourceColor("empty"), w.sourceColor("failed"));
+  const spots = w.generatorSpots(11);
+  assert.equal(spots.length, 11);
+  assert.ok(Math.abs(Math.hypot(spots[0][0], spots[0][2]) - 4.2) < 0.01);
+  assert.ok(Math.abs(Math.hypot(spots[10][0], spots[10][2]) - 7.4) < 0.01);
+  const o = w.orbitSlots(8);
+  assert.equal(o.length, 8);
+  assert.equal(o[0].radius, 3); assert.equal(o[6].radius, 5.2);
+  assert.ok(o[6].speed < o[0].speed, "外圈转得慢");
+  assert.deepEqual(w.orbitSlots(0), []);
+});
+
+test("数据源中文名，没登记的原样显示", () => {
+  assert.equal(w.sourceLabel("capital_flow"), "资金流向");
+  assert.equal(w.sourceLabel("something_new"), "something_new");
 });
