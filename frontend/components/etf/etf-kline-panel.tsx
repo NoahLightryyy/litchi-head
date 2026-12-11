@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { priceJumps } from "@/lib/price-jumps";
 import { api } from "@/lib/api/client";
 import { etfKlineSnapshotNote, requireEtfKline, type EtfKline } from "@/lib/etf-kline";
 import { aggregateRawPeriod, periodLabels, type DisplayPeriod } from "@/lib/raw-period";
@@ -13,6 +14,7 @@ export function EtfKlineContent({ data, pending, failed, paused, error, period }
 }) {
   const bars = useMemo(() => data ? aggregateRawPeriod(data.bars, period) : [], [data, period]);
   const available = data?.status === "ready" && bars.length > 0;
+  const jumps = useMemo(() => data ? priceJumps(data.bars) : [], [data]);
   return <div className="space-y-3">
     {paused ? <p role="status" className="text-sm text-text-muted">当前离线。{available ? "保留上次取得的历史行情。" : "联网后可重试。"}</p>
       : pending ? <p role="status" className="py-6 text-sm text-text-muted">正在读取 ETF 历史行情…</p>
@@ -22,7 +24,7 @@ export function EtfKlineContent({ data, pending, failed, paused, error, period }
       <p className="text-xs text-text-muted">{sources[data.source!]} · 不复权 · 成交量单位：份 · {data.data_start} — {data.data_end} · {bars.length} 根{periodLabels[period]}</p>
       <p className="text-xs text-text-muted">展示场内交易价格，非基金净值。{period !== "daily" && "周线／月线由已取得日线聚合，首尾周期可能不完整。"}</p>
       <p className="text-sm text-text-secondary">{etfKlineSnapshotNote(data)}</p>
-      <CandlestickChart data={bars} pricePrecision={3} priceUnit="元" volumeLabel="成交量（份）" />
+      <CandlestickChart data={bars} pricePrecision={3} priceUnit="元" volumeLabel="成交量（份）" jumps={jumps} />
     </>}
     {data && <details className="text-xs leading-6 text-text-muted">
       <summary className="cursor-pointer">K线来源与统计口径</summary>

@@ -4,7 +4,8 @@ import { bindChartZoom, type SemanticZoom } from "@/lib/chart-zoom";
 import { candleChange, historyRange, historyViewport } from "@/lib/chart-navigation";
 import { chartIndicators, type CandleInput, type Value } from "@/lib/chart-indicators";
 import { candlePriceFields, priceSeriesFormat, type PricePrecision } from "@/lib/chart-price";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { JUMP_SHADOW, jumpMarkers, jumpPct, type PriceJump } from "@/lib/price-jumps";
 import { createChart, ColorType, CrosshairMode, type IChartApi, type ISeriesApi, type LogicalRange, type Time } from "lightweight-charts";
 
 const COLORS = ["#ba8735", "#8762b2", "#277a9a", "#2f7d5a"];
@@ -12,7 +13,10 @@ const PANELS = ["MACD", "RSI", "KDJ"] as const;
 type Panel = typeof PANELS[number];
 
 /** Vertically aligned panes share dates, zoom and crosshair; no separate price feed. */
-export function CandlestickChart({data,zoom,priceUnit="元",volumeLabel="成交量（股）",pricePrecision=2}: {data:CandleInput[];zoom?:SemanticZoom;priceUnit?:string;volumeLabel?:string;pricePrecision?:PricePrecision}) {
+/** jumps：不复权日线里检测到的价格跳变（拆分/除权），只有不复权的图才传。 */
+export function CandlestickChart({data,zoom,priceUnit="元",volumeLabel="成交量（股）",pricePrecision=2,jumps}: {data:CandleInput[];zoom?:SemanticZoom;priceUnit?:string;volumeLabel?:string;pricePrecision?:PricePrecision;jumps?:PriceJump[]}) {
+  const jumpKey = JSON.stringify(jumps ?? []);
+  const markers = useMemo(() => jumpMarkers(data, JSON.parse(jumpKey) as PriceJump[]), [data, jumpKey]);
   const root=useRef<HTMLDivElement>(null), charts=useRef<IChartApi[]>([]);
   const slider=useRef<HTMLInputElement>(null), rangeLabel=useRef<HTMLSpanElement>(null);
   const viewport=useRef<{data:CandleInput[];range:LogicalRange|null}|null>(null);
@@ -46,6 +50,7 @@ export function CandlestickChart({data,zoom,priceUnit="元",volumeLabel="成交�
       if(index===0){
         const candle=chart.addCandlestickSeries({upColor:"#2f7d5a",downColor:"#b34b43",borderVisible:false,wickUpColor:"#2f7d5a",wickDownColor:"#b34b43",lastValueVisible:false,priceLineVisible:false,priceFormat:priceSeriesFormat(pricePrecision)});
         candle.setData(data.map(r=>({...r,time:r.date as Time})));
+        if(markers.length)candle.setMarkers(markers.map(m=>({time:m.date as Time,position:"aboveBar",color:"#b7791f",shape:"arrowDown",text:`价格跳变 ${jumpPct(m.jump)}`})));
         anchors.push(candle);anchorValues.push(data.map(r=>r.close));
       }
       definitions[index].forEach((def,j)=>{
@@ -118,8 +123,13 @@ export function CandlestickChart({data,zoom,priceUnit="元",volumeLabel="成交�
     const observer=new ResizeObserver(()=>created.forEach((chart,i)=>chart.applyOptions({width:containers[i].clientWidth})));
     containers.forEach(c=>observer.observe(c));
     return()=>{viewport.current={data,range:created[0].timeScale().getVisibleLogicalRange()};unbind?.();observer.disconnect();created.forEach(chart=>chart.remove());charts.current=[];};
-  },[data,panels,overlay,zoom,priceUnit,volumeLabel,pricePrecision]);
+  },[data,panels,overlay,zoom,priceUnit,volumeLabel,pricePrecision,markers]);
   return <section aria-label="K线与联动指标" className="space-y-3">
+    {markers.length > 0 && <div role="note" className="rounded border border-[#b7791f]/40 bg-[#b7791f]/10 px-3 py-2 text-xs leading-relaxed text-text-secondary">
+      <p className="font-medium text-[#8a5a12]">⚠ 这段行情里有价格跳变，不是真实涨跌</p>
+      {markers.map(m => <p key={m.jump.date}>{m.jump.date} 收盘价从 {m.jump.from.toFixed(pricePrecision)} 变成 {m.jump.to.toFixed(pricePrecision)}（{jumpPct(m.jump)}）。单日变化超过 35%，A 股涨跌幅上限达不到，多半是份额拆分、合并或除权。</p>)}
+      <p>这是不复权数据：跳变后 {JUMP_SHADOW} 根K线以内的均线、MACD、KDJ、RSI 都还带着跳变前的价格，那段时间的金叉死叉等信号不可靠；跨过跳变日的区间涨跌幅也不是真实涨跌。</p>
+    </div>}
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="text-text-muted">主图</span>
       {(["MA","BOLL"] as const).map(name=><button key={name} aria-pressed={overlay===name} onClick={()=>setOverlay(name)} className={`rounded px-2 py-1 ${overlay===name?"bg-accent-blue text-white":"bg-bg-tertiary"}`}>{name}</button>)}
