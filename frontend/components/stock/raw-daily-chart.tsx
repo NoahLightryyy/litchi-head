@@ -2,6 +2,7 @@
 import type { SemanticZoom } from "@/lib/chart-zoom";
 import { useRawDaily } from "@/lib/hooks/use-raw-daily";
 import { aggregateRawPeriod, periodLabels, type DisplayPeriod } from "@/lib/raw-period";
+import { priceJumps } from "@/lib/price-jumps";
 import { CandlestickChart } from "./candlestick-chart";
 
 export function RawDailyChart({code, zoom, period = "daily"}: {code:string; zoom?: SemanticZoom; period?: DisplayPeriod}) {
@@ -20,7 +21,7 @@ export function RawDailyChart({code, zoom, period = "daily"}: {code:string; zoom
     {query.isPending ? <p role="status">正在获取备用{label}…</p> : query.isError ? <p role="alert">备用{label}也未取得有效数据，请稍后重试。</p> : <>
       <p className="text-xs text-text-muted">{query.data.start} — {query.data.end} · {query.data.bars.length} 根日线</p>
       {period !== "daily" && <p className="text-xs text-text-muted">按已取得日线聚合为 {aggregateRawPeriod(query.data.bars, period).length} 根{label}；首尾周期可能不完整，交易日覆盖尚未核验，不含今日行情。</p>}
-      <CandlestickChart data={aggregateRawPeriod(query.data.bars, period)} zoom={zoom} />
+      <CandlestickChart data={aggregateRawPeriod(query.data.bars, period)} zoom={zoom} jumps={priceJumps(query.data.bars)} />
     </>}
     <button disabled={query.isFetching} className="text-sm text-accent-blue" onClick={() => void query.refetch()}>刷新备用{label}</button>
   </section>;
