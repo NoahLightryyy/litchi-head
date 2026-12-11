@@ -54,3 +54,25 @@ test("产业链分层：上游在左，下游在右，同层上下排开，环�
   assert.equal(loop.size, 2);
   assert.equal(m.chainLayout([{ id: "x" }], []).get("x")![0], 0);
 });
+
+test("雷达：第一名最里圈且最高，负值按最矮", () => {
+  const s = m.radarSpots([20, 10, -3]);
+  assert.ok(Math.hypot(s[0].x, s[0].z) < Math.hypot(s[2].x, s[2].z));
+  assert.equal(s[0].h, 3.5); assert.equal(s[2].h, 0.3);
+});
+
+test("资金潮汐：流入右边往上、流出左边往下，没数据不画", () => {
+  const c = m.tideColumns([{ id: "a", name: "a", fund_flow: 5e8, change_pct: 1 }, { id: "b", name: "b", fund_flow: -10e8, change_pct: -1 }, { id: "c", name: "c", fund_flow: null, change_pct: 0 }]);
+  assert.equal(c.length, 2);
+  const a = c.find(x => x.sector.id === "a")!, b = c.find(x => x.sector.id === "b")!;
+  assert.ok(a.x > 0 && a.h > 0); assert.ok(b.x < 0 && b.h < 0);
+  assert.equal(b.h, -4); assert.equal(a.h, 2);
+});
+
+test("复盘长廊：旧在左新在右，高度按加权分，颜色按结果", () => {
+  const c = m.corridor([{ record_id: "2", created_at: "2026-12-10", weighted_score: 80, outcome: "correct" as const }, { record_id: "1", created_at: "2026-12-01", weighted_score: 30, outcome: "pending" as const }]);
+  assert.equal(c[0].record.record_id, "1");
+  assert.ok(c[1].x > c[0].x);
+  assert.equal(c[1].h, 2.48);
+  assert.equal(c[1].color, m.OUTCOME_COLORS.correct);
+});

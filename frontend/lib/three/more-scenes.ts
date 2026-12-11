@@ -130,3 +130,43 @@ export function chainLayout(nodes: { id: string }[], edges: { source: string; ta
   for (const [d, list] of layers) list.forEach((id, i) => out.set(id, [r3((d - maxD / 2) * gapX), r3(2.2 + ((list.length - 1) / 2 - i) * gapY), r3((i % 2 ? 0.6 : -0.6) * (list.length > 2 ? 1 : 0))]));
   return out;
 }
+
+/* ── 搜索与发现：雷达上的涨幅柱 ── */
+/** 榜单第一名在最里圈，往外按名次沿螺旋排开；柱高按数值归一到 0.3..maxH（负值按 0.3）。 */
+export function radarSpots(values: number[], { inner = 2.2, step = 0.9, maxH = 3.5 } = {}): { x: number; z: number; h: number }[] {
+  const max = Math.max(0, ...values.filter(Number.isFinite)) || 1;
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  return values.map((v, i) => {
+    const r = inner + Math.sqrt(i) * step * 1.6, a = i * golden;
+    return { x: r3(Math.cos(a) * r), z: r3(Math.sin(a) * r), h: r3(0.3 + Math.max(0, Number.isFinite(v) ? v : 0) / max * (maxH - 0.3)) };
+  });
+}
+
+/* ── 行业研究：资金潮汐 ── */
+export interface FlowSector { id: string; name: string; fund_flow: number | null; change_pct: number | null }
+/** 净流入最多的 n 个排在右半圈往上长，净流出最多的 n 个在左半圈往下沉；高度按全体里绝对值最大的那个归一。没有资金数据的不画。 */
+export function tideColumns<T extends FlowSector>(sectors: T[], { n = 12, radius = 6.5, maxH = 4 } = {}) {
+  const valid = sectors.filter(s => typeof s.fund_flow === "number" && Number.isFinite(s.fund_flow) && s.fund_flow !== 0);
+  const ins = valid.filter(s => s.fund_flow! > 0).sort((a, b) => b.fund_flow! - a.fund_flow!).slice(0, n);
+  const outs = valid.filter(s => s.fund_flow! < 0).sort((a, b) => a.fund_flow! - b.fund_flow!).slice(0, n);
+  const max = Math.max(1, ...[...ins, ...outs].map(s => Math.abs(s.fund_flow!)));
+  const place = (list: T[], side: 1 | -1) => list.map((s, i) => {
+    const a = (side === 1 ? 0 : Math.PI) + ((i + 0.5) / Math.max(1, n) - 0.5) * (Math.PI * 0.8) * side;
+    return { sector: s, side, x: r3(Math.cos(a) * radius), z: r3(Math.sin(a) * radius), h: r3((Math.abs(s.fund_flow!) / max) * maxH * side) };
+  });
+  return [...place(ins, 1), ...place(outs, -1)];
+}
+
+/* ── 研究与复盘：时间长廊 ── */
+export interface RetroLike { record_id: string; created_at: string; weighted_score: number; outcome: "correct" | "wrong" | "pending" }
+export const OUTCOME_COLORS = { correct: "#4fd1c5", wrong: "#e07a5f", pending: "#8b949e" } as const;
+/** 按时间从左到右（旧→新）沿一条微弯的长廊排；石碑高度 0.4 + 加权分/100×2.6。 */
+export function corridor<T extends RetroLike>(records: T[], { spacing = 1.15 } = {}) {
+  const sorted = [...records].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const n = sorted.length;
+  return sorted.map((r, i) => {
+    const t = n <= 1 ? 0 : i / (n - 1) - 0.5;
+    const score = Number.isFinite(r.weighted_score) ? Math.max(0, Math.min(100, r.weighted_score)) : 0;
+    return { record: r, x: r3((i - (n - 1) / 2) * spacing), z: r3(-t * t * n * 0.9), h: r3(0.4 + (score / 100) * 2.6), color: OUTCOME_COLORS[r.outcome] ?? OUTCOME_COLORS.pending };
+  });
+}

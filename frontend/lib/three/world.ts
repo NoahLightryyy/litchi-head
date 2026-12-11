@@ -11,14 +11,14 @@ const SPOTS: Omit<Landmark, "position">[] = [
   { route: "/3d/galaxy", label: "行业星系", shape: "galaxy", color: "#7aa2ff", hint: "每个行业一颗星球，点开看成分股" },
   { route: "/3d/funnel", label: "全市场漏斗", shape: "funnel", color: "#4fd1c5", hint: "5000 多只股票一层层筛到 10 只" },
   { route: "/3d/debate", label: "大师圆桌", shape: "table", color: "#f6ad55", hint: "看每位分析师怎么表态" },
-  { route: "/search", label: "搜索与发现", shape: "globe", color: "#9f7aea", hint: "找股票、ETF 和涨幅榜" },
-  { route: "/industries", label: "行业研究", shape: "book", color: "#68d391", hint: "行业与板块的二维详情" },
+  { route: "/search", label: "搜索与发现", shape: "globe", color: "#9f7aea", hint: "找股票、ETF 和涨幅榜", scene: "/3d/search" },
+  { route: "/industries", label: "行业研究", shape: "book", color: "#68d391", hint: "板块资金流进流出", scene: "/3d/industries" },
   { route: "/screening", label: "选股与对比", shape: "coin", color: "#f687b3", hint: "条件选股与横向对比", scene: "/3d/screening" },
   { route: "/watchlist", label: "自选与跟踪", shape: "star", color: "#faf089", hint: "关注的股票和提醒", scene: "/3d/watchlist" },
   { route: "/portfolio", label: "持仓与风险", shape: "vault", color: "#fc8181", hint: "手动持仓与风险", scene: "/3d/portfolio" },
-  { route: "/retro", label: "研究与复盘", shape: "scroll", color: "#90cdf4", hint: "过去的判断后来怎样了" },
+  { route: "/retro", label: "研究与复盘", shape: "scroll", color: "#90cdf4", hint: "过去的判断后来怎样了", scene: "/3d/retro" },
   { route: "/data-status", label: "数据状态", shape: "pulse", color: "#c6f6d5", hint: "各数据源是否正常", scene: "/3d/data" },
-  { route: "/settings", label: "设置", shape: "gear", color: "#cbd5e0", hint: "备份与每日优选订阅" },
+  { route: "/settings", label: "设置", shape: "gear", color: "#cbd5e0", hint: "备份与每日优选订阅", scene: "/3d/settings" },
 ];
 
 export const WORLD_RADIUS = 9;
