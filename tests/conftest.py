@@ -59,9 +59,14 @@ def make_mock_llm_service(text_response: str = "ok") -> AsyncMock:
         with patch("src.utils.llm.llm_service", mock_svc):
             result = await agent.run(ctx)
     """
-    mock = AsyncMock(spec=[
-        "ainvoke", "invoke_structured", "get_llm", "clear_cache",
-    ])
+    mock = AsyncMock(
+        spec=[
+            "ainvoke",
+            "invoke_structured",
+            "get_llm",
+            "clear_cache",
+        ]
+    )
 
     async def _ainvoke(
         prompt: str,
@@ -107,9 +112,14 @@ def make_mock_llm_sequence(responses: list[str]) -> AsyncMock:
         with patch("src.utils.llm.llm_service", mock_svc):
             ...
     """
-    mock = AsyncMock(spec=[
-        "ainvoke", "invoke_structured", "get_llm", "clear_cache",
-    ])
+    mock = AsyncMock(
+        spec=[
+            "ainvoke",
+            "invoke_structured",
+            "get_llm",
+            "clear_cache",
+        ]
+    )
     iterator = iter(responses)
 
     async def _ainvoke(
@@ -153,9 +163,14 @@ def make_mock_llm_error(exception: Exception | None = None) -> AsyncMock:
         配置好的 AsyncMock
     """
     exc = exception or ConnectionError("mock API error")
-    mock = AsyncMock(spec=[
-        "ainvoke", "invoke_structured", "get_llm", "clear_cache",
-    ])
+    mock = AsyncMock(
+        spec=[
+            "ainvoke",
+            "invoke_structured",
+            "get_llm",
+            "clear_cache",
+        ]
+    )
 
     async def _error(*args: Any, **kwargs: Any) -> Any:
         raise exc
@@ -175,18 +190,14 @@ def make_mock_llm_error(exception: Exception | None = None) -> AsyncMock:
 def pytest_configure(config: pytest.Config) -> None:
     """注册自定义 markers"""
     config.addinivalue_line("markers", "unit: 单元测试（无需外部依赖）")
-    config.addinivalue_line(
-        "markers", "integration: 集成测试（需要真实 LLM 或数据源）"
-    )
+    config.addinivalue_line("markers", "integration: 集成测试（需要真实 LLM 或数据源）")
     config.addinivalue_line(
         "markers",
         "slow: 慢速测试（标记并默认跳过，用 pytest --slow 运行）",
     )
 
 
-def pytest_collection_modifyitems(
-    config: pytest.Config, items: list[pytest.Item]
-) -> None:
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """自动为异步测试添加 asyncio marker（配合 asyncio_mode=auto 使用）"""
     for item in items:
         if "asyncio" in item.keywords:
@@ -311,3 +322,14 @@ def _no_live_persona_rules(tmp_path_factory, monkeypatch):
     import src.agents.persona_rules as persona_rules
 
     monkeypatch.setattr(persona_rules, "RULES_DIR", tmp_path_factory.mktemp("persona_rules"))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_subscribers(tmp_path_factory, monkeypatch):
+    """测试绝不读写真实订阅名单，也不会给真实邮箱发信。"""
+    from backend import subscribers
+
+    store = subscribers.SubscriberStore(tmp_path_factory.mktemp("subs") / "s.sqlite3")
+    monkeypatch.setattr(subscribers, "_store", store)
+    monkeypatch.delenv("LITCHI_PUBLIC_URL", raising=False)
+    return store

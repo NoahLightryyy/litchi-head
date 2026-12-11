@@ -23,7 +23,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend import falsification_notes, market_funnel
+from backend import falsification_notes, market_funnel, subscribers
 from backend.falsification_contract import CheckResult
 from backend.market_funnel import SHANGHAI
 from backend.market_funnel_contract import FunnelRun
@@ -42,6 +42,9 @@ class DigestResult(BaseModel):
     falsification_error: str | None = None
     emailed: bool = False
     email_status: str = Field(description="已发送 / 未配置邮箱 / 发送失败原因")
+    subscribers_status: str | None = Field(
+        default=None, description="每日优选发给订阅者的结果；本次不发送时为空"
+    )
 
 
 # ───────────────────────── rendering ─────────────────────────
@@ -63,7 +66,7 @@ def _f(v: float | None, digits: int = 1, suffix: str = "") -> str:
     return "—" if v is None else f"{v:,.{digits}f}{suffix}"
 
 
-def _funnel_html(run: FunnelRun) -> str:
+def funnel_html(run: FunnelRun, *, for_subscriber: bool = False) -> str:
     out = [f'<h2 style="{H2}">① 全市场漏斗筛选</h2>']
     for w in run.warnings:
         out.append(f'<p style="{MUTED}">⚠️ {e(w)}</p>')
@@ -82,7 +85,11 @@ def _funnel_html(run: FunnelRun) -> str:
         )
     out.append("</table>")
     if not run.candidates:
-        out.append("<p>今天没有股票通过全部条件，可以在 config/market_funnel.yaml 里适当放宽。</p>")
+        out.append(
+            "<p>今天没有股票通过全部条件。</p>"
+            if for_subscriber
+            else "<p>今天没有股票通过全部条件，可以在 config/market_funnel.yaml 里适当放宽。</p>"
+        )
         return "".join(out)
     heads = [
         "#",
@@ -125,7 +132,9 @@ def _funnel_html(run: FunnelRun) -> str:
         "换手 1~7% 最健康（过高扣分）；资金看近20日融资余额变化（涨太快也扣分）。<br>"
         "⚠️ 高增长公司的利润涨得比股价快，PE 会自然走低，所以估值分常常偏高。"
         "「PE 处于历史低位」只说明比它自己过去便宜，"
-        "<b>不代表市场错了</b>。想深入研究，请在荔枝头里打开个股详情发起分析。</p>"
+        "<b>不代表市场错了</b>。"
+        + ("" if for_subscriber else "想深入研究，请在荔枝头里打开个股详情发起分析。")
+        + "</p>"
     )
     return "".join(out)
 
@@ -168,7 +177,7 @@ def render(
 ) -> str:
     body = (
         f'<h1 style="font-size:22px;margin:0 0 4px">📈 荔枝头 · 每日研究简报 {now:%Y-%m-%d}</h1>'
-        + _funnel_html(run)
+        + funnel_html(run)
         + _falsification_html(check, check_error)
         + f'<p style="{MUTED};margin-top:32px;border-top:1px solid #eee;padding-top:12px">'
         "研究候选不是买入清单，提醒不是卖出指令；以上均不构成投资建议。</p>"
@@ -206,22 +215,44 @@ def smtp_config() -> dict[str, str] | None:
     }
 
 
-def send_email(cfg: dict[str, str], subj: str, html: str) -> None:
+def send_email(
+    cfg: dict[str, str],
+    subj: str,
+    html: str,
+    *,
+    to: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> None:
+    """Send one HTML mail; ``to`` overrides the owner's LITCHI_DIGEST_TO."""
+    recipients = [x.strip() for x in (to or cfg["to"]).split(",") if x.strip()]
     msg = MIMEText(html, "html", "utf-8")
     msg["Subject"] = str(Header(subj, "utf-8"))
-    msg["From"], msg["To"] = cfg["user"], cfg["to"]
+    msg["From"], msg["To"] = cfg["user"], ", ".join(recipients)
+    for key, value in (headers or {}).items():
+        msg[key] = value
     port = int(cfg["port"])
     if port == 465:
         with smtplib.SMTP_SSL(
             cfg["host"], port, context=ssl.create_default_context(), timeout=30
         ) as s:
             s.login(cfg["user"], cfg["password"])
-            s.sendmail(cfg["user"], [x.strip() for x in cfg["to"].split(",")], msg.as_string())
+            s.sendmail(cfg["user"], recipients, msg.as_string())
     else:
         with smtplib.SMTP(cfg["host"], port, timeout=30) as s:
             s.starttls(context=ssl.create_default_context())
             s.login(cfg["user"], cfg["password"])
-            s.sendmail(cfg["user"], [x.strip() for x in cfg["to"].split(",")], msg.as_string())
+            s.sendmail(cfg["user"], recipients, msg.as_string())
+
+
+def subscriber_sender(cfg: dict[str, str] | None) -> subscribers.Sender | None:
+    """One mail per subscriber, addressed to them alone; None without SMTP."""
+    if cfg is None:
+        return None
+
+    def send(to: str, subj: str, html: str, headers: dict[str, str]) -> None:
+        send_email(cfg, subj, html, to=to, headers=headers)
+
+    return send
 
 
 # ───────────────────────── run ─────────────────────────
@@ -250,6 +281,15 @@ def run_digest(*, send: bool = True) -> DigestResult:
         except Exception as exc:
             logger.exception("digest email failed")
             status = f"发送失败：{type(exc).__name__}: {exc}"[:300]
+    subs_status: str | None = None
+    if send:
+        try:
+            subs_status = subscribers.send_picks(
+                subscribers.get_store(), run, now, subscriber_sender(cfg)
+            )
+        except Exception as exc:  # the owner's digest must not be lost to this
+            logger.exception("daily picks to subscribers failed")
+            subs_status = f"发给订阅者失败：{type(exc).__name__}: {exc}"[:300]
     result = DigestResult(
         generated_at=now,
         subject=subj,
@@ -259,6 +299,7 @@ def run_digest(*, send: bool = True) -> DigestResult:
         falsification_error=check_error,
         emailed=emailed,
         email_status=status,
+        subscribers_status=subs_status,
     )
     LATEST_PATH.parent.mkdir(parents=True, exist_ok=True)
     LATEST_PATH.write_text(result.model_dump_json(), encoding="utf-8")
