@@ -1,0 +1,99 @@
+"use client";
+import { useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { CameraControls, Html } from "@react-three/drei";
+import type { Group } from "three";
+import { changeColor, changeIntensity, galaxyLayout, satelliteOrbits, type Planet } from "@/lib/three/world";
+import type { SectorLite, SectorStock } from "@/lib/three/scene-data";
+import { onCanvas, SpaceBackdrop, usePointerCursor } from "./scene-kit";
+
+/** 行业星系：每个行业一颗星球（越大＝资金流越大，红涨绿跌），点开后成分股变成绕它转的卫星。 */
+export function GalaxyScene({ sectors, focusId, stocks, selectedStock, onFocus, onSelectStock, reducedMotion }: {
+  sectors: SectorLite[]; focusId: string | null; stocks: SectorStock[]; selectedStock: string | null;
+  onFocus: (id: string | null) => void; onSelectStock: (code: string | null) => void; reducedMotion: boolean;
+}) {
+  const planets = useMemo(() => galaxyLayout(sectors), [sectors]);
+  const focus = planets.find(p => p.id === focusId) ?? null;
+  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 22, 30], fov: 45 }} onPointerMissed={e => { if (!onCanvas(e)) return; if (selectedStock) onSelectStock(null); else onFocus(null); }}>
+    <SpaceBackdrop reducedMotion={reducedMotion} />
+    <pointLight position={[0, 0, 0]} intensity={80} color="#ffd27a" distance={40} />
+    <mesh><sphereGeometry args={[1.2, 32, 32]} /><meshBasicMaterial color="#ffd27a" /></mesh>
+    <Html position={[0, 1.9, 0]} center distanceFactor={18} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap text-xs text-[#ffd27a]">A 股行业</div>
+    </Html>
+    {planets.map(p => <PlanetBody key={p.id} planet={p} focused={p.id === focusId} dimmed={!!focusId && p.id !== focusId} onFocus={onFocus} reducedMotion={reducedMotion} />)}
+    {focus && <Satellites planet={focus} stocks={stocks} selected={selectedStock} onSelect={onSelectStock} reducedMotion={reducedMotion} />}
+    <Rig focus={focus} reducedMotion={reducedMotion} />
+  </Canvas>;
+}
+
+function PlanetBody({ planet, focused, dimmed, onFocus, reducedMotion }: { planet: Planet; focused: boolean; dimmed: boolean; onFocus: (id: string) => void; reducedMotion: boolean }) {
+  const body = useRef<Group>(null);
+  const [hovered, setHovered] = usePointerCursor();
+  useFrame((_, dt) => { if (body.current && !reducedMotion) body.current.rotation.y += dt * 0.3; });
+  const glow = changeIntensity(planet.change_pct) * (focused ? 1.6 : hovered ? 1.3 : 1);
+  return <group position={planet.position}>
+    <group ref={body}>
+      <mesh
+        onClick={e => { e.stopPropagation(); onFocus(planet.id); }}
+        onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
+        onPointerOut={() => setHovered(false)}
+        scale={hovered && !focused ? 1.15 : 1}
+      >
+        <sphereGeometry args={[planet.size, 32, 32]} />
+        <meshStandardMaterial color={planet.color} emissive={planet.color} emissiveIntensity={glow} roughness={0.5} transparent opacity={dimmed ? 0.25 : 1} />
+      </mesh>
+      {focused && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[planet.size + 0.25, 0.03, 8, 64]} /><meshBasicMaterial color="#ffffff" /></mesh>}
+    </group>
+    <Html position={[0, planet.size + 0.45, 0]} center distanceFactor={16} zIndexRange={[5, 0]}>
+      <button onClick={() => onFocus(planet.id)} tabIndex={dimmed && !hovered ? -1 : 0} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur transition-opacity ${dimmed && !hovered ? "pointer-events-none opacity-0" : "opacity-100"} ${focused ? "bg-white/25 text-white" : "bg-black/50 text-white/85"}`}>
+        {planet.name} <span style={{ color: planet.color }}>{planet.change_pct == null ? "—" : `${planet.change_pct > 0 ? "+" : ""}${planet.change_pct.toFixed(2)}%`}</span>
+      </button>
+    </Html>
+  </group>;
+}
+
+function Satellites({ planet, stocks, selected, onSelect, reducedMotion }: { planet: Planet; stocks: SectorStock[]; selected: string | null; onSelect: (code: string) => void; reducedMotion: boolean }) {
+  const shown = useMemo(() => [...stocks].sort((a, b) => Math.abs(b.fund_flow ?? 0) - Math.abs(a.fund_flow ?? 0)).slice(0, 24), [stocks]);
+  const orbits = useMemo(() => satelliteOrbits(shown.length, planet.size), [shown.length, planet.size]);
+  const spin = useRef<Group>(null);
+  useFrame((_, dt) => { if (spin.current && !reducedMotion && !selected) spin.current.rotation.y += dt * 0.15; });
+  return <group position={planet.position} ref={spin}>
+    {shown.map((s, i) => <Satellite key={s.code} stock={s} orbit={orbits[i]} selected={selected === s.code} onSelect={onSelect} />)}
+  </group>;
+}
+
+function Satellite({ stock, orbit, selected, onSelect }: { stock: SectorStock; orbit: { radius: number; angle: number; tilt: number }; selected: boolean; onSelect: (code: string) => void }) {
+  const [hovered, setHovered] = usePointerCursor();
+  const color = changeColor(stock.change_pct);
+  const pos: [number, number, number] = [Math.cos(orbit.angle) * orbit.radius, Math.sin(orbit.angle) * orbit.tilt * orbit.radius * 0.5, Math.sin(orbit.angle) * orbit.radius];
+  return <group position={pos}>
+    <mesh
+      onClick={e => { e.stopPropagation(); onSelect(stock.code); }}
+      onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
+      onPointerOut={() => setHovered(false)}
+      scale={selected ? 1.6 : hovered ? 1.3 : 1}
+    >
+      <sphereGeometry args={[0.13, 16, 16]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={changeIntensity(stock.change_pct) * 1.5} />
+    </mesh>
+    <Html position={[0, 0.3, 0]} center distanceFactor={9} zIndexRange={[6, 0]} className="pointer-events-none">
+      <div className={`whitespace-nowrap rounded bg-black/70 px-2 py-0.5 text-[11px] text-white transition-opacity ${hovered || selected ? "opacity-100" : "opacity-0"}`}>{stock.name} <span style={{ color }}>{stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`}</span></div>
+    </Html>
+  </group>;
+}
+
+function Rig({ focus, reducedMotion }: { focus: Planet | null; reducedMotion: boolean }) {
+  const ref = useRef<CameraControls>(null);
+  useEffect(() => {
+    if (focus) {
+      const [x, y, z] = focus.position;
+      const len = Math.hypot(x, z) || 1;
+      const d = focus.size * 3 + 7; // 卫星轨道最外圈约为星球半径 + 2.3，留出余量
+      void ref.current?.setLookAt(x + (x / len) * d, y + 4, z + (z / len) * d, x, y, z, !reducedMotion);
+    } else {
+      void ref.current?.setLookAt(0, 22, 30, 0, 0, 0, !reducedMotion);
+    }
+  }, [focus, reducedMotion]);
+  return <CameraControls ref={ref} minDistance={3} maxDistance={70} />;
+}

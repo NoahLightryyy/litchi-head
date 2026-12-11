@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { BackendStatusIndicator, HeaderStatusDot } from "@/components/shared/backend-status";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { isScenePath, landmarkFor } from "@/lib/three/world";
 import { LanguageSelect, useLocale } from "@/components/shared/locale-provider";
 import Link from "next/link";
 
@@ -10,7 +12,7 @@ import Link from "next/link";
 function useRouteMeta(pathname: string): { title: string } {
   const { t } = useLocale();
   if (pathname === "/") return { title: t("市场总览") };
-  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置" };
+  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌" };
   if (titles[pathname]) return { title: t(titles[pathname]) };
   if (pathname === "/industries") return { title: t("行业研究") };
   if (pathname === "/retro") return { title: t("研究与复盘") };
@@ -41,8 +43,105 @@ function useOnlineStatus(): boolean {
   );
 }
 
-/** 客户端交互外壳（布局逻辑、导航高亮、加载进度条、离线检测） */
+/* ── 3D 世界外壳（实验版本） ── */
+const HubWorld = dynamic(() => import("@/components/three/hub-world").then(m => m.HubWorld), {
+  ssr: false,
+  loading: () => <div className="absolute inset-0 grid place-items-center text-sm text-white/50">正在搭建 3D 世界…</div>,
+});
+
+const MODE_KEY = "litchi-view-mode";
+const MODE_EVENT = "litchi-view-mode";
+type ViewMode = "3d" | "2d";
+
+function subscribeMode(cb: () => void) {
+  window.addEventListener(MODE_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => { window.removeEventListener(MODE_EVENT, cb); window.removeEventListener("storage", cb); };
+}
+function readMode(): ViewMode {
+  try { return localStorage.getItem(MODE_KEY) === "2d" ? "2d" : "3d"; } catch { return "3d"; }
+}
+export function setViewMode(mode: ViewMode) {
+  try { localStorage.setItem(MODE_KEY, mode); } catch { /* 存储不可用时只在本次生效 */ }
+  window.dispatchEvent(new Event(MODE_EVENT));
+}
+
+let webglCache: boolean | null = null;
+function hasWebGL(): boolean {
+  if (webglCache !== null) return webglCache;
+  try {
+    const canvas = document.createElement("canvas");
+    webglCache = !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+  } catch { webglCache = false; }
+  return webglCache;
+}
+const noop = () => () => {};
+
+function subscribeMotion(cb: () => void) {
+  const q = window.matchMedia("(prefers-reduced-motion: reduce)");
+  q.addEventListener("change", cb);
+  return () => q.removeEventListener("change", cb);
+}
+
+/** 客户端外壳：默认 3D 世界；设备不支持 WebGL 或用户选了 2D 时，用原来的侧边栏布局。 */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => "2d" as ViewMode);
+  const webgl = useSyncExternalStore(noop, hasWebGL, () => false);
+  if (mode === "3d" && webgl) return <WorldShell>{children}</WorldShell>;
+  return <ClassicShell webglMissing={mode === "3d" && !webgl}>{children}</ClassicShell>;
+}
+
+function WorldShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const meta = useRouteMeta(pathname);
+  const online = useOnlineStatus();
+  const { t } = useLocale();
+  const reducedMotion = useSyncExternalStore(subscribeMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
+  const scene = isScenePath(pathname);
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
+  const panelOpen = hiddenFor !== pathname;
+  const landmark = landmarkFor(pathname);
+
+  return (
+    <div className="relative h-screen overflow-hidden bg-[#05070d] text-text-primary">
+      {!scene && <div className="absolute inset-0" aria-hidden={panelOpen}>
+        <HubWorld pathname={pathname} reducedMotion={reducedMotion} onNavigate={route => { setHiddenFor(null); router.push(route); }} />
+      </div>}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-3">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-sm backdrop-blur">
+          <Link href="/" className="font-semibold text-[#e8a33d]">🍒 litchi-head</Link>
+          <span className="text-white/40">/</span>
+          <span className="font-medium text-white">{meta.title}</span>
+          <span className="hidden text-white/40 md:inline">· {landmark.hint}</span>
+        </div>
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-xs backdrop-blur">
+          <HeaderStatusDot />
+          {scene
+            ? <Link href="/" className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">🌐 {t("回到世界")}</Link>
+            : <button onClick={() => setHiddenFor(panelOpen ? pathname : null)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">{panelOpen ? `🌐 ${t("探索 3D 世界")}` : `📄 ${t("打开页面内容")}`}</button>}
+          <button onClick={() => setViewMode("2d")} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10" title={t("切回原来的二维布局")}>2D</button>
+          <LanguageSelect />
+        </div>
+      </header>
+      {!online && <div className="absolute inset-x-0 top-16 z-30 mx-auto w-fit rounded-full bg-accent-red/80 px-4 py-1 text-xs text-white">⚠ {t("网络已断开，数据可能无法更新")}</div>}
+      <div className="absolute inset-x-0 top-16 z-20"><BackendStatusIndicator /></div>
+      {scene
+        ? <main className="absolute inset-0">{children}</main>
+        : <main
+            className={`absolute bottom-4 right-4 top-20 z-10 w-[min(1040px,calc(100vw-2rem))] origin-right overflow-y-auto rounded-2xl border border-white/10 bg-bg-primary/85 p-3 shadow-2xl backdrop-blur-md transition duration-500 sm:p-6 ${panelOpen ? "opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"}`}
+            style={{ transform: panelOpen ? "perspective(2000px) rotateY(-3deg)" : undefined }}
+            aria-hidden={!panelOpen}
+          >
+            {children}
+          </main>}
+      {!scene && !panelOpen && <p className="pointer-events-none absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/50 px-4 py-2 text-xs text-white/70 backdrop-blur">{t("拖动旋转、滚轮缩放，点地标进入页面")}</p>}
+    </div>
+  );
+}
+
+/** 原来的二维布局（侧边栏 + 顶栏），用于 2D 模式和不支持 WebGL 的设备 */
+function ClassicShell({ children, webglMissing }: { children: React.ReactNode; webglMissing: boolean }) {
   const pathname = usePathname();
   const meta = useRouteMeta(pathname);
   const online = useOnlineStatus();
@@ -57,6 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ⚠ {t("网络已断开，数据可能无法更新")}
           </div>
         )}
+        {webglMissing && <div className="border-b border-bg-tertiary px-4 py-2 text-center text-xs text-text-muted">这台设备的浏览器不支持 3D 显示（WebGL），已自动使用二维布局。</div>}
         <BackendStatusIndicator />
         <LoadingBar />
         <Header meta={meta} />
@@ -162,6 +262,7 @@ function Header({ meta }: { meta: { title: string } }) {
         <span className="text-text-primary font-medium">{meta.title}</span>
       </div>
       <div className="flex items-center gap-4">
+        <button onClick={() => setViewMode("3d")} className="rounded border border-bg-tertiary px-2 py-1 text-xs text-text-secondary hover:text-text-primary">🌐 3D</button>
         <HeaderStatusDot />
         <span className="text-xs text-text-muted">{t("数据来源")}: akshare</span>
       </div>

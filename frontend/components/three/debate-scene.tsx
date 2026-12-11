@@ -1,0 +1,84 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Html, OrbitControls } from "@react-three/drei";
+import type { Group, Mesh } from "three";
+import { directionColor, directionLabel, seatPositions } from "@/lib/three/world";
+import type { DebateTable } from "@/lib/three/scene-data";
+import { onCanvas, SpaceBackdrop, usePointerCursor } from "./scene-kit";
+
+/** 大师圆桌：每位分析师坐一个位置，按顺序轮流亮起"发言"；身上的光代表他的方向，桌子中央是表决结果。 */
+export function DebateScene({ table, selected, onSelect, reducedMotion }: { table: DebateTable; selected: number | null; onSelect: (i: number | null) => void; reducedMotion: boolean }) {
+  const seats = useMemo(() => seatPositions(table.analyses.length), [table.analyses.length]);
+  const [speaker, setSpeaker] = useState(0);
+  useEffect(() => {
+    if (reducedMotion || selected !== null || table.analyses.length === 0) return;
+    const id = setInterval(() => setSpeaker(s => (s + 1) % table.analyses.length), 2600);
+    return () => clearInterval(id);
+  }, [reducedMotion, selected, table.analyses.length]);
+  const talking = selected ?? speaker;
+  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 6.5, 9.5], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
+    <SpaceBackdrop reducedMotion={reducedMotion} />
+    <spotLight position={[0, 9, 0]} angle={0.7} penumbra={0.6} intensity={60} castShadow />
+    <Floor />
+    <Table table={table} reducedMotion={reducedMotion} />
+    {table.analyses.map((a, i) => <Seat key={i} index={i} seat={seats[i]} name={a.skill_name || a.agent_name} direction={a.success ? a.direction : null} failed={!a.success} talking={talking === i} selected={selected === i} onSelect={onSelect} reducedMotion={reducedMotion} />)}
+    <OrbitControls enablePan={false} minDistance={6} maxDistance={18} maxPolarAngle={Math.PI / 2.15} target={[0, 0.8, 0]} />
+  </Canvas>;
+}
+
+function Floor() {
+  return <>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[7, 64]} /><meshStandardMaterial color="#10141d" roughness={0.9} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}><ringGeometry args={[4.6, 4.7, 96]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.3} /></mesh>
+  </>;
+}
+
+function Table({ table, reducedMotion }: { table: DebateTable; reducedMotion: boolean }) {
+  const holo = useRef<Mesh>(null);
+  useFrame((_, dt) => { if (holo.current && !reducedMotion) holo.current.rotation.y += dt * 0.6; });
+  const color = table.vote.consensus?.includes("多") || table.vote.consensus === "Bullish" ? directionColor("Bullish")
+    : table.vote.consensus?.includes("空") || table.vote.consensus === "Bearish" ? directionColor("Bearish") : directionColor("Neutral");
+  return <group>
+    <mesh position={[0, 0.75, 0]} castShadow receiveShadow><cylinderGeometry args={[2.2, 2.2, 0.14, 64]} /><meshStandardMaterial color="#2a2f3a" metalness={0.6} roughness={0.35} /></mesh>
+    <mesh position={[0, 0.38, 0]}><cylinderGeometry args={[0.25, 0.45, 0.75, 24]} /><meshStandardMaterial color="#1c212b" /></mesh>
+    <mesh ref={holo} position={[0, 1.55, 0]}><octahedronGeometry args={[0.38]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.6} wireframe /></mesh>
+    <Html position={[0, 2.35, 0]} center distanceFactor={9} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center backdrop-blur">
+        <p className="text-sm font-semibold" style={{ color }}>{table.vote.consensus ?? "暂无共识"}</p>
+        <p className="text-[11px] text-white/70">加权 {table.vote.weighted_score?.toFixed(1) ?? "—"} · 置信度 {table.vote.confidence == null ? "—" : `${Math.round(table.vote.confidence * 100)}%`}</p>
+      </div>
+    </Html>
+  </group>;
+}
+
+function Seat({ index, seat, name, direction, failed, talking, selected, onSelect, reducedMotion }: {
+  index: number; seat: { position: [number, number, number]; facing: number }; name: string; direction: string | null; failed: boolean;
+  talking: boolean; selected: boolean; onSelect: (i: number) => void; reducedMotion: boolean;
+}) {
+  const body = useRef<Group>(null);
+  const [hovered, setHovered] = usePointerCursor();
+  const color = failed ? "#4a5060" : directionColor(direction);
+  useFrame(({ clock }) => {
+    if (!body.current) return;
+    body.current.position.y = talking && !reducedMotion ? Math.abs(Math.sin(clock.elapsedTime * 4)) * 0.08 : 0;
+  });
+  const glow = talking ? 1.8 : hovered ? 1.1 : 0.35;
+  return <group position={seat.position} rotation={[0, seat.facing, 0]}>
+    <mesh position={[0, 0.3, 0]}><boxGeometry args={[0.8, 0.6, 0.8]} /><meshStandardMaterial color="#1f2430" /></mesh>
+    <group ref={body}
+      onClick={e => { e.stopPropagation(); onSelect(index); }}
+      onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
+      onPointerOut={() => setHovered(false)}
+    >
+      <mesh position={[0, 1.05, 0]} castShadow><capsuleGeometry args={[0.28, 0.6, 6, 16]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow * 0.6} roughness={0.4} /></mesh>
+      <mesh position={[0, 1.75, 0]} castShadow><sphereGeometry args={[0.24, 24, 24]} /><meshStandardMaterial color="#e2d3c0" emissive={color} emissiveIntensity={glow * 0.25} /></mesh>
+      {talking && <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.55, 0.7, 40]} /><meshBasicMaterial color={color} transparent opacity={0.8} /></mesh>}
+    </group>
+    <Html position={[0, 2.35, 0]} center distanceFactor={9} zIndexRange={[6, 0]}>
+      <button onClick={() => onSelect(index)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur ${selected ? "bg-white text-black" : talking ? "bg-white/25 text-white" : "bg-black/55 text-white/85"}`}>
+        {talking && !selected ? "🎙 " : ""}{name} · <span style={{ color: selected ? undefined : color }}>{failed ? "未完成" : directionLabel(direction)}</span>
+      </button>
+    </Html>
+  </group>;
+}
