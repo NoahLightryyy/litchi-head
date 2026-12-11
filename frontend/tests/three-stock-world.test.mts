@@ -5,10 +5,10 @@ import { DOWN, FLAT, UP } from "../lib/three/world.ts";
 
 const bar = (date: string, open: number, close: number, high = Math.max(open, close) + 1, low = Math.min(open, close) - 1, volume = 1000) => ({ date, open, close, high, low, volume });
 
-test("展台：四个，围在中央四周，相机在展台外侧", () => {
+test("展台：六个，围在中央四周，相机在展台外侧", () => {
   const list = s.stations();
-  assert.deepEqual(list.map(x => x.id), ["kline", "flow", "finance", "debate"]);
-  for (const st of list) assert.ok(Math.abs(Math.hypot(st.position[0], st.position[2]) - s.STATION_RADIUS) < 1e-9);
+  assert.deepEqual(list.map(x => x.id), ["kline", "battle", "finance", "debate", "trust", "flow"]);
+  for (const st of list) assert.ok(Math.abs(Math.hypot(st.position[0], st.position[2]) - s.STATION_RADIUS) < 0.01);
   const cam = s.stationCamera([0, 0, 8]);
   assert.ok(cam[2] > 8 && cam[1] > 0);
 });

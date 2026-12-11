@@ -3,24 +3,28 @@ import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import type { Group } from "three";
-import { changeColor, changeIntensity, galaxyLayout, satelliteOrbits, type Planet } from "@/lib/three/world";
+import { changeColor, changeIntensity, GALAXY_Y_PER_PCT, galaxyLayout, satelliteOrbits, type Planet } from "@/lib/three/world";
 import type { SectorLite, SectorStock } from "@/lib/three/scene-data";
 import { Html, SpaceBackdrop, onCanvas, usePointerCursor } from "./scene-kit";
 
-/** 行业星系：每个行业一颗星球（越大＝资金流越大，红涨绿跌），点开后成分股变成绕它转的卫星。 */
+/** 行业星系：每个行业一颗星球（越大＝资金流越大，红涨绿跌；涨得越多越高、跌得越多越低），点开后成分股变成绕它转的卫星。 */
 export function GalaxyScene({ sectors, focusId, stocks, selectedStock, onFocus, onSelectStock, reducedMotion }: {
   sectors: SectorLite[]; focusId: string | null; stocks: SectorStock[]; selectedStock: string | null;
   onFocus: (id: string | null) => void; onSelectStock: (code: string | null) => void; reducedMotion: boolean;
 }) {
   const planets = useMemo(() => galaxyLayout(sectors), [sectors]);
   const focus = planets.find(p => p.id === focusId) ?? null;
-  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 22, 30], fov: 45 }} onPointerMissed={e => { if (!onCanvas(e)) return; if (selectedStock) onSelectStock(null); else onFocus(null); }}>
+  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 12, 34], fov: 45 }} onPointerMissed={e => { if (!onCanvas(e)) return; if (selectedStock) onSelectStock(null); else onFocus(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <pointLight position={[0, 0, 0]} intensity={80} color="#ffd27a" distance={40} />
     <mesh><sphereGeometry args={[1.2, 32, 32]} /><meshBasicMaterial color="#ffd27a" /></mesh>
     <Html position={[0, 1.9, 0]} center distanceFactor={18} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap text-xs text-[#ffd27a]">A 股行业</div>
     </Html>
+    <ZeroPlane radius={Math.max(8, ...planets.map(p => Math.hypot(p.position[0], p.position[2]))) + 2} />
+    {planets.map(p => Math.abs(p.position[1]) > 0.05 && <mesh key={`stalk-${p.id}`} position={[p.position[0], p.position[1] / 2, p.position[2]]} raycast={() => null}>
+      <cylinderGeometry args={[0.025, 0.025, Math.abs(p.position[1]), 6]} /><meshBasicMaterial color={p.color} transparent opacity={focusId && p.id !== focusId ? 0.08 : 0.35} />
+    </mesh>)}
     {planets.map(p => <PlanetBody key={p.id} planet={p} focused={p.id === focusId} dimmed={!!focusId && p.id !== focusId} onFocus={onFocus} reducedMotion={reducedMotion} />)}
     {focus && <Satellites planet={focus} stocks={stocks} selected={selectedStock} onSelect={onSelectStock} reducedMotion={reducedMotion} />}
     <Rig focus={focus} reducedMotion={reducedMotion} />
@@ -92,8 +96,21 @@ function Rig({ focus, reducedMotion }: { focus: Planet | null; reducedMotion: bo
       const d = focus.size * 3 + 7; // 卫星轨道最外圈约为星球半径 + 2.3，留出余量
       void ref.current?.setLookAt(x + (x / len) * d, y + 4, z + (z / len) * d, x, y, z, !reducedMotion);
     } else {
-      void ref.current?.setLookAt(0, 22, 30, 0, 0, 0, !reducedMotion);
+      void ref.current?.setLookAt(0, 12, 34, 0, 0, 0, !reducedMotion);
     }
   }, [focus, reducedMotion]);
   return <CameraControls ref={ref} minDistance={3} maxDistance={70} />;
+}
+
+/** 0% 平面：在它上方是涨、下方是跌；旁边一根刻度尺标出 ±5% / ±10% 的高度。 */
+function ZeroPlane({ radius }: { radius: number }) {
+  const ticks = [10, 5, 0, -5, -10];
+  return <group>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[1.6, radius, 96]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.05} side={2} depthWrite={false} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[radius - 0.06, radius, 128]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.35} side={2} /></mesh>
+    <mesh position={[radius, 0, 0]} raycast={() => null}><cylinderGeometry args={[0.03, 0.03, 20 * GALAXY_Y_PER_PCT, 6]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.4} /></mesh>
+    {ticks.map(t => <Html key={t} position={[radius + 0.3, t * GALAXY_Y_PER_PCT, 0]} distanceFactor={22} zIndexRange={[3, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap text-[11px]" style={{ color: t > 0 ? "#e5534b" : t < 0 ? "#2ea043" : "#9fb4ff" }}>{t > 0 ? `+${t}%` : t === 0 ? "0%（平盘）" : `${t}%`}</div>
+    </Html>)}
+  </group>;
 }

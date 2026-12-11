@@ -3,13 +3,17 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { useCapitalFlow, useFinancials, useStockQuote } from "@/lib/hooks/use-stock";
+import { useCapitalFlow, useFinancials, useIntradayBattlefield, useStockQuote } from "@/lib/hooks/use-stock";
+import { useTrustLeaderboard } from "@/lib/hooks/use-debate";
+import { intradayReferenceClose } from "@/lib/intraday-percent";
+import { IntradayUnavailableError } from "@/lib/intraday-recovery";
+import { biasText, RELIABLE, WATCHING, type TrustLike } from "@/lib/three/more-scenes";
 import { useRawDaily } from "@/lib/hooks/use-raw-daily";
 import { readDebate, readDebateRecords, type DebateTable } from "@/lib/three/scene-data";
 import { flowColumns, reportLabel, stations, yuan, type StationId } from "@/lib/three/stock-world";
 import { directionColor, directionLabel } from "@/lib/three/world";
 import { Glass, SceneMessage } from "./scene-kit";
-import type { Load, Pick } from "./stock-scene";
+import type { Battle, Load, Pick } from "./stock-scene";
 
 const StockScene = dynamic(() => import("./stock-scene").then(m => m.StockScene), {
   ssr: false, loading: () => <SceneMessage title="正在搭展台…" />,
@@ -47,11 +51,19 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   const flows = toLoad(flowQ, d => d.length === 0, "数据源这次没给资金流数据（不是 0）", "资金流读取失败");
   const reports = toLoad(finQ, d => d.length === 0, "暂无财报数据", "财报读取失败");
   const debate = toLoad<DebateTable>({ ...debateQ, data: debateQ.data ?? undefined, isPending: debateQ.isPending }, () => false, "这只股票还没有做过 AI 辩论", "辩论记录读取失败");
+  const battleQ = useIntradayBattlefield(code);
+  const trustQ = useTrustLeaderboard();
+  const battleData: Battle | undefined = battleQ.data ? {
+    points: battleQ.data.price_points, ref: intradayReferenceClose(code, quoteQ.data, battleQ.data.price_points), asOf: battleQ.data.as_of,
+    source: battleQ.data.canonical_source_id, verified: battleQ.data.verification_status !== "single_source",
+  } : undefined;
+  const battle = toLoad<Battle>({ ...battleQ, data: battleData, error: battleQ.error instanceof IntradayUnavailableError ? new Error("今天的分时数据暂不可用（可能未开盘或数据源没给）") : battleQ.error }, d => d.points.length === 0, "今天还没有分时数据", "分时读取失败");
+  const trust = toLoad<TrustLike[]>(trustQ, d => d.length === 0, "暂无信任度数据（每位分析师至少要有 5 次辩论记录）", "信任度读取失败");
   const station = stations().find(s => s.id === focus);
 
   return <div className="absolute inset-0">
     <StockScene quote={quote.state === "ok" ? { state: "ok", data: { name: quote.data.name, price: quote.data.price, change_pct: quote.data.change_pct } } : quote}
-      bars={bars} flows={flows} reports={reports} debate={debate}
+      bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust}
       focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} />
 
     <Glass className="absolute left-4 top-20 z-10 w-72">
@@ -71,14 +83,14 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
       </div>
       {pick
         ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
-        : <StationSummary id={station.id} bars={bars} flows={flows} reports={reports} debate={debate} />}
+        : <StationSummary id={station.id} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
       <p className="mt-3 text-[11px] text-white/40">3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。</p>
     </Glass>}
   </div>;
 }
 
-function StationSummary({ id, bars, flows, reports, debate }: { id: StationId; bars: Load<{ date: string; close: number }[]>; flows: Load<{ date: string; main_net_inflow: number; retail_net_inflow: number; institutional_net_inflow: number }[]>; reports: Load<{ report_date: string; roe: number; gross_margin: number | null; net_profit_margin: number; revenue_growth: number; net_profit_growth: number; debt_ratio: number }[]>; debate: Load<DebateTable> }) {
-  const load = id === "kline" ? bars : id === "flow" ? flows : id === "finance" ? reports : debate;
+function StationSummary({ id, bars, flows, reports, debate, battle, trust }: { battle: Load<Battle>; trust: Load<TrustLike[]>; id: StationId; bars: Load<{ date: string; close: number }[]>; flows: Load<{ date: string; main_net_inflow: number; retail_net_inflow: number; institutional_net_inflow: number }[]>; reports: Load<{ report_date: string; roe: number; gross_margin: number | null; net_profit_margin: number; revenue_growth: number; net_profit_growth: number; debt_ratio: number }[]>; debate: Load<DebateTable> }) {
+  const load = id === "kline" ? bars : id === "flow" ? flows : id === "finance" ? reports : id === "battle" ? battle : id === "trust" ? trust : debate;
   if (load.state !== "ok") return <p className={`mt-3 text-sm ${load.state === "error" ? "text-[#ffb4ae]" : "text-white/70"}`}>{load.state === "loading" ? "读取中…" : load.message}</p>;
   const rows: [string, string][] = [];
   let foot = "";
@@ -96,6 +108,20 @@ function StationSummary({ id, bars, flows, reports, debate }: { id: StationId; b
     const r = [...reports.data].sort((a, b) => b.report_date.localeCompare(a.report_date))[0];
     rows.push(["最新报告期", reportLabel(r.report_date)], ["ROE（年内累计）", `${r.roe.toFixed(2)}%`], ["毛利率", r.gross_margin == null ? "—" : `${r.gross_margin.toFixed(2)}%`], ["净利率", `${r.net_profit_margin.toFixed(2)}%`], ["营收同比", `${r.revenue_growth.toFixed(2)}%`], ["净利同比", `${r.net_profit_growth.toFixed(2)}%`], ["资产负债率", `${r.debt_ratio.toFixed(2)}%`]);
     foot = "ROE 是年内累计值，不同季度不能直接比，所以没放进城市里。";
+  }
+  if (id === "battle" && battle.state === "ok") {
+    const b = battle.data, last = b.points[b.points.length - 1], closes = b.points.map(p => p.close);
+    rows.push(["最新", `${last.close.toFixed(2)}（${last.timestamp.slice(11, 16)}）`], ["今日最高 / 最低", `${Math.max(...closes).toFixed(2)} / ${Math.min(...closes).toFixed(2)}`],
+      ["昨收", b.ref ? b.ref.toFixed(2) : "日期未对上，不显示"], ["涨跌幅", b.ref ? `${((last.close / b.ref - 1) * 100).toFixed(2)}%` : "—"], ["分钟点数", `${b.points.length}`]);
+    foot = `来源 ${b.source ?? "—"} · ${b.verified ? "多源核对" : "单一来源"} · 截至 ${b.asOf ? b.asOf.slice(5, 16).replace("T", " ") : "时间未知"}。光点从开盘跑到最新，点量柱看那几分钟成交。`;
+  }
+  if (id === "trust" && trust.state === "ok") {
+    const reliable = trust.data.filter(r => r.is_reliable).length;
+    return <>
+      <p className="mt-3 text-xs text-white/60"><span style={{ color: RELIABLE }}>■</span> 可靠 {reliable} 位 · <span style={{ color: WATCHING }}>■</span> 待观察 {trust.data.length - reliable} 位</p>
+      <ul className="mt-2 space-y-0.5 text-xs">{[...trust.data].sort((a, b) => b.win_rate - a.win_rate).map(r => <li key={r.agent_name} className="flex justify-between gap-2"><span className="text-white/80">{r.agent_name}</span><span className="text-white">{(r.win_rate * 100).toFixed(0)}% · {biasText(r.confidence_bias)}</span></li>)}</ul>
+      <p className="mt-2 text-[11px] text-white/45">这是每位分析师在全部股票上的整体战绩，不只这一只；样本少时参考价值有限。</p>
+    </>;
   }
   if (id === "debate" && debate.state === "ok") {
     const t = debate.data;

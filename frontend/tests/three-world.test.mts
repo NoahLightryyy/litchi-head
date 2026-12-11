@@ -172,3 +172,10 @@ test("数据源中文名，没登记的原样显示", () => {
   assert.equal(w.sourceLabel("capital_flow"), "资金流向");
   assert.equal(w.sourceLabel("something_new"), "something_new");
 });
+
+test("行业星系高度：涨在上、跌在下，越多越远，±10% 封顶", () => {
+  assert.equal(w.galaxyHeight(4), 3.2); assert.equal(w.galaxyHeight(-6), -4.8);
+  assert.equal(w.galaxyHeight(25), 8); assert.equal(w.galaxyHeight(null), 0);
+  const p = w.galaxyLayout([{ id: "a", name: "a", change_pct: 3, fund_flow: 1 }, { id: "b", name: "b", change_pct: -2, fund_flow: 2 }]);
+  assert.ok(p.find(x => x.id === "a")!.position[1] > p.find(x => x.id === "b")!.position[1]);
+});

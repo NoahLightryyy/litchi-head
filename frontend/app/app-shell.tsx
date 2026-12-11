@@ -13,7 +13,7 @@ import Link from "next/link";
 function useRouteMeta(pathname: string): { title: string } {
   const { t } = useLocale();
   if (pathname === "/") return { title: t("市场总览") };
-  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌", "/3d/market": "市场总览 · 3D", "/3d/watchlist": "自选与跟踪 · 3D", "/3d/data": "数据状态 · 3D" };
+  const titles: Record<string, string> = { "/search": "搜索与发现", "/policy": "政策与国家战略", "/capital": "本金策略对照", "/screening": "选股与对比", "/watchlist": "自选与跟踪", "/portfolio": "持仓与风险", "/data-status": "数据状态", "/settings": "设置", "/3d/funnel": "全市场漏斗", "/3d/galaxy": "行业星系", "/3d/debate": "大师圆桌", "/3d/market": "市场总览 · 3D", "/3d/watchlist": "自选与跟踪 · 3D", "/3d/data": "数据状态 · 3D", "/3d/portfolio": "持仓与风险 · 3D", "/3d/screening": "选股与对比 · 3D", "/3d/chain": "产业链 · 3D" };
   if (titles[pathname]) return { title: t(titles[pathname]) };
   if (pathname === "/industries") return { title: t("行业研究") };
   if (pathname === "/retro") return { title: t("研究与复盘") };
@@ -114,6 +114,8 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   const atCurrent = focus.route === landmark.route;
   const step = (d: number) => setPick({ route: ring[(focusIndex + d + ring.length) % ring.length].route, at: pathname });
   const enter = () => {
+    // 有 3D 场景的地标一律进 3D 场景，不再打开原来的二维页
+    if (focus.scene) { setPick(null); setPanelOpen(false); router.push(focus.scene); return; }
     if (atCurrent) { setPanelOpen(true); return; }
     setPick(null);
     setPanelOpen(!isScenePath(focus.route));
@@ -138,7 +140,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   }, [panelOpen]);
 
   return (
-    <div className="relative h-screen overflow-hidden bg-[#05070d] text-text-primary">
+    <div className="relative h-screen overflow-clip bg-[#05070d] text-text-primary">
       {!scene && stockCode && <div className="absolute inset-0" aria-hidden={panelOpen}>
         <StockWorldView key={stockCode} code={stockCode} reducedMotion={reducedMotion} />
       </div>}
@@ -186,8 +188,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
           <span className="block text-sm font-medium text-white">{focus.label}{atCurrent ? ` · ${t("当前")}` : ""}</span>
           <span className="hidden text-white/55 sm:block">{focus.hint}</span>
         </span>
-        {focus.scene && <button onClick={() => { setPick(null); router.push(focus.scene!); }} className="rounded-full bg-[#e8a33d] px-4 py-2 text-sm font-medium text-black hover:bg-[#f0b65a]">🌐 {t("3D 场景")}</button>}
-        <button onClick={enter} className={`rounded-full px-4 py-2 text-sm font-medium ${focus.scene ? "bg-white/15 text-white hover:bg-white/25" : "bg-[#e8a33d] text-black hover:bg-[#f0b65a]"}`}>{atCurrent ? `📄 ${t("打开页面内容")}` : focus.scene ? `📄 ${t("页面")}` : `${t("进入")} →`}</button>
+        <button onClick={enter} className="rounded-full bg-[#e8a33d] px-4 py-2 text-sm font-medium text-black hover:bg-[#f0b65a]">{focus.scene ? `🌐 ${t("进入 3D")} →` : atCurrent ? `📄 ${t("打开页面内容")}` : `${t("进入")} →`}</button>
         <button onClick={() => step(1)} aria-label={t("下一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">▶</button>
       </div>}
       {!scene && stockCode && !panelOpen && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/55 py-1.5 pl-4 pr-1.5 text-xs text-white/70 backdrop-blur">

@@ -6,23 +6,28 @@ import { DOWN, FLAT, UP } from "./world.ts";
 
 export type Vec3 = [number, number, number];
 
-/** 四个展台围着中央报价台：前面 K 线山脉，左边资金水库，右边财务城市，后面大师圆桌入口。 */
-export type StationId = "kline" | "flow" | "finance" | "debate";
+/** 六个展台围着中央报价台排成六边形：前 K 线山脉，顺时针是盘中战场、财务城市、大师圆桌（后）、信任擂台、资金水库。 */
+export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow";
 export interface Station { id: StationId; label: string; hint: string; position: Vec3 }
-export const STATION_RADIUS = 8;
-const STATION_SPOTS: Vec3[] = [[0, 0, STATION_RADIUS], [-STATION_RADIUS, 0, 0], [STATION_RADIUS, 0, 0], [0, 0, -STATION_RADIUS]];
+export const STATION_RADIUS = 9;
 export function stations(): Station[] {
   const list: [StationId, string, string][] = [
     ["kline", "K 线山脉", "最近的日线：每根立柱一天，红涨绿跌"],
-    ["flow", "资金水库", "主力资金每天流进流出多少"],
+    ["battle", "盘中战场", "今天每分钟的价格：光带在昨收平面上方是涨、下方是跌"],
     ["finance", "财务城市", "每条街一个财务指标，每栋楼一期财报"],
     ["debate", "大师圆桌", "AI 分析师们怎么看这只股票"],
+    ["trust", "信任擂台", "每位分析师过去说得准不准（全部股票的整体战绩）"],
+    ["flow", "资金水库", "主力资金每天流进流出多少"],
   ];
-  return list.map(([id, label, hint], i) => ({ id, label, hint, position: STATION_SPOTS[i] }));
+  return list.map(([id, label, hint], i) => {
+    const a = (i / list.length) * Math.PI * 2;
+    return { id, label, hint, position: [round3(Math.sin(a) * STATION_RADIUS), 0, round3(Math.cos(a) * STATION_RADIUS)] as Vec3 };
+  });
 }
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** 看某个展台时相机的位置：在展台外侧、稍高。 */
-export function stationCamera(p: Vec3, distance = 10.5, height = 6.5): Vec3 {
+export function stationCamera(p: Vec3, distance = 12, height = 7): Vec3 {
   const len = Math.hypot(p[0], p[2]) || 1;
   return [p[0] + (p[0] / len) * distance, height, p[2] + (p[2] / len) * distance];
 }

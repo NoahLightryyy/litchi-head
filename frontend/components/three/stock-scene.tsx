@@ -9,6 +9,7 @@ import {
   type Bar, type Flow, type Report, type Station, type StationId, type Vec3,
 } from "@/lib/three/stock-world";
 import type { DebateTable } from "@/lib/three/scene-data";
+import { biasText, minuteRibbon, trustPodiums, type MinutePoint, type TrustLike } from "@/lib/three/more-scenes";
 import { Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor } from "./scene-kit";
 
 /** 每个展台的数据状态：读取中 / 失败 / 没数据 / 有数据。没数据和失败都要在展台上直接说出来。 */
@@ -16,16 +17,18 @@ export type Load<T> = { state: "loading" } | { state: "error"; message: string }
 export interface Quote { name: string; price: number; change_pct: number }
 /** 点中某根 K 线、某天资金或某栋楼时，在页面卡片里显示的内容。 */
 export interface Pick { title: string; lines: [string, string][] }
+/** 盘中战场：今天的分钟价格 + 昨收（日期对不上时为 null，不画昨收平面）。 */
+export interface Battle { points: MinutePoint[]; ref: number | null; asOf: string | null; source: string | null; verified: boolean }
 
 export interface StockSceneProps {
-  quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>;
+  quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
   focus: StationId | null; onFocus: (id: StationId | null) => void; onPick: (p: Pick | null) => void; reducedMotion: boolean;
 }
 
 export function StockScene(props: StockSceneProps) {
   const list = useMemo(() => stations(), []);
   const { focus, onFocus, onPick } = props;
-  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 13, 21], fov: 45 }}
+  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 16, 25], fov: 45 }}
     onPointerMissed={e => { if (!onCanvas(e)) return; onPick(null); onFocus(null); }}>
     <SpaceBackdrop reducedMotion={props.reducedMotion} />
     <Ground />
@@ -35,6 +38,8 @@ export function StockScene(props: StockSceneProps) {
       {st.id === "flow" && <Gate load={props.flows}>{flows => <FlowReservoir flows={flows} onPick={onPick} />}</Gate>}
       {st.id === "finance" && <Gate load={props.reports}>{reports => <FinanceCity reports={reports} onPick={onPick} />}</Gate>}
       {st.id === "debate" && <Gate load={props.debate}>{table => <MiniTable table={table} />}</Gate>}
+      {st.id === "battle" && <Gate load={props.battle}>{b => <Battlefield battle={b} onPick={onPick} reducedMotion={props.reducedMotion} />}</Gate>}
+      {st.id === "trust" && <Gate load={props.trust}>{t => <TrustArena reports={t} onPick={onPick} />}</Gate>}
     </StationBase>)}
     <Rig focus={focus} list={list} reducedMotion={props.reducedMotion} />
   </Canvas>;
@@ -44,17 +49,17 @@ function Rig({ focus, list, reducedMotion }: { focus: StationId | null; list: St
   const ref = useRef<CameraControls>(null);
   useEffect(() => {
     const st = list.find(s => s.id === focus);
-    if (!st) { void ref.current?.setLookAt(0, 13, 21, 0, 0, 0, !reducedMotion); return; }
+    if (!st) { void ref.current?.setLookAt(0, 16, 25, 0, 0, 0, !reducedMotion); return; }
     const [cx, cy, cz] = stationCamera(st.position);
     void ref.current?.setLookAt(cx, cy, cz, st.position[0], 1.6, st.position[2], !reducedMotion);
   }, [focus, list, reducedMotion]);
-  return <CameraControls ref={ref} minDistance={4} maxDistance={34} maxPolarAngle={Math.PI / 2.1} />;
+  return <CameraControls ref={ref} minDistance={4} maxDistance={38} maxPolarAngle={Math.PI / 2.1} />;
 }
 
 function Ground() {
   return <>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}><circleGeometry args={[14, 96]} /><meshStandardMaterial color="#0d111a" roughness={0.95} /></mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[7.9, 8.05, 128]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.18} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}><circleGeometry args={[15.5, 96]} /><meshStandardMaterial color="#0d111a" roughness={0.95} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[8.93, 9.07, 128]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.18} /></mesh>
   </>;
 }
 
@@ -206,5 +211,61 @@ function MiniTable({ table }: { table: DebateTable }) {
       const c = a.success ? directionColor(a.direction) : "#4a5060";
       return <mesh key={i} position={[Math.sin(ang) * 2.3, 0.9, Math.cos(ang) * 2.3]}><capsuleGeometry args={[0.22, 0.5, 4, 12]} /><meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.5} /></mesh>;
     })}
+  </group>;
+}
+
+/** 盘中战场：分时光带悬在昨收平面上方是涨、下方是跌；底下是每 5 分钟左右一根的成交量柱；一颗光点沿着光带从开盘跑到最新。 */
+function Battlefield({ battle, onPick, reducedMotion }: { battle: Battle; onPick: (p: Pick) => void; reducedMotion: boolean }) {
+  const r = useMemo(() => minuteRibbon(battle.points, battle.ref, { width: 6.4, height: 2.6, buckets: 48, volumeHeight: 0.7 }), [battle]);
+  const [hover, setHover] = useState<number | null>(null);
+  useHoverCursor(hover !== null);
+  const runner = useRef<Mesh>(null);
+  const lift = 1.1;
+  useFrame(({ clock }) => {
+    if (!runner.current || !r.points.length) return;
+    const i = reducedMotion ? r.points.length - 1 : Math.floor(((clock.elapsedTime * 0.12) % 1) * r.points.length);
+    const [x, y] = r.points[Math.min(i, r.points.length - 1)];
+    runner.current.position.set(x, lift + y, 0.05);
+  });
+  if (!r.points.length) return null;
+  const last = battle.points[battle.points.length - 1];
+  const pts = r.points.map(([x, y]) => [x, lift + y, 0] as Vec3);
+  const v = hover === null ? null : r.volumes[hover];
+  const pct = battle.ref ? ((last.close / battle.ref - 1) * 100) : null;
+  return <group>
+    {r.refY !== null && <mesh position={[0, lift + r.refY, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[6.8, 1.6]} /><meshBasicMaterial color="#cfe0ff" transparent opacity={0.12} side={2} depthWrite={false} /></mesh>}
+    <Line points={pts} vertexColors={r.colors.map(c => hexRgb(c))} lineWidth={3} />
+    <mesh ref={runner}><sphereGeometry args={[0.09, 16, 16]} /><meshBasicMaterial color="#ffffff" toneMapped={false} /></mesh>
+    {r.volumes.map((b, i) => <mesh key={i} position={[b.x, 0.12 + b.h / 2, 0.5]}
+      onPointerOver={e => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover(h => (h === i ? null : h))}
+      onClick={e => { e.stopPropagation(); onPick({ title: `${hm(b.from)}–${hm(b.to)} 成交`, lines: [["成交量", `${Math.round(b.volume / 100).toLocaleString()} 手`], ["时段", `${hm(b.from)} 到 ${hm(b.to)}`]] }); }}>
+      <boxGeometry args={[0.1, Math.max(b.h, 0.01), 0.1]} /><meshStandardMaterial color={b.color} emissive={b.color} emissiveIntensity={hover === i ? 0.9 : 0.3} transparent opacity={0.75} />
+    </mesh>)}
+    <Html position={[0, lift + 3.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85">最新 {last.close.toFixed(2)}{pct !== null && <span style={{ color: pct > 0 ? "#e5534b" : pct < 0 ? "#2ea043" : "#8b949e" }}> {pct > 0 ? "+" : ""}{pct.toFixed(2)}%</span>} · 高 {r.high.toFixed(2)} 低 {r.low.toFixed(2)}{battle.ref ? ` · 昨收 ${battle.ref.toFixed(2)}` : " · 昨收日期未对上，不画平面"}</div>
+    </Html>
+    <Tip at={v ? [v.x, 0.3 + v.h, 0.5] : null} text={v ? `${hm(v.from)} ${Math.round(v.volume / 100).toLocaleString()} 手` : ""} />
+  </group>;
+}
+const hm = (t: string) => (t.length >= 16 ? t.slice(11, 16) : t);
+function hexRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** 信任擂台：胜率越高领奖台越高、越靠中间；青色＝可靠（已参与权重），琥珀＝样本不够还在观察。 */
+function TrustArena({ reports, onPick }: { reports: TrustLike[]; onPick: (p: Pick) => void }) {
+  const podiums = useMemo(() => trustPodiums(reports, { spacing: Math.min(1.3, 6 / Math.max(1, reports.length)) }), [reports]);
+  const [hover, setHover] = useState<number | null>(null);
+  useHoverCursor(hover !== null);
+  return <group>
+    {podiums.map((p, i) => <group key={p.report.agent_name} position={[p.x, 0, 0]}
+      onPointerOver={e => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover(h => (h === i ? null : h))}
+      onClick={e => { e.stopPropagation(); onPick({ title: `${p.report.agent_name} 的战绩`, lines: [["名次", `第 ${p.rank}`], ["胜率", `${(p.report.win_rate * 100).toFixed(0)}%`], ["Brier 校准", `${p.report.brier_score.toFixed(3)}（越低越准）`], ["置信度偏差", `${biasText(p.report.confidence_bias)}（${(p.report.confidence_bias * 100).toFixed(0)}%）`], ["趋势", p.report.trend_direction === "improving" ? "↑ 提升" : p.report.trend_direction === "declining" ? "↓ 下降" : "→ 稳定"], ["样本", `${p.report.total_predictions} 次`], ["状态", p.report.is_reliable ? "可靠，已参与权重调整" : "待观察，权重待激活"]] }); }}>
+      <mesh position={[0, 0.1 + p.h / 2, 0]}><boxGeometry args={[0.8, p.h, 0.8]} /><meshStandardMaterial color={p.color} emissive={p.color} emissiveIntensity={hover === i ? 0.8 : 0.3} metalness={0.3} roughness={0.4} /></mesh>
+      <Html position={[0, p.h + 0.45, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
+        <div className="whitespace-nowrap text-center text-[11px] leading-tight text-white"><p className="text-white/80">{p.report.agent_name}</p><p style={{ color: p.color }}>{(p.report.win_rate * 100).toFixed(0)}%</p></div>
+      </Html>
+    </group>)}
   </group>;
 }

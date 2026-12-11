@@ -13,9 +13,9 @@ const SPOTS: Omit<Landmark, "position">[] = [
   { route: "/3d/debate", label: "大师圆桌", shape: "table", color: "#f6ad55", hint: "看每位分析师怎么表态" },
   { route: "/search", label: "搜索与发现", shape: "globe", color: "#9f7aea", hint: "找股票、ETF 和涨幅榜" },
   { route: "/industries", label: "行业研究", shape: "book", color: "#68d391", hint: "行业与板块的二维详情" },
-  { route: "/screening", label: "选股与对比", shape: "coin", color: "#f687b3", hint: "条件选股与横向对比" },
+  { route: "/screening", label: "选股与对比", shape: "coin", color: "#f687b3", hint: "条件选股与横向对比", scene: "/3d/screening" },
   { route: "/watchlist", label: "自选与跟踪", shape: "star", color: "#faf089", hint: "关注的股票和提醒", scene: "/3d/watchlist" },
-  { route: "/portfolio", label: "持仓与风险", shape: "vault", color: "#fc8181", hint: "手动持仓与风险" },
+  { route: "/portfolio", label: "持仓与风险", shape: "vault", color: "#fc8181", hint: "手动持仓与风险", scene: "/3d/portfolio" },
   { route: "/retro", label: "研究与复盘", shape: "scroll", color: "#90cdf4", hint: "过去的判断后来怎样了" },
   { route: "/data-status", label: "数据状态", shape: "pulse", color: "#c6f6d5", hint: "各数据源是否正常", scene: "/3d/data" },
   { route: "/settings", label: "设置", shape: "gear", color: "#cbd5e0", hint: "备份与每日优选订阅" },
@@ -110,7 +110,14 @@ export function candidateSpots(scores: number[], bottomY: number, radius = 2.2):
 /* ── 行业星系 ── */
 export type Planet = { id: string; name: string; change_pct: number | null; fund_flow: number | null; position: Vec3; size: number; color: string };
 
-/** 行业按资金流大小排成螺旋：资金流越大越靠中心、星球越大。 */
+/** 涨的在上、跌的在下：每 1% 高 0.8，超过 ±10% 按 ±10% 算；没有涨跌数据的待在中间平面。 */
+export const GALAXY_Y_PER_PCT = 0.8;
+export function galaxyHeight(changePct: number | null): number {
+  if (changePct == null || !Number.isFinite(changePct)) return 0;
+  return round(Math.max(-10, Math.min(10, changePct)) * GALAXY_Y_PER_PCT);
+}
+
+/** 行业按资金流大小排成螺旋：资金流越大越靠中心、星球越大；高度按当天涨跌。 */
 export function galaxyLayout(sectors: { id: string; name: string; change_pct: number | null; fund_flow: number | null }[], limit = 60): Planet[] {
   const ranked = [...sectors].sort((a, b) => Math.abs(b.fund_flow ?? 0) - Math.abs(a.fund_flow ?? 0)).slice(0, limit);
   const maxFlow = Math.max(1, ...ranked.map(s => Math.abs(s.fund_flow ?? 0)));
@@ -121,7 +128,7 @@ export function galaxyLayout(sectors: { id: string; name: string; change_pct: nu
     const flow = Math.abs(s.fund_flow ?? 0) / maxFlow;
     return {
       ...s,
-      position: [round(Math.cos(a) * r), round(Math.sin(i * 1.7) * 0.8), round(Math.sin(a) * r)],
+      position: [round(Math.cos(a) * r), galaxyHeight(s.change_pct), round(Math.sin(a) * r)],
       size: round(0.35 + Math.sqrt(flow) * 0.9),
       color: changeColor(s.change_pct),
     };

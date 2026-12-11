@@ -50,7 +50,7 @@ export default function MarketWorldPage() {
       <p className="mt-1 text-xs text-white/60">资金流 {pick.fund_flow == null ? "—" : `${pick.fund_flow > 0 ? "+" : ""}${pick.fund_flow.toFixed(2)}亿`}</p>
       <div className="mt-3 flex gap-2 text-xs">
         <Link href="/3d/galaxy" className="rounded-full bg-white/15 px-3 py-1 text-white hover:bg-white/25">去行业星系</Link>
-        <Link href={`/sector/${encodeURIComponent(pick.id)}`} className="rounded-full bg-white/10 px-3 py-1 text-white/80 hover:bg-white/20">行业详情</Link>
+        <Link href={`/3d/chain?sector=${encodeURIComponent(pick.id)}&name=${encodeURIComponent(pick.name)}`} className="rounded-full bg-white/10 px-3 py-1 text-white/80 hover:bg-white/20">产业链 3D</Link>
       </div>
     </Glass>}
   </div>;
