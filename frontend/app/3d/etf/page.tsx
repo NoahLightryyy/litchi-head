@@ -65,7 +65,8 @@ function EtfWorld() {
       <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white">{pick ? pick.title : station.label}</p>{pick && <button onClick={() => setPick(null)} aria-label="返回" className="text-white/60 hover:text-white">✕</button>}</div>
       {pick ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-white/55">{a}</dt><dd className="text-right text-white">{b}</dd></div>)}</dl>
         : station.id === "kline" ? (k && bars.state === "ok"
-          ? <p className="mt-2 text-xs text-white/70">{k.source === "tencent" ? "腾讯" : "新浪"} · 不复权 · {k.data_start} — {k.data_end} · 最近 60 根日线；成交量单位：份。点立柱看当天开高低收。</p>
+          ? <><p className="mt-2 text-xs text-white/70">{k.source === "tencent" ? "腾讯" : "新浪"} · 不复权 · {k.data_start} — {k.data_end} · 最近 60 根日线；成交量单位：份。点立柱看当天开高低收。</p>
+            <Link href={`/3d/kline?code=${code}&kind=etf`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link></>
           : <p className="mt-2 text-sm text-white/70">{bars.state === "loading" ? "读取中…" : bars.state === "ok" ? "" : bars.message}</p>)
         : debate.state === "ok" ? <>
           <dl className="mt-3 space-y-1 text-sm">{([["共识", debate.data.vote.consensus ?? "—"], ["加权分", debate.data.vote.weighted_score == null ? "—" : debate.data.vote.weighted_score.toFixed(1)], ["置信度", debate.data.vote.confidence == null ? "—" : `${Math.round(debate.data.vote.confidence * 100)}%`]] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between"><dt className="text-white/55">{a}</dt><dd className="text-white">{b}</dd></div>)}</dl>

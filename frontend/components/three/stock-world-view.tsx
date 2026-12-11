@@ -84,6 +84,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
       {pick
         ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
         : <StationSummary id={station.id} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
+      {!pick && station.id === "kline" && <Link href={`/3d/kline?code=${code}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link>}
       <p className="mt-3 text-[11px] text-white/40">3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。</p>
     </Glass>}
   </div>;
