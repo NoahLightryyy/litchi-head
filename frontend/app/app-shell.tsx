@@ -99,14 +99,25 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   const { t } = useLocale();
   const reducedMotion = useSyncExternalStore(subscribeMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
   const scene = isScenePath(pathname);
-  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
-  const panelOpen = hiddenFor !== pathname;
+  // 页面面板默认收起，只看 3D 世界；点"打开页面内容"或再点一次当前地标才展开。
+  // 在面板里点链接跳转时保持展开；点别的地标会收起并飞过去。
+  const [panelOpen, setPanelOpen] = useState(false);
   const landmark = landmarkFor(pathname);
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanelOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
 
   return (
     <div className="relative h-screen overflow-hidden bg-[#05070d] text-text-primary">
       {!scene && <div className="absolute inset-0" aria-hidden={panelOpen}>
-        <HubWorld pathname={pathname} reducedMotion={reducedMotion} onNavigate={route => { setHiddenFor(null); router.push(route); }} />
+        <HubWorld pathname={pathname} reducedMotion={reducedMotion} onNavigate={route => {
+          if (route === landmark.route) { setPanelOpen(true); return; }
+          setPanelOpen(false);
+          router.push(route);
+        }} />
       </div>}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-3">
         <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-sm backdrop-blur">
@@ -119,13 +130,13 @@ function WorldShell({ children }: { children: React.ReactNode }) {
           <HeaderStatusDot />
           {scene
             ? <Link href="/" className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">🌐 {t("回到世界")}</Link>
-            : <button onClick={() => setHiddenFor(panelOpen ? pathname : null)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">{panelOpen ? `🌐 ${t("探索 3D 世界")}` : `📄 ${t("打开页面内容")}`}</button>}
+            : <button onClick={() => setPanelOpen(o => !o)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">{panelOpen ? `🌐 ${t("探索 3D 世界")}` : `📄 ${t("打开页面内容")}`}</button>}
           <button onClick={() => setViewMode("2d")} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10" title={t("切回原来的二维布局")}>2D</button>
           <LanguageSelect />
         </div>
       </header>
       {!online && <div className="absolute inset-x-0 top-16 z-30 mx-auto w-fit rounded-full bg-accent-red/80 px-4 py-1 text-xs text-white">⚠ {t("网络已断开，数据可能无法更新")}</div>}
-      <div className="absolute inset-x-0 top-16 z-20"><BackendStatusIndicator /></div>
+      {(scene || panelOpen) && <div className="absolute inset-x-0 top-16 z-20"><BackendStatusIndicator /></div>}
       {scene
         ? <main className="absolute inset-0">{children}</main>
         : <main
@@ -135,7 +146,10 @@ function WorldShell({ children }: { children: React.ReactNode }) {
           >
             {children}
           </main>}
-      {!scene && !panelOpen && <p className="pointer-events-none absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/50 px-4 py-2 text-xs text-white/70 backdrop-blur">{t("拖动旋转、滚轮缩放，点地标进入页面")}</p>}
+      {!scene && !panelOpen && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/55 py-1.5 pl-4 pr-1.5 text-xs text-white/70 backdrop-blur">
+        <span><span className="font-medium text-white">{meta.title}</span><span className="hidden sm:inline"> · {t("拖动旋转、滚轮缩放，点别的地标飞过去")}</span></span>
+        <button onClick={() => setPanelOpen(true)} className="rounded-full bg-white/15 px-3 py-1 text-white hover:bg-white/25">📄 {t("打开页面内容")}</button>
+      </div>}
     </div>
   );
 }
