@@ -148,7 +148,9 @@ pnpm --dir frontend dev
 python scripts/store-api-keys.py --set LITCHI_SMTP_PASSWORD
 ```
 
-已经在用 n8n 的话，可以不开内置定时：导入 [scripts/n8n/litchi-daily-digest.json](scripts/n8n/litchi-daily-digest.json)，它会调用 `POST /api/daily-digest/run?send=false` 并用 n8n 自己的邮件节点发送。
+已经在用 n8n 的话，可以不开内置定时：导入 [scripts/n8n/litchi-daily-digest.json](scripts/n8n/litchi-daily-digest.json)，它会调用 `POST /api/daily-digest/run?send=false` 并用 n8n 自己的邮件节点发送（这种方式不会给试用者发每日优选）。
+
+- **每日优选（发给试用者）** 在「设置」页的「每日优选邮件订阅」里添加试用者的邮箱。对方先收到确认邮件，确认后才会在每日推送时收到漏斗研究候选；每人单独一封，带免责说明和退订方式，不包含你的证伪笔记。当天筛选没有成功完成时不发送。名单最多 50 位，保存在 `data/user_profiles/subscribers.sqlite3`。默认邮件里没有链接，请对方回复「确认」或「退订」，你在设置页手动处理；如果对方能访问这台电脑（例如同一局域网），在 `.env` 设 `LITCHI_PUBLIC_URL=http://你的局域网IP:8000`，邮件会带确认和退订链接。发给他人的选股名单可能涉及荐股合规问题，建议只用于家人朋友试用。
 
 ## 开发验证
 

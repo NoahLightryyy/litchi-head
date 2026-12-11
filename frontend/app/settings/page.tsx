@@ -5,6 +5,7 @@ import { parseHoldings } from "@/lib/portfolio";
 import { useState } from "react";
 import { useResearchList } from "@/lib/hooks/use-research-list";
 import { useHoldings } from "@/lib/hooks/use-holdings";
+import { SubscriberPanel } from "@/components/settings/subscriber-panel";
 export default function SettingsPage() {
   const watch = useResearchList(); const holdings = useHoldings();
   const [message,setMessage] = useState("");
@@ -40,5 +41,6 @@ export default function SettingsPage() {
       }}>确认替换并恢复</button><button className="ml-3" onClick={()=>setPending(null)}>取消</button></div>}
       <p className="text-sm text-text-muted">当前账户连接：未接入券商或支付宝；系统不保存交易密码，不发送订单。</p>
     </section>
+    <SubscriberPanel />
   </div>;
 }
