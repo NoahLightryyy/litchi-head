@@ -1,7 +1,7 @@
 "use client";
 
 import { useCapitalFlow } from "@/lib/hooks/use-stock";
-import { formatYuan } from "@/lib/capital-flow-display";
+import { flowColorClass, formatYuan } from "@/lib/capital-flow-display";
 
 interface CapitalFlowPanelProps {
   code: string;
@@ -50,17 +50,14 @@ export function CapitalFlowPanel({ code }: CapitalFlowPanelProps) {
         <SummaryCard
           label="主力净流入"
           value={totals.main}
-          colorClass="text-accent-red"
         />
         <SummaryCard
           label="机构净流入（大单）"
           value={totals.institutional}
-          colorClass="text-accent-blue"
         />
         <SummaryCard
           label="散户净流入（小单）"
           value={totals.retail}
-          colorClass="text-accent-gold"
         />
       </div>
 
@@ -95,19 +92,11 @@ export function CapitalFlowPanel({ code }: CapitalFlowPanelProps) {
 
 /* ── 子组件 ── */
 
-function SummaryCard({
-  label,
-  value,
-  colorClass,
-}: {
-  label: string;
-  value: number;
-  colorClass: string;
-}) {
+function SummaryCard({ label, value }: { label: string; value: number }) {
   return (
     <div className="p-3 rounded-md border border-bg-tertiary bg-bg-primary/50">
       <div className="text-xs text-text-muted mb-1">{label}</div>
-      <div className={`font-number text-sm font-semibold ${colorClass}`}>
+      <div className={`font-number text-sm font-semibold ${flowColorClass(value)}`}>
         {formatYuan(value)}
       </div>
     </div>
@@ -115,11 +104,5 @@ function SummaryCard({
 }
 
 function FlowValue({ value }: { value: number }) {
-  const color =
-    value > 0
-      ? "text-accent-red"
-      : value < 0
-        ? "text-accent-green"
-        : "text-text-muted";
-  return <span className={`text-right font-number ${color}`}>{formatYuan(value)}</span>;
+  return <span className={`text-right font-number ${flowColorClass(value)}`}>{formatYuan(value)}</span>;
 }

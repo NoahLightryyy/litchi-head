@@ -10,3 +10,9 @@ export function formatYuan(value: number): string {
   if (abs >= 1e4) return `${sign}${(abs / 1e4).toFixed(0)}万`;
   return `${sign}${abs.toFixed(0)}元`;
 }
+
+/** A 股习惯：净流入红、净流出绿、0 或无效为灰。汇总卡片和明细共用，不按卡片类别固定颜色。 */
+export function flowColorClass(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return "text-text-muted";
+  return value > 0 ? "text-accent-red" : "text-accent-green";
+}
