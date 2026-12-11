@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { CameraControls, Html, Sparkles, Stars } from "@react-three/drei";
+import { CameraControls, Sparkles, Stars } from "@react-three/drei";
+import { Html } from "./scene-kit";
 import { cameraFor, landmarkFor, landmarks, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
 import { LandmarkModel } from "./landmark-model";
 

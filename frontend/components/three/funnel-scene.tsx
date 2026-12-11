@@ -1,11 +1,11 @@
 "use client";
 import { useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { AdditiveBlending, type Group, type Points } from "three";
 import { candidateSpots, funnelLayers, type FunnelLayer } from "@/lib/three/world";
 import type { FunnelCandidate } from "@/lib/three/scene-data";
-import { onCanvas, SpaceBackdrop, usePointerCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, usePointerCursor } from "./scene-kit";
 
 /** 立体漏斗：每一道筛选条件是一层光环，粒子数量代表剩下的股票数（按比例缩放），底部是最后的研究候选。 */
 export function FunnelScene({ steps, candidates, selected, onSelect, activeStep, reducedMotion }: {

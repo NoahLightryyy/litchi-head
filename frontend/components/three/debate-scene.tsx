@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import type { Group, Mesh } from "three";
 import { directionColor, directionLabel, seatPositions } from "@/lib/three/world";
 import type { DebateTable } from "@/lib/three/scene-data";
-import { onCanvas, SpaceBackdrop, usePointerCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, usePointerCursor } from "./scene-kit";
 
 /** 大师圆桌：每位分析师坐一个位置，按顺序轮流亮起"发言"；身上的光代表他的方向，桌子中央是表决结果。 */
 export function DebateScene({ table, selected, onSelect, reducedMotion }: { table: DebateTable; selected: number | null; onSelect: (i: number | null) => void; reducedMotion: boolean }) {

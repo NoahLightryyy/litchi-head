@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { CameraControls, Html } from "@react-three/drei";
+import { CameraControls } from "@react-three/drei";
 import type { Group } from "three";
 import { changeColor, changeIntensity, galaxyLayout, satelliteOrbits, type Planet } from "@/lib/three/world";
 import type { SectorLite, SectorStock } from "@/lib/three/scene-data";
-import { onCanvas, SpaceBackdrop, usePointerCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, usePointerCursor } from "./scene-kit";
 
 /** 行业星系：每个行业一颗星球（越大＝资金流越大，红涨绿跌），点开后成分股变成绕它转的卫星。 */
 export function GalaxyScene({ sectors, focusId, stocks, selectedStock, onFocus, onSelectStock, reducedMotion }: {

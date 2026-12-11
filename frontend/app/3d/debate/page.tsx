@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { fmt, readDebate, readDebateRecords, type DebateRecord, type DebateTable } from "@/lib/three/scene-data";
@@ -11,6 +12,11 @@ const DebateScene = dynamic(() => import("@/components/three/debate-scene").then
 });
 
 export default function DebatePage() {
+  return <Suspense fallback={<SceneMessage title="正在读取辩论记录…" />}><DebateRoom /></Suspense>;
+}
+
+function DebateRoom() {
+  const wanted = useSearchParams().get("session");
   const [records, setRecords] = useState<DebateRecord[] | null>(null);
   const [listError, setListError] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -22,10 +28,10 @@ export default function DebatePage() {
   useEffect(() => {
     let alive = true;
     readDebateRecords()
-      .then(list => { if (alive) { setRecords(list); setListError(""); setSessionId(id => id ?? list[0]?.session_id ?? null); } })
+      .then(list => { if (alive) { setRecords(list); setListError(""); setSessionId(id => id ?? (list.some(r => r.session_id === wanted) ? wanted : list[0]?.session_id) ?? null); } })
       .catch(e => { if (alive) setListError(e instanceof Error ? e.message : "读取失败"); });
     return () => { alive = false; };
-  }, [tick]);
+  }, [tick, wanted]);
   useEffect(() => {
     if (!sessionId) return;
     let alive = true;

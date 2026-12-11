@@ -5,6 +5,7 @@ import { BackendStatusIndicator, HeaderStatusDot } from "@/components/shared/bac
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { isScenePath, landmarkFor } from "@/lib/three/world";
+import { StockWorldView } from "@/components/three/stock-world-view";
 import { LanguageSelect, useLocale } from "@/components/shared/locale-provider";
 import Link from "next/link";
 
@@ -103,6 +104,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   // 在面板里点链接跳转时保持展开；点别的地标会收起并飞过去。
   const [panelOpen, setPanelOpen] = useState(false);
   const landmark = landmarkFor(pathname);
+  const stockCode = /^\/stock\/(\d{6})(?:\/|$)/.exec(pathname)?.[1] ?? null;
   useEffect(() => {
     if (!panelOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanelOpen(false); };
@@ -112,7 +114,10 @@ function WorldShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative h-screen overflow-hidden bg-[#05070d] text-text-primary">
-      {!scene && <div className="absolute inset-0" aria-hidden={panelOpen}>
+      {!scene && stockCode && <div className="absolute inset-0" aria-hidden={panelOpen}>
+        <StockWorldView key={stockCode} code={stockCode} reducedMotion={reducedMotion} />
+      </div>}
+      {!scene && !stockCode && <div className="absolute inset-0" aria-hidden={panelOpen}>
         <HubWorld pathname={pathname} reducedMotion={reducedMotion} onNavigate={route => {
           if (route === landmark.route) { setPanelOpen(true); return; }
           setPanelOpen(false);

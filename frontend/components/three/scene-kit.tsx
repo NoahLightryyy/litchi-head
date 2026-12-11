@@ -1,5 +1,6 @@
 "use client";
-import { Stars } from "@react-three/drei";
+import { Html as DreiHtml, Stars } from "@react-three/drei";
+import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 
 /** 场景共用：背景、灯光、悬停时的手型光标、毛玻璃卡片。 */
@@ -47,4 +48,23 @@ export function SceneMessage({ title, children }: { title: string; children?: Re
 /** 点在空白处才算"取消选择"：浮动标签也在画布的容器里，点标签不能被当成点空白。 */
 export function onCanvas(e: MouseEvent): boolean {
   return e.target instanceof HTMLCanvasElement;
+}
+
+/** 一组物体里有任何一个被悬停时，鼠标变成手形。 */
+export function useHoverCursor(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    document.body.style.cursor = "pointer";
+    return () => { document.body.style.cursor = ""; };
+  }, [active]);
+}
+
+/**
+ * drei 的 Html 在画布事件还没连上时就挂载的话，连上后会换到新容器里，
+ * 但内容要等下次变化才重画——不变的标签（比如报价、圆桌中央的共识）就一直是空的。
+ * 这里在事件连上的那一刻让标签重新挂载一次。
+ */
+export function Html(props: React.ComponentProps<typeof DreiHtml>) {
+  const connected = useThree(s => !!s.events.connected);
+  return <DreiHtml key={connected ? "connected" : "pending"} {...props} />;
 }
