@@ -1,0 +1,12 @@
+{
+ "_说明": "人工修订的译文，优先于机器翻译。键是中文原文。",
+ "机器翻译": "Machine translated",
+ "机器翻译，以中文原文为准": "Machine translated; the Chinese original prevails",
+ "正在翻译…": "Translating…",
+ "翻译暂不可用，显示中文原文": "Translation unavailable; showing the Chinese original",
+ "翻译服务暂不可用：模型服务余额不足。已显示中文原文。": "Translation unavailable: the model service balance is insufficient. Showing the Chinese original.",
+ "翻译服务暂时不可用，已显示中文原文，可稍后重试。": "Translation is temporarily unavailable. Showing the Chinese original; try again later.",
+ "翻译服务未配置模型密钥。已显示中文原文。": "The translation service has no model key configured. Showing the Chinese original.",
+ "翻译结果格式不对，已显示中文原文，可稍后重试。": "The translation came back malformed. Showing the Chinese original; try again later.",
+ "行情可用": "Quote available"
+}

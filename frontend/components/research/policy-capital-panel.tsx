@@ -1,4 +1,7 @@
 "use client";
+import { MachineText } from "@/components/shared/machine-text";
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { canSubmitResearch, decimal, jobStorageKey, packageId, positiveDecimal, parseJob, parseSaved, parsePackage, parsePreview, researchFetch, ResearchApiError, sampleSubjectHref, sampleSubjectLabel, VERIFIED_SAMPLE_SUBJECTS, type EvidencePackage, type Job, type Preview, type Subject } from "@/lib/policy-capital";
@@ -9,11 +12,12 @@ const labels = { supported: "有证据支持", inferred: "推断待验证", insu
 const box = "rounded-lg border border-bg-tertiary p-4 space-y-3";
 const button = "rounded border border-bg-tertiary px-3 py-2 text-accent-blue disabled:opacity-50";
 const input = "w-full rounded border border-bg-tertiary bg-bg-primary p-2";
-function ClaimList({ claims }: { claims: EvidencePackage["claims"] }) { return <ul className="space-y-3">{claims.map(c => <li key={c.id}><strong>{labels[c.assessment]}</strong> · {c.text}<p className="text-sm text-text-secondary">{c.limitations.join("；")}</p><p className="text-xs text-text-secondary">引用：{c.evidence_ids.join("、") || "无"}</p></li>)}</ul>; }
+function ClaimList({ claims }: { claims: EvidencePackage["claims"] }) { return <ul className="space-y-3">{claims.map(c => <li key={c.id}><strong><T s={labels[c.assessment]} /></strong> · <MachineText text={c.text} /><p className="text-sm text-text-secondary"><T s={c.limitations.join("；")} /></p><p className="text-xs text-text-secondary"><T s={"引用："} /><T s={c.evidence_ids.join("、") || "无"} /></p></li>)}</ul>; }
 export function PolicyCapitalPanel(props: Subject & { name: string }) {
   return <Panel key={`${props.kind}:${props.code}`} {...props} />;
 }
 function Panel({kind,code,name}: Subject & {name:string}) {
+  const { t: tr } = useLocale();
   const [pkg,setPkg]=useState<EvidencePackage|null>(null), [loading,setLoading]=useState(true), [error,setError]=useState("");
   const [empty,setEmpty]=useState(false),[offline,setOffline]=useState(false),[revision,setRevision]=useState(0);
   const [restored,setRestored]=useState(false);
@@ -52,41 +56,41 @@ function Panel({kind,code,name}: Subject & {name:string}) {
     try{const raw=await researchFetch("/execution-preview",{method:"POST",signal:mutationAbort.current?.signal,body:JSON.stringify({evidence_package_id:pkg.package_id,instrument_kind:kind,symbol:code,market,side:"buy",order_type:"limit",cash_available_cny:money(cash),user_budget_cny:money(allocation),limit_price_cny:money(price),quote_at:quoteAt?new Date(quoteAt).toISOString():null,permission_confirmed:permission?true:null,rules:null,fees:null})});setPreview(parsePreview(raw,pkg.package_id));}catch(e){setPreviewError(e instanceof Error?e.message:"试算失败");}finally{setPreviewBusy(false);}
   }
   const active=job?.status==="queued"||job?.status==="running";
-  return <section aria-label="政策与相关资料" className="rounded-xl border border-bg-tertiary bg-bg-secondary p-5 space-y-4">
-    <header><h2 className="font-semibold">政策与相关资料</h2></header>
+  return <section aria-label={tr("政策与相关资料")} className="rounded-xl border border-bg-tertiary bg-bg-secondary p-5 space-y-4">
+    <header><h2 className="font-semibold"><T s={"政策与相关资料"} /></h2></header>
     <RelatedResearchPanel kind={kind} code={code} name={name} />
     <details className="border-t border-bg-tertiary pt-4">
-      <summary className="cursor-pointer text-sm font-medium">已核验证据与 AI 深入研究{active ? " · 任务进行中" : ""}</summary>
+      <summary className="cursor-pointer text-sm font-medium"><T s={"已核验证据与 AI 深入研究"} /><T s={active ? " · 任务进行中" : ""} /></summary>
       <div className="mt-4 space-y-4">
-    {offline&&<p role="alert">当前离线。已暂停任务刷新；恢复网络后继续读取原任务，不会自动重新研究。</p>}
-    {loading&&<p role="status">正在核验政策与标的证据…</p>}
-    {error&&<p role="alert">{error}</p>}
+    {offline&&<p role="alert"><T s={"当前离线。已暂停任务刷新；恢复网络后继续读取原任务，不会自动重新研究。"} /></p>}
+    {loading&&<p role="status"><T s={"正在核验政策与标的证据…"} /></p>}
+    {error&&<p role="alert"><T s={error} /></p>}
     {empty&&<div className="space-y-2 text-sm">
-      <p>这个标的没有人工核验的证据包，所以这里的证据核验、AI 深入研究和本金预览不可用。这不是加载失败，重试不会改变结果；上方相关资料仍可正常浏览。</p>
-      <p>此功能目前只覆盖 {VERIFIED_SAMPLE_SUBJECTS.length} 个示例标的：{VERIFIED_SAMPLE_SUBJECTS.map((s,i)=><span key={s.code}>{i>0&&"、"}<Link className="text-accent-blue underline" href={sampleSubjectHref(s)}>{sampleSubjectLabel(s)}</Link></span>)}。</p>
+      <p><T s={"这个标的没有人工核验的证据包，所以这里的证据核验、AI 深入研究和本金预览不可用。这不是加载失败，重试不会改变结果；上方相关资料仍可正常浏览。"} /></p>
+      <p><T s={"此功能目前只覆盖 {0} 个示例标的："} v={[VERIFIED_SAMPLE_SUBJECTS.length]} />{VERIFIED_SAMPLE_SUBJECTS.map((s,i)=><span key={s.code}><T s={i>0&&"、"} /><Link className="text-accent-blue underline" href={sampleSubjectHref(s)}><T s={sampleSubjectLabel(s)} /></Link></span>)}。</p>
     </div>}
-    {error&&<button className={button} onClick={()=>{setError("");setEmpty(false);setLoading(true);setRevision(v=>v+1);}}>重新读取证据</button>}
-    {pkg&&<><article className={box}><h3 className="font-semibold">央视报道与政策原文 · {pkg.status==="partial"?"证据仍有缺口":"声明范围已核验"}</h3><ClaimList claims={pkg.claims}/>
-      {pkg.gaps.length>0&&<div><h4>待补证据</h4><ul className="list-disc pl-5">{pkg.gaps.map((g,i)=><li key={i}>{g}</li>)}</ul></div>}
-      <details><summary className="cursor-pointer">查看原始来源、定位与日期（{pkg.evidence.length}）</summary><ul className="mt-3 space-y-4">{pkg.evidence.map(e=><li key={e.id}><a className="text-accent-blue underline" href={e.url} target="_blank" rel="noopener noreferrer">{e.title}</a><p className="text-sm">{e.id} · {e.publisher} · 发布 {e.published_date}</p><p className="text-sm">成文 {e.authored_date||"未载明"} · 生效 {e.effective_date||"未核实"} · 检索 {e.retrieved_at}</p><p className="text-sm">定位：{e.locator}</p><p>{e.summary}</p></li>)}</ul></details>
-      {pkg.holdings.map((h,i)=><details key={i}><summary className="cursor-pointer">ETF {h.etf_symbol} 历史持仓 · 截至 {h.as_of}</summary><p>披露 {h.published_date} · {h.coverage==="top_ten"?"前十大持仓":h.coverage==="full_disclosure"?"完整披露":"部分持仓"}。历史数据不能代表当前持仓；未披露部分不能视为零。</p><ul>{h.holdings.map(x=><li key={x.symbol}>{x.symbol} · 净值占比 {x.nav_weight_pct}%</li>)}</ul></details>)}
+    {error&&<button className={button} onClick={()=>{setError("");setEmpty(false);setLoading(true);setRevision(v=>v+1);}}><T s={"重新读取证据"} /></button>}
+    {pkg&&<><article className={box}><h3 className="font-semibold"><T s={"央视报道与政策原文 ·"} /><T s={" "} /><T s={pkg.status==="partial"?"证据仍有缺口":"声明范围已核验"} /></h3><ClaimList claims={pkg.claims}/>
+      {pkg.gaps.length>0&&<div><h4><T s={"待补证据"} /></h4><ul className="list-disc pl-5">{pkg.gaps.map((g,i)=><li key={i}><T s={g} /></li>)}</ul></div>}
+      <details><summary className="cursor-pointer"><T s={"查看原始来源、定位与日期（{0}）"} v={[pkg.evidence.length]} /></summary><ul className="mt-3 space-y-4">{pkg.evidence.map(e=><li key={e.id}><a className="text-accent-blue underline" href={e.url} target="_blank" rel="noopener noreferrer"><MachineText text={e.title} /></a><p className="text-sm"><T s={"{0} · {1} · 发布 {2}"} v={[e.id, e.publisher, e.published_date]} /></p><p className="text-sm"><T s={"成文"} /><T s={" "} /><T s={e.authored_date||"未载明"} /><T s={" "} /><T s={"· 生效"} /><T s={" "} /><T s={e.effective_date||"未核实"} /><T s={" "} /><T s={"· 检索 {0}"} v={[e.retrieved_at]} /></p><p className="text-sm"><T s={"定位：{0}"} v={[e.locator]} /></p><p><MachineText text={e.summary} /></p></li>)}</ul></details>
+      {pkg.holdings.map((h,i)=><details key={i}><summary className="cursor-pointer"><T s={"ETF {0} 历史持仓 · 截至 {1}"} v={[h.etf_symbol, h.as_of]} /></summary><p><T s={"披露 {0} ·"} v={[h.published_date]} /><T s={" "} /><T s={h.coverage==="top_ten"?"前十大持仓":h.coverage==="full_disclosure"?"完整披露":"部分持仓"} /><T s={"。历史数据不能代表当前持仓；未披露部分不能视为零。"} /></p><ul>{h.holdings.map(x=><li key={x.symbol}><T s={"{0} · 净值占比 {1}%"} v={[x.symbol, x.nav_weight_pct]} /></li>)}</ul></details>)}
     </article>
-    <article className={box}><h3 className="font-semibold">AI政策研究</h3><p className="text-sm">以本页证据包研究传导条件、反证与缺口。费用为估算；不会自动发起付费任务。</p><label className="block">本次研究费用上限（元）<input className={input} inputMode="decimal" value={budget} onChange={e=>setBudget(e.target.value)} disabled={active||busy||!!saved&&!saved.jobId}/></label>
-      {canSubmitResearch(restored,saved,job)&&!active&&(!job||job.status!=="failed")&&<button className={button} disabled={busy||offline} onClick={()=>void submit(job?.status==="succeeded")}>{busy?"正在提交…":saved&&!saved.jobId?"用原请求确认提交结果":job?.status==="succeeded"?"重新研究（新的费用预算）":"开始研究"}</button>}
-      {!restored&&<p role="status">正在恢复本地任务记录…</p>}
-      {restored&&saved?.jobId&&!job&&<p role="status">正在核验原任务状态，核验完成前不创建新任务。读取失败时请刷新原任务。</p>}
-      {job&&<p role="status">任务状态：{{queued:"排队中",running:"研究中，可离开页面后回来查看",succeeded:"已完成",failed:"失败"}[job.status]}</p>}
-      {job?.error&&<><p role="alert">{job.error.message}</p><button className={button} disabled={busy||offline||!job.error.retryable&&budget===saved?.budget} onClick={()=>void submit(true)}>{job.error.retryable?"手动重新研究（新任务）":"调整预算后重新研究"}</button></>}
-      {jobError&&<p role="alert">{jobError}</p>}{saved?.jobId&&<button className={button} onClick={()=>setRevision(v=>v+1)}>刷新原任务</button>}
-      {job?.result&&<div className="space-y-3"><ClaimList claims={job.result.claims}/>{([['成立条件',job.result.conditions],['反向证据与风险',job.result.counterarguments],['未解决缺口',job.result.gaps]] as const).map(([title,items])=><div key={title}><h4>{title}</h4><ul className="list-disc pl-5">{items.map((x,i)=><li key={i}>{x}</li>)}</ul></div>)}<p className="text-xs">模型 {job.result.model} · 提示版本 {job.result.prompt_version} · {job.result.generated_at} · 估算费用 ¥{job.result.estimated_cost_cny}</p></div>}
+    <article className={box}><h3 className="font-semibold"><T s={"AI政策研究"} /></h3><p className="text-sm"><T s={"以本页证据包研究传导条件、反证与缺口。费用为估算；不会自动发起付费任务。"} /></p><label className="block"><T s={"本次研究费用上限（元）"} /><input className={input} inputMode="decimal" value={budget} onChange={e=>setBudget(e.target.value)} disabled={active||busy||!!saved&&!saved.jobId}/></label>
+      {canSubmitResearch(restored,saved,job)&&!active&&(!job||job.status!=="failed")&&<button className={button} disabled={busy||offline} onClick={()=>void submit(job?.status==="succeeded")}><T s={busy?"正在提交…":saved&&!saved.jobId?"用原请求确认提交结果":job?.status==="succeeded"?"重新研究（新的费用预算）":"开始研究"} /></button>}
+      {!restored&&<p role="status"><T s={"正在恢复本地任务记录…"} /></p>}
+      {restored&&saved?.jobId&&!job&&<p role="status"><T s={"正在核验原任务状态，核验完成前不创建新任务。读取失败时请刷新原任务。"} /></p>}
+      {job&&<p role="status"><T s={"任务状态："} /><T s={{queued:"排队中",running:"研究中，可离开页面后回来查看",succeeded:"已完成",failed:"失败"}[job.status]} /></p>}
+      {job?.error&&<><p role="alert"><T s={job.error.message} /></p><button className={button} disabled={busy||offline||!job.error.retryable&&budget===saved?.budget} onClick={()=>void submit(true)}><T s={job.error.retryable?"手动重新研究（新任务）":"调整预算后重新研究"} /></button></>}
+      {jobError&&<p role="alert"><T s={jobError} /></p>}{saved?.jobId&&<button className={button} onClick={()=>setRevision(v=>v+1)}><T s={"刷新原任务"} /></button>}
+      {job?.result&&<div className="space-y-3"><ClaimList claims={job.result.claims}/>{([['成立条件',job.result.conditions],['反向证据与风险',job.result.counterarguments],['未解决缺口',job.result.gaps]] as const).map(([title,items])=><div key={title}><h4><T s={title} /></h4><ul className="list-disc pl-5">{items.map((x,i)=><li key={i}><T s={x} /></li>)}</ul></div>)}<p className="text-xs"><T s={"模型 {0} · 提示版本 {1} · {2} · 估算费用 ¥{3}"} v={[job.result.model, job.result.prompt_version, job.result.generated_at, job.result.estimated_cost_cny]} /></p></div>}
     </article></>}
       </div>
     </details>
     <details className="border-t border-bg-tertiary pt-4">
-      <summary className="cursor-pointer text-sm font-medium">本金执行约束 · 单笔限价买入</summary>
-    <article className="mt-4 space-y-3">{kind==="sector"?<p>板块不能直接交易。请选择相关股票或ETF，再核验账户权限、实际费用与交易规则。</p>:<><p className="text-sm">仅检查单笔资金是否足够，不代表适合持有。本页尚未接入已验证的客户费率与交易规则，缺项时只展示阻断原因，不生成可买数量。</p>
-      <div className="grid gap-3 sm:grid-cols-2">{([["可用现金（元）",cash,setCash],["本单预算（元）",allocation,setAllocation],["限价（元）",price,setPrice]] as const).map(([label,value,setter])=><label key={label}>{label}<input className={input} disabled={previewBusy} inputMode="decimal" value={value} onChange={e=>{setter(e.target.value);setPreview(null);}}/></label>)}<label>实际报价时间（本机时区）<input className={input} disabled={previewBusy} type="datetime-local" value={quoteAt} onChange={e=>{setQuoteAt(e.target.value);setPreview(null);}}/></label><label>交易市场<select disabled={previewBusy} className={input} value={market} onChange={e=>{setMarket(e.target.value as "SH"|"SZ"|"");setPreview(null);}}><option value="">请选择市场</option><option value="SH">上海</option><option value="SZ">深圳</option></select></label></div>
-      <label className="block"><input disabled={previewBusy} type="checkbox" checked={permission} onChange={e=>{setPermission(e.target.checked);setPreview(null);}}/> 我声明已开通该品种交易权限（仍需服务端核验）</label><button className={button} disabled={!pkg||previewBusy||offline} onClick={()=>void calculate()}>{previewBusy?"正在核验…":"核验资金与缺项"}</button>{!pkg&&<p>需先取得当前标的证据包。</p>}{previewError&&<p role="alert">{previewError}</p>}{preview&&<div role="status">{preview.status==="blocked"?<><strong>暂不能给出可买数量</strong><ul className="list-disc pl-5">{preview.gaps.map((g,i)=><li key={i}>{g}</li>)}</ul></>:<p>单笔预算计算：{preview.quantity} 股／份 · 含费金额 ¥{preview.estimated_cost} · 现金余额 ¥{preview.remaining_cash}。仅为预算可负担性核验。</p>}</div>}</>}</article>
+      <summary className="cursor-pointer text-sm font-medium"><T s={"本金执行约束 · 单笔限价买入"} /></summary>
+    <article className="mt-4 space-y-3">{kind==="sector"?<p><T s={"板块不能直接交易。请选择相关股票或ETF，再核验账户权限、实际费用与交易规则。"} /></p>:<><p className="text-sm"><T s={"仅检查单笔资金是否足够，不代表适合持有。本页尚未接入已验证的客户费率与交易规则，缺项时只展示阻断原因，不生成可买数量。"} /></p>
+      <div className="grid gap-3 sm:grid-cols-2">{([["可用现金（元）",cash,setCash],["本单预算（元）",allocation,setAllocation],["限价（元）",price,setPrice]] as const).map(([label,value,setter])=><label key={label}><T s={label} /><input className={input} disabled={previewBusy} inputMode="decimal" value={value} onChange={e=>{setter(e.target.value);setPreview(null);}}/></label>)}<label><T s={"实际报价时间（本机时区）"} /><input className={input} disabled={previewBusy} type="datetime-local" value={quoteAt} onChange={e=>{setQuoteAt(e.target.value);setPreview(null);}}/></label><label><T s={"交易市场"} /><select disabled={previewBusy} className={input} value={market} onChange={e=>{setMarket(e.target.value as "SH"|"SZ"|"");setPreview(null);}}><option value="">{tr("请选择市场")}</option><option value="SH">{tr("上海")}</option><option value="SZ">{tr("深圳")}</option></select></label></div>
+      <label className="block"><input disabled={previewBusy} type="checkbox" checked={permission} onChange={e=>{setPermission(e.target.checked);setPreview(null);}}/><T s={" "} /><T s={"我声明已开通该品种交易权限（仍需服务端核验）"} /></label><button className={button} disabled={!pkg||previewBusy||offline} onClick={()=>void calculate()}><T s={previewBusy?"正在核验…":"核验资金与缺项"} /></button>{!pkg&&<p><T s={"需先取得当前标的证据包。"} /></p>}{previewError&&<p role="alert"><T s={previewError} /></p>}{preview&&<div role="status">{preview.status==="blocked"?<><strong><T s={"暂不能给出可买数量"} /></strong><ul className="list-disc pl-5">{preview.gaps.map((g,i)=><li key={i}><T s={g} /></li>)}</ul></>:<p><T s={"单笔预算计算：{0} 股／份 · 含费金额 ¥{1} · 现金余额 ¥{2}。仅为预算可负担性核验。"} v={[preview.quantity, preview.estimated_cost, preview.remaining_cash]} /></p>}</div>}</>}</article>
     </details>
   </section>;
 }

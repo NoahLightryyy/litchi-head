@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/shared/t";
 import type { DisplayPeriod } from "@/lib/raw-period";
 import type { SemanticZoom } from "@/lib/chart-zoom";
 import { useState, useCallback } from "react";
@@ -38,7 +39,7 @@ export function KlineChart({ code, zoom }: KlineChartProps) {
     <div className="rounded-lg border border-bg-tertiary bg-bg-secondary p-5">
       {/* 工具栏 */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold text-text-primary">K 线图</h2>
+        <h2 className="text-sm font-semibold text-text-primary"><T s={"K 线图"} /></h2>
         <div className="flex items-center gap-2">
           {/* 数据时间 */}
           {klines && klines.length > 0 && klines[0].fetched_at && (
@@ -56,7 +57,7 @@ export function KlineChart({ code, zoom }: KlineChartProps) {
                     : "text-text-secondary hover:text-text-primary"
                 } transition-colors`}
               >
-                {p.label}
+                <T s={p.label} />
               </button>
             ))}
           </div>
@@ -67,7 +68,7 @@ export function KlineChart({ code, zoom }: KlineChartProps) {
       {/* 图表区 */}
       {isLoading ? (
         <div className="h-80 rounded-md bg-bg-primary flex items-center justify-center border border-bg-tertiary">
-          <div className="text-sm text-text-muted animate-pulse">加载中...</div>
+          <div className="text-sm text-text-muted animate-pulse"><T s={"加载中..."} /></div>
         </div>
       ) : (isError || !klines?.length) ? (
         <RawDailyChart code={code} period={period} zoom={period === "daily" ? zoom : undefined} />

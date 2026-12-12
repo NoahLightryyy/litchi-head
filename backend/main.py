@@ -47,6 +47,7 @@ from backend.routers import (
     sector_maps,
     stocks,
     subscribers,
+    translate,
     trust,
     user_actions,
 )
@@ -245,6 +246,7 @@ app.include_router(market_funnel.router)
 app.include_router(falsification.router)
 app.include_router(daily_digest.router)
 app.include_router(subscribers.router)
+app.include_router(translate.router)
 
 
 def policy_evidence_for_preview(package_id: str) -> EvidencePackage | None:

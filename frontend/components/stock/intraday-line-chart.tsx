@@ -1,5 +1,7 @@
 "use client";
 
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useId, useMemo, useRef } from "react";
 import { minuteActivityRows, minuteQuoteRows, type MinuteReference } from "@/lib/minute-quote";
 import { bindChartZoom, type SemanticZoom } from "@/lib/chart-zoom";
@@ -42,6 +44,7 @@ const CHART_THEME = {
 
 /** 只接收真实分钟价格点；该组件不会构造或暗示 OHLC。 */
 export function IntradayLineChart({ points, multiDay = false, zoom, reference, referenceClose = null }: IntradayLineChartProps) {
+  const { t: tr } = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const volumeRef = useRef<HTMLDivElement>(null);
   const amountRef = useRef<HTMLDivElement>(null);
@@ -291,47 +294,45 @@ export function IntradayLineChart({ points, multiDay = false, zoom, reference, r
 
   if (lineData.length === 0) {
     return (
-      <div className="flex h-72 items-center justify-center rounded-md border border-bg-tertiary bg-bg-primary text-sm text-text-muted">
-        暂无有效分钟价格点
-      </div>
+      <div className="flex h-72 items-center justify-center rounded-md border border-bg-tertiary bg-bg-primary text-sm text-text-muted"><T s={"暂无有效分钟价格点"} /></div>
     );
   }
 
   return (
     <>
-      <div className="flex justify-end mb-2"><button className="text-xs text-accent-blue hover:underline" onClick={() => zoom?.controls.current ? zoom.controls.current.reset() : chartRef.current?.timeScale().fitContent()}>适应全部数据</button></div>
-      <div ref={legendRef} aria-label={multiDay ? "五日分时行情栏" : "当日分时行情栏"} className="rounded-t-md border border-b-0 border-bg-tertiary bg-bg-primary/50 px-4 pt-3 pb-3">
-        <div className="flex justify-between gap-3 text-xs text-text-muted"><span>{multiDay?"五日分时行情":"当日分时行情"}</span><span className="font-number tabular-nums" data-minute-field="time" /> <span>北京时间</span></div>
+      <div className="flex justify-end mb-2"><button className="text-xs text-accent-blue hover:underline" onClick={() => zoom?.controls.current ? zoom.controls.current.reset() : chartRef.current?.timeScale().fitContent()}><T s={"适应全部数据"} /></button></div>
+      <div ref={legendRef} aria-label={tr(multiDay ? "五日分时行情栏" : "当日分时行情栏")} className="rounded-t-md border border-b-0 border-bg-tertiary bg-bg-primary/50 px-4 pt-3 pb-3">
+        <div className="flex justify-between gap-3 text-xs text-text-muted"><span><T s={multiDay?"五日分时行情":"当日分时行情"} /></span><span className="font-number tabular-nums" data-minute-field="time" /> <span><T s={"北京时间"} /></span></div>
         <div className="my-3 flex flex-wrap items-end justify-between gap-3">
-          <div><div className="mb-1 text-[11px] text-text-muted">分钟价格 / 元</div><span data-minute-field="price" className="font-number text-[28px] font-semibold leading-none tabular-nums" /></div>
+          <div><div className="mb-1 text-[11px] text-text-muted"><T s={"分钟价格 / 元"} /></div><span data-minute-field="price" className="font-number text-[28px] font-semibold leading-none tabular-nums" /></div>
           <div data-minute-change className="rounded-md bg-bg-tertiary/50 px-2.5 py-1.5 text-right"><div data-minute-field="change" className="font-number text-sm font-semibold tabular-nums" /><div data-minute-field="baseline" className="mt-0.5 text-[10px]" /></div>
         </div>
         <div className="grid grid-cols-3 gap-3 border-t border-bg-tertiary pt-2.5">
-          {([["high","区间最高"],["low","区间最低"],["volume","累计量 / 股"]] as const).map(([key,label])=><div key={key}><div className="mb-1 text-[11px] text-text-muted">{label}</div><div data-minute-field={key} className="font-number text-sm tabular-nums" /></div>)}
+          {([["high","区间最高"],["low","区间最低"],["volume","累计量 / 股"]] as const).map(([key,label])=><div key={key}><div className="mb-1 text-[11px] text-text-muted"><T s={label} /></div><div data-minute-field={key} className="font-number text-sm tabular-nums" /></div>)}
         </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-text-muted">区间为所选交易日已返回的首个点至所选分钟，非完整日高低。缺少前收或成交量时显示 —；跨日不沿用同一个前收。</p>
+        <p className="mt-2 text-[10px] leading-relaxed text-text-muted"><T s={"区间为所选交易日已返回的首个点至所选分钟，非完整日高低。缺少前收或成交量时显示 —；跨日不沿用同一个前收。"} /></p>
       </div>
       {!multiDay && <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-text-muted">
-        <span>{baseline !== null ? `涨跌幅（%）· 昨收 ${baseline.toFixed(2)} 元为 0%` : "涨跌幅基准缺失：未取得与分时同交易日的有效昨收"}</span>
-        <span>价格（元）</span>
+        <span><T s={baseline !== null ? `涨跌幅（%）· 昨收 ${baseline.toFixed(2)} 元为 0%` : "涨跌幅基准缺失：未取得与分时同交易日的有效昨收"} /></span>
+        <span><T s={"价格（元）"} /></span>
       </div>}
       <div
         ref={containerRef}
         className="h-72 w-full overflow-hidden rounded-b-md border border-bg-tertiary bg-[#f8f6f0]"
         role="img"
-        aria-label={multiDay ? "五日分时连续折线图" : "盘中价格折线图"}
+        aria-label={tr(multiDay ? "五日分时连续折线图" : "盘中价格折线图")}
         aria-describedby={descriptionId}
       />
-      {!multiDay && <section aria-label="分时成交指标" className="mt-3 rounded-md border border-bg-tertiary overflow-hidden">
+      {!multiDay && <section aria-label={tr("分时成交指标")} className="mt-3 rounded-md border border-bg-tertiary overflow-hidden">
         <div className="px-3 py-2 text-xs text-text-muted" ref={activityLegendRef} />
-        <h4 className="px-3 text-sm font-medium">每分钟成交量 · 股</h4>
-        <div ref={volumeRef} role="img" aria-label="每分钟成交量柱状图" />
-        <h4 className="px-3 pt-2 text-sm font-medium border-t border-bg-tertiary">每分钟成交额 · 元</h4>
-        <div ref={amountRef} role="img" aria-label="每分钟成交额柱状图" />
-        <p className="px-3 py-2 text-xs text-text-muted">由相邻分钟累计值相减；首点、缺失分钟或累计值回退处留空。柱色表示价格较上一分钟涨跌，不代表资金流入流出。</p>
+        <h4 className="px-3 text-sm font-medium"><T s={"每分钟成交量 · 股"} /></h4>
+        <div ref={volumeRef} role="img" aria-label={tr("每分钟成交量柱状图")} />
+        <h4 className="px-3 pt-2 text-sm font-medium border-t border-bg-tertiary"><T s={"每分钟成交额 · 元"} /></h4>
+        <div ref={amountRef} role="img" aria-label={tr("每分钟成交额柱状图")} />
+        <p className="px-3 py-2 text-xs text-text-muted"><T s={"由相邻分钟累计值相减；首点、缺失分钟或累计值回退处留空。柱色表示价格较上一分钟涨跌，不代表资金流入流出。"} /></p>
       </section>}
       <p id={descriptionId} className="sr-only">
-        {`从 ${formatShanghaiChartTime(lineData[0].time)} 到 ${formatShanghaiChartTime(lineData.at(-1)!.time)}，共 ${lineData.length} 个分钟价格点；最低 ${Math.min(...lineData.map((point) => point.value)).toFixed(2)}，最高 ${Math.max(...lineData.map((point) => point.value)).toFixed(2)}，最新 ${lineData.at(-1)!.value.toFixed(2)}。`}
+        <T s={`从 ${formatShanghaiChartTime(lineData[0].time)} 到 ${formatShanghaiChartTime(lineData.at(-1)!.time)}，共 ${lineData.length} 个分钟价格点；最低 ${Math.min(...lineData.map((point) => point.value)).toFixed(2)}，最高 ${Math.max(...lineData.map((point) => point.value)).toFixed(2)}，最新 ${lineData.at(-1)!.value.toFixed(2)}。`} />
       </p>
     </>
   );

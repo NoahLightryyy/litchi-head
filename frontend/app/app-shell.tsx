@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/shared/t";
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { BackendStatusIndicator, HeaderStatusDot } from "@/components/shared/backend-status";
 import { usePathname } from "next/navigation";
@@ -128,21 +129,21 @@ function SidebarNav({ pathname }: { pathname: string }) {
                   : "text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
               }`}
             >
-              <span>{item.icon}</span>
+              <span><T s={item.icon} /></span>
               <span className="hidden sm:inline">{t(item.label)}</span>
             </Link>
           );
         })}
       </nav>
       <nav aria-label={t("工具与设置")} className="mt-auto flex flex-col gap-2">
-        {[{href:"/data-status",label:"数据状态",icon:"📡"},{href:"/settings",label:"设置",icon:"⚙"}].map((item)=><Link key={item.href} href={item.href} aria-label={t(item.label)} title={t(item.label)} aria-current={pathname===item.href ? "page" : undefined} className={`rounded px-3 py-2 text-sm ${pathname===item.href ? "bg-accent-blue/10 text-accent-blue" : "text-text-muted"}`}><span>{item.icon}</span><span className="ml-3 hidden sm:inline">{t(item.label)}</span></Link>)}
+        {[{href:"/data-status",label:"数据状态",icon:"📡"},{href:"/settings",label:"设置",icon:"⚙"}].map((item)=><Link key={item.href} href={item.href} aria-label={t(item.label)} title={t(item.label)} aria-current={pathname===item.href ? "page" : undefined} className={`rounded px-3 py-2 text-sm ${pathname===item.href ? "bg-accent-blue/10 text-accent-blue" : "text-text-muted"}`}><span><T s={item.icon} /></span><span className="ml-3 hidden sm:inline">{t(item.label)}</span></Link>)}
       </nav>
       <LanguageSelect />
       <div className="hidden sm:block">
         <div className="px-3 py-2 text-xs text-text-muted uppercase tracking-wider">{t("最近浏览")}</div>
         <div className="px-3 py-4 text-xs text-text-muted text-center">
           {pathname.startsWith(STOCK_PREFIX) || pathname.startsWith(SECTOR_PREFIX) ? (
-            <span className="text-accent-blue text-[10px] break-all">{pathname}</span>
+            <span className="text-accent-blue text-[10px] break-all"><T s={pathname} /></span>
           ) : (
             t("暂无记录")
           )}
@@ -159,7 +160,7 @@ function Header({ meta }: { meta: { title: string } }) {
     <header className="flex items-center justify-between h-14 px-6 border-b border-bg-tertiary bg-bg-secondary shrink-0">
       <div className="flex items-center gap-3 text-sm text-text-secondary">
         <span className="text-text-muted">/</span>
-        <span className="text-text-primary font-medium">{meta.title}</span>
+        <span className="text-text-primary font-medium"><T s={meta.title} /></span>
       </div>
       <div className="flex items-center gap-4">
         <HeaderStatusDot />
