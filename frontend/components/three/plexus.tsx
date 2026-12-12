@@ -9,7 +9,7 @@ function seeded(seed: number): () => number {
   return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; };
 }
 
-const MIN_EL = -0.12, MAX_EL = 0.55; // 漂移的仰角范围：地平线略下到画面上方
+const MIN_EL = -0.75, MAX_EL = 0.55; // 漂移的仰角范围：岛下方（透过岛面看得到）到画面上方
 const MIN_R = 34, MAX_R = 70;
 
 /** 一个小碎片：几颗点连成的开放折线（偶尔带一个分叉），整体在天空里游走、自转，点各自轻微晃动，亮度慢慢呼吸。 */
@@ -84,7 +84,7 @@ class DriftSim {
 
     // 更小的线条图案：开口的弧、折角、短十字、小三角
     const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 52; i++) {
       const s = 0.25 + rand() * 0.45;
       const pts: number[] = [];
       const kind = i % 4;
@@ -172,7 +172,7 @@ const SPEED = 2.2;
 const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Y = new Vector3(0, 1, 0);
 
-export function Plexus({ count = 50, reducedMotion }: { count?: number; reducedMotion: boolean }) {
+export function Plexus({ count = 75, reducedMotion }: { count?: number; reducedMotion: boolean }) {
   const [sim] = useState(() => new DriftSim(count));
   useEffect(() => () => sim.dispose(), [sim]);
   useFrame((_, dt) => { if (!reducedMotion) sim.step(Math.min(dt, 0.1) * SPEED); });

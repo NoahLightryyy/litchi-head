@@ -51,7 +51,7 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
   return <group>
     {/* 岛只显示朝向镜头的前半圈（后半圈由 fadeBack 渐隐掉，只看得到背景）：薄薄的半透明边、深色半透明岛面、极坐标细网格、边上一圈细线 */}
     <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} onBeforeCompile={fadeBack} /></mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><circleGeometry args={[WORLD_RADIUS + 3, 96]} /><meshStandardMaterial color="#0e0f12" roughness={0.6} metalness={0.3} transparent opacity={0.6} depthWrite={false} onBeforeCompile={fadeBack} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><circleGeometry args={[WORLD_RADIUS + 3, 96]} /><meshStandardMaterial color="#0e0f12" roughness={0.6} metalness={0.3} transparent opacity={0.35} depthWrite={false} onBeforeCompile={fadeBack} /></mesh>
     <PolarGrid radius={WORLD_RADIUS + 3} />
     <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.8} toneMapped={false} onBeforeCompile={fadeBack} /></mesh>
     <ScanRing radius={WORLD_RADIUS + 2.2} reducedMotion={reducedMotion} />
@@ -205,7 +205,7 @@ function edgeSegments(radius: number, detail: number): [number, number, number][
 }
 
 /**
- * 中央的核心：一颗打磨过的多面体内核（清漆金属，反射环境光，会呼吸），外面两层加粗的线框反向转，
+ * 中央的核心：一颗明亮的白色水晶内核（带切面，微微自发光，会呼吸），外面两层加粗的线框反向转，
  * 三道粗一些的环带着标记点绕行，同时在横、竖两个方向轮流拉长压扁（正圆和椭圆之间变化），
  * 还有一道水平扫描环沿球面上下移动。黑白，一直在动。
  */
@@ -242,7 +242,7 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
     });
   });
   return <group position={[0, 6, 0]} scale={1.35}>
-    <mesh ref={core}><icosahedronGeometry args={[0.48, 1]} /><meshPhysicalMaterial color="#e9eaee" roughness={0.18} metalness={0.85} clearcoat={1} clearcoatRoughness={0.05} envMapIntensity={1.8} flatShading /></mesh>
+    <mesh ref={core}><icosahedronGeometry args={[0.42, 0]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.85} roughness={0.3} metalness={0} flatShading toneMapped={false} /></mesh>
     <group ref={inner}><Line points={innerEdges} segments lineWidth={2} color="#ffffff" transparent opacity={1} toneMapped={false} /></group>
     <group ref={outer}><Line points={outerEdges} segments lineWidth={1.4} color="#ffffff" transparent opacity={0.6} toneMapped={false} /></group>
     <mesh ref={scan} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.016, 8, 128]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.95} depthWrite={false} toneMapped={false} /></mesh>
