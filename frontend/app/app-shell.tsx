@@ -179,7 +179,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
       </div>}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-3">
         <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-sm backdrop-blur">
-          <Link href="/" className="font-semibold text-[#e8a33d]">🍒 litchi-head</Link>
+          <Link href="/" className="text-[11px] font-medium uppercase tracking-[0.35em] text-white">litchi·head</Link>
           <span className="text-white/40">/</span>
           <span className="font-medium text-white"><T s={meta.title} /></span>
           <span className="hidden text-white/40 md:inline">· <T s={landmark.hint} /></span>
@@ -187,8 +187,8 @@ function WorldShell({ children }: { children: React.ReactNode }) {
         <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-xs backdrop-blur">
           <HeaderStatusDot />
           {scene
-            ? <Link href="/" className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">🌐 {t("回到世界")}</Link>
-            : <button onClick={() => setPanelOpen(o => !o)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10"><T s={panelOpen ? `🌐 ${t("探索 3D 世界")}` : `📄 ${t("打开页面内容")}`} /></button>}
+            ? <Link href="/" className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">{t("回到世界")}</Link>
+            : <button onClick={() => setPanelOpen(o => !o)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10"><T s={panelOpen ? t("探索 3D 世界") : t("打开页面内容")} /></button>}
           <button onClick={() => setViewMode("2d")} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10" title={t("切回原来的二维布局")}>2D</button>
           <LanguageSelect />
         </div>
@@ -202,7 +202,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
         ? <main key="scene" className="absolute inset-0">{children}</main>
         : <main
             key="panel"
-            className={`space-theme absolute bottom-4 right-4 top-20 z-10 flex w-[min(1040px,calc(100vw-2rem))] origin-right flex-col overflow-hidden rounded-2xl border border-[#7aa2f7]/25 bg-bg-primary/80 text-text-primary shadow-[0_0_40px_rgba(122,162,247,0.15)] backdrop-blur-xl transition duration-500 ${panelOpen ? "opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"}`}
+            className={`space-theme absolute bottom-4 right-4 top-20 z-10 flex w-[min(1040px,calc(100vw-2rem))] origin-right flex-col overflow-hidden rounded-2xl border border-white/12 bg-bg-primary/80 text-text-primary shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-xl transition duration-500 ${panelOpen ? "opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"}`}
             style={{ transform: panelOpen ? "perspective(2000px) rotateY(-3deg)" : undefined }}
             aria-hidden={!panelOpen}
           >
@@ -214,17 +214,17 @@ function WorldShell({ children }: { children: React.ReactNode }) {
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">{children}</div>
           </main>}
       {browsing && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/60 p-1.5 text-xs text-white/70 backdrop-blur">
-        <button onClick={() => step(-1)} aria-label={t("上一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">◀</button>
+        <button onClick={() => step(-1)} aria-label={t("上一个地标")} className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-sm text-white/80 transition hover:border-white/40 hover:text-white">‹</button>
         <span className="min-w-[180px] px-2 text-center">
           <span className="block text-sm font-medium text-white"><T s={focus.label} /><T s={atCurrent ? ` · ${t("当前")}` : ""} /></span>
           <span className="hidden text-white/55 sm:block"><T s={focus.hint} /></span>
         </span>
-        <button onClick={enter} className="rounded-full bg-[#e8a33d] px-4 py-2 text-sm font-medium text-black hover:bg-[#f0b65a]"><T s={focus.scene ? `🌐 ${t("进入 3D")} →` : atCurrent ? `📄 ${t("打开页面内容")}` : `${t("进入")} →`} /></button>
-        <button onClick={() => step(1)} aria-label={t("下一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">▶</button>
+        <button onClick={enter} className="rounded-full bg-white px-5 py-2 text-xs font-medium uppercase tracking-[0.18em] text-black transition hover:bg-white/85"><T s={focus.scene ? `${t("进入 3D")} →` : atCurrent ? t("打开页面内容") : `${t("进入")} →`} /></button>
+        <button onClick={() => step(1)} aria-label={t("下一个地标")} className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-sm text-white/80 transition hover:border-white/40 hover:text-white">›</button>
       </div>}
       {!scene && stockCode && !panelOpen && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/55 py-1.5 pl-4 pr-1.5 text-xs text-white/70 backdrop-blur">
         <span><span className="font-medium text-white"><T s={meta.title} /></span><span className="hidden sm:inline"> · {t("拖动旋转、滚轮缩放，点别的地标飞过去")}</span></span>
-        <button onClick={() => setPanelOpen(true)} className="rounded-full bg-white/15 px-3 py-1 text-white hover:bg-white/25">📄 {t("打开页面内容")}</button>
+        <button onClick={() => setPanelOpen(true)} className="rounded-full bg-white/15 px-3 py-1 text-white hover:bg-white/25">{t("打开页面内容")}</button>
       </div>}
     </div>
   );

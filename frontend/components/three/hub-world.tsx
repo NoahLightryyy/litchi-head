@@ -4,7 +4,7 @@ import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { DoubleSide, type Group, type Mesh } from "three";
-import { CameraControls, Grid } from "@react-three/drei";
+import { CameraControls, Grid, MeshReflectorMaterial } from "@react-three/drei";
 import { DeepSpace, DragTracker, Html, SceneFX } from "./scene-kit";
 import { BAND_LIFT, BAND_TILT, bandBase, CAMERA_DISTANCE, CAMERA_HEIGHT, carouselTarget, FRONT_ANGLE, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
 import { HOLO_IDLE, LandmarkModel } from "./landmark-model";
@@ -48,7 +48,12 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
 function Island({ reducedMotion }: { reducedMotion: boolean }) {
   return <group>
     {/* 岛面是一块薄薄的半透明玻璃：能透过它看到下面的星空，画面不再被一大块黑色压住 */}
-    <mesh position={[0, -0.08, 0]} receiveShadow><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96]} /><meshStandardMaterial color="#16171b" transparent opacity={0.45} roughness={0.6} metalness={0.1} depthWrite={false} /></mesh>
+    <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} /></mesh>
+    {/* 岛面：半透明的深色镜面，模块在上面有一层模糊的倒影，看得到下面的星空 */}
+    <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      <circleGeometry args={[WORLD_RADIUS + 3, 96]} />
+      <MeshReflectorMaterial blur={[400, 120]} resolution={512} mixBlur={1} mixStrength={1.4} roughness={0.85} depthScale={1} minDepthThreshold={0.3} maxDepthThreshold={1.4} color="#0d0e11" metalness={0.5} mirror={0.6} transparent opacity={0.72} depthWrite={false} />
+    </mesh>
     {/* 岛面：一张从中心往外渐隐的细网格，边上一圈细线，岛就不再是一块平的黑饼。 */}
     <Grid position={[0, 0.015, 0]} args={[(WORLD_RADIUS + 3) * 2, (WORLD_RADIUS + 3) * 2]} cellSize={0.6} cellThickness={0.6} cellColor="#2a2b30" sectionSize={3} sectionThickness={1} sectionColor="#404249" fadeDistance={WORLD_RADIUS + 2.6} fadeStrength={2.2} fadeFrom={0} />
     <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={0.55} toneMapped={false} /></mesh>

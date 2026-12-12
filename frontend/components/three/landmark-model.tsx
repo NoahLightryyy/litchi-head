@@ -5,7 +5,7 @@ import { RoundedBox } from "@react-three/drei";
 import { AdditiveBlending, Color, EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, ShaderMaterial, type Group } from "three";
 import type { LandmarkShape } from "@/lib/three/world";
 
-/** 黑白配色：平时所有地标是柔和的浅灰，选中的那个变成更亮的纯白。 */
+/** 黑白为主：外壳平时是柔和的浅灰，选中的那个变成更亮的纯白；颜色只留给点缀部件（见 soften）。 */
 export const HOLO_IDLE = "#c9ccd2";
 const HOLO_ACTIVE = "#ffffff";
 
@@ -27,7 +27,7 @@ function holoMaterial(color: string, level: number): ShaderMaterial {
 }
 
 /** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是全息投影：透明外壳 + 清晰的棱线。 */
-export function LandmarkModel({ shape, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
+export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
@@ -35,7 +35,9 @@ export function LandmarkModel({ shape, active, hovered }: { shape: LandmarkShape
   const tone = active ? HOLO_ACTIVE : HOLO_IDLE;
   const level = active ? 1.25 : hovered ? 1.0 : 0.7;
   const shell = useMemo(() => holoMaterial(tone, level), [tone, level]);
-  const core = useMemo(() => holoMaterial(tone, level * 1.5), [tone, level]);
+  // 外壳和棱线保持黑白；只有内核、灯带这些点缀部件带一点自己的颜色（调柔和、降饱和），选中时更饱满
+  const accent = useMemo(() => soften(color, active ? 0.15 : 0.4), [color, active]);
+  const core = useMemo(() => holoMaterial(accent, active ? 2.0 : hovered ? 1.4 : 1.0), [accent, active, hovered]);
   const edges = useMemo(() => new LineBasicMaterial({ color: tone, transparent: true, opacity: active ? 0.9 : hovered ? 0.6 : 0.3, depthWrite: false }), [tone, active, hovered]);
   useEffect(() => () => { shell.dispose(); core.dispose(); edges.dispose(); }, [shell, core, edges]);
   // 给每个实体加上棱线（只画折角大于 25° 的边，球和圆环这类光滑面不会多出线）
@@ -113,3 +115,12 @@ export function LandmarkModel({ shape, active, hovered }: { shape: LandmarkShape
   </group>;
 }
 
+
+/** 把颜色调得高级一些：往中性灰拉一部分（降饱和），再提一点亮度。amount 越大越灰。 */
+function soften(hex: string, amount: number): string {
+  const v = parseInt(hex.slice(1), 16);
+  const rgb = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const grey = (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11);
+  const out = rgb.map(c => Math.min(255, Math.round((c * (1 - amount) + grey * amount) * 1.05 + 8)));
+  return `#${out.map(c => c.toString(16).padStart(2, "0")).join("")}`;
+}
