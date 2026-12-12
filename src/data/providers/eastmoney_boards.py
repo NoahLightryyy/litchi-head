@@ -210,9 +210,11 @@ class EastmoneyBoardSnapshots:
             kind: BoardKind = "industry" if identity["type"] == 2 else "concept"
             detail = BoardDetailSnapshot(code=board_code, name=identity.get("name"), kind=kind)
             try:
+                # stock/get 对板块的 f62 恒为 0（实测 BK1036 返回 0，同一时点 ulist 为 −5.07 亿），
+                # 不能当资金流用：这里只取身份、涨跌幅和时间，资金流另由 ulist 补（TD-103）。
                 payload = get("https://push2delay.eastmoney.com/api/qt/stock/get", {
                     "secid": f"90.{board_code}", "fltt": "2",
-                    "fields": "f57,f58,f86,f170,f62",
+                    "fields": "f57,f58,f86,f170",
                 })
                 data = payload.get("data") if isinstance(payload, dict) else None
                 if (not isinstance(payload, dict) or payload.get("rc") != 0
@@ -222,11 +224,30 @@ class EastmoneyBoardSnapshots:
                     raise ValueError("board quote/directory identity mismatch")
                 quote = self._quote({
                     "f12": data["f57"], "f13": 90, "f14": data["f58"],
-                    "f124": data.get("f86"), "f3": data.get("f170"), "f62": data.get("f62"),
+                    "f124": data.get("f86"), "f3": data.get("f170"), "f62": None,
                 })
             except (httpx.HTTPError, ValueError, TimeoutError):
                 logger.exception("Single board quote unavailable: board=%s", board_code)
                 return detail
+            try:
+                flow = get("https://push2delay.eastmoney.com/api/qt/ulist.np/get", {
+                    "secids": f"90.{board_code}", "fltt": "2",
+                    "fields": "f12,f13,f14,f3,f62,f124",
+                })
+                rows = ((flow.get("data") or {}).get("diff") if isinstance(flow, dict) else None)
+                if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+                    raise ValueError("invalid board flow quote")
+                flow_quote = self._quote(rows[0])
+                # 只在身份和数据时点与单板块报价完全一致时采用，避免把不同时点的值拼在一起
+                if (flow_quote.code != quote.code or flow_quote.name != quote.name
+                        or flow_quote.as_of != quote.as_of):
+                    raise ValueError("board flow quote identity/time mismatch")
+                quote = quote.model_copy(update={"fund_flow": flow_quote.fund_flow})
+            except (httpx.HTTPError, ValueError, TimeoutError):
+                logger.warning(
+                    "Board fund flow unavailable, kept unknown: board=%s", board_code,
+                    exc_info=True,
+                )
             return detail.model_copy(update={"quote": quote})
 
     def _fetch_complete(self, kind: BoardKind, deadline: float) -> BoardSnapshot:
