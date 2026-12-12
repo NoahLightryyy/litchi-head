@@ -34,8 +34,8 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     <SkyTurn spin={spin}>
       <DeepSpace reducedMotion={reducedMotion} />
     </SkyTurn>
-    {/* 背景小图案不跟转盘转：中心球后面的留白带要一直对着镜头 */}
-    <Plexus reducedMotion={reducedMotion} />
+    {/* 背景小图案：跟着转盘转，但"凸"字区域（中心球那一竖 + 圆盘模块）按屏幕位置渐隐 */}
+    <Plexus reducedMotion={reducedMotion} turn={() => spin.offset} />
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
     <pointLight position={[0, 6, 0]} intensity={8} color="#ffffff" distance={26} />

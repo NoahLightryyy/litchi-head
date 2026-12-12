@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments, Points, PointsMaterial, Vector3, type Camera } from "three";
 
@@ -9,38 +9,19 @@ function seeded(seed: number): () => number {
   return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; };
 }
 
-const MIN_EL = 0.1, MAX_EL = 0.5; // 初始仰角范围（之后按屏幕位置约束，见 SCREEN）
+const MIN_EL = 0.08, MAX_EL = 0.5; // 仰角范围：地平线往上到画面上方（"凸"字区域里的会被隐身，见 screenMask）
 const MIN_R = 34, MAX_R = 70;
 /**
- * 方位角的活动范围：镜头看的是 -z 方向（方位角 -π/2）。正后方中心球所在的一竖条（±GAP）留空，
- * 小图案只在它左右两侧、到 ±SPAN 为止的范围里活动，碰到边就弹回去。
+ * 屏幕上的"隐身区"（标准化坐标，-1..1）：一个"凸"字形——上面一竖是中心球和标题（|x| < GAP_X），
+ * 下面一大块是圆盘和模块（y < FLOOR_Y）。小图案飘进去或被转进去时渐渐变淡消失，出来再显现。
  */
-const AZ0 = -Math.PI / 2, GAP = 0.17, SPAN = 1.05;
-/** 在左右两侧随机挑一个方位角。 */
-function sideAz(rand: () => number): number {
-  const side = rand() < 0.5 ? -1 : 1;
-  return AZ0 + side * (GAP + rand() * (SPAN - GAP));
-}
-/** 把方位角限制在两侧区域里：进了中间留白带或超出范围就弹回，返回修正后的速度方向。 */
-/**
- * 屏幕上的活动区域（标准化坐标，-1..1）：避开一个"凸"字形——上面一竖是中心球和标题（|x| < GAP_X），
- * 下面一大块是圆盘和模块（y < FLOOR_Y）。小图案只在左上、右上两块角落里活动，也不跑出屏幕。
- */
-const SCREEN = { GAP_X: 0.26, FLOOR_Y: 0.3, TOP_Y: 0.95, EDGE_X: 0.98 };
-/** 按小图案中心在屏幕上的位置把它弹回允许的区域：改它的方位角/仰角速度方向，并往回推一点。 */
-function keepOnScreen(o: { az: number; el: number; vAz: number; vEl: number }, ndc: Vector3) {
-  const side = Math.atan2(Math.sin(o.az - AZ0), Math.cos(o.az - AZ0)) < 0 ? -1 : 1; // 屏幕右边 = 方位角大于 AZ0
-  if (Math.abs(ndc.x) < SCREEN.GAP_X || ndc.z > 1) { o.vAz = side * Math.abs(o.vAz); o.az += side * 0.004; }
-  if (Math.abs(ndc.x) > SCREEN.EDGE_X) { o.vAz = -side * Math.abs(o.vAz); o.az -= side * 0.004; }
-  if (ndc.y < SCREEN.FLOOR_Y) { o.vEl = Math.abs(o.vEl) + 0.002; o.el += 0.004; }
-  if (ndc.y > SCREEN.TOP_Y) { o.vEl = -Math.abs(o.vEl); o.el -= 0.004; }
-}
-function keepSide(az: number, v: number): [number, number] {
-  const d = Math.atan2(Math.sin(az - AZ0), Math.cos(az - AZ0));
-  const s = d < 0 ? -1 : 1;
-  if (Math.abs(d) < GAP) return [AZ0 + s * GAP, s * Math.abs(v)];
-  if (Math.abs(d) > SPAN) return [AZ0 + s * SPAN, -s * Math.abs(v)];
-  return [az, v];
+const SCREEN = { GAP_X: 0.26, FLOOR_Y: 0.3, SOFT: 0.12 };
+/** 小图案在屏幕上这个位置该有多亮（0 = 完全隐身，1 = 正常）。 */
+function screenMask(ndc: Vector3): number {
+  if (ndc.z > 1) return 0; // 在镜头背后
+  const sx = Math.min(1, Math.max(0, (Math.abs(ndc.x) - SCREEN.GAP_X) / SCREEN.SOFT));
+  const sy = Math.min(1, Math.max(0, (ndc.y - SCREEN.FLOOR_Y) / SCREEN.SOFT));
+  return sx * sy;
 }
 
 /** 一个小碎片：几颗点连成的开放折线（偶尔带一个分叉），整体在天空里游走、自转，点各自轻微晃动，亮度慢慢呼吸。 */
@@ -54,7 +35,7 @@ type Cluster = {
 };
 
 /**
- * 背景里会动的小碎片：许多由 3~6 个小圆点连成的短折线（不封闭），大小不一，在画面左上、右上两块空处各自无序游走（避开中心球那一竖和圆盘模块那一大块组成的"凸"字形）；
+ * 背景里会动的小碎片：许多由 3~6 个小圆点连成的短折线（不封闭），大小不一，铺满一圈天空、各自无序游走并跟着转盘转；进入中心球那一竖和圆盘模块那一大块组成的"凸"字形区域时渐隐；
  * 再加一些更小的线条图案（开口的弧、折角、短十字、小三角）。全是白色、很淡，叠加混合。
  * 用一个类管理每帧的计算（React 组件里不直接改 hook 返回的对象）。
  */
@@ -91,7 +72,7 @@ class DriftSim {
       for (let i = 0; i < n - 1; i++) links.push([i, i + 1]);
       if (n >= 4 && rand() < 0.4) links.push([Math.floor(rand() * (n - 2)), n - 1 - Math.floor(rand() * 1)]); // 偶尔一个分叉
       this.clusters.push({
-        az: sideAz(rand), el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R),
+        az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R),
         vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.01, vR: (rand() - 0.5) * 0.6,
         spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.25), rot: new Vector3(rand() * 6, rand() * 6, rand() * 6),
         nodes, links, pulse: 0.2 + rand() * 0.5, phase: rand() * Math.PI * 2,
@@ -116,7 +97,7 @@ class DriftSim {
 
     // 更小的线条图案：开口的弧、折角、短十字、小三角
     const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 50; i++) {
       const s = 0.25 + rand() * 0.45;
       const pts: number[] = [];
       const kind = i % 4;
@@ -132,19 +113,21 @@ class DriftSim {
       }
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
-      const obj = new LineSegments(g, glyphMat);
+      const obj = new LineSegments(g, glyphMat.clone());
       obj.raycast = () => null;
-      this.glyphs.push({ obj, az: sideAz(rand), el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R) * 0.8, vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.008, spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5) });
+      this.glyphs.push({ obj, az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R) * 0.8, vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.008, spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5) });
       this.group.add(obj);
     }
-    this.step(0);
+    glyphMat.dispose();
+    this.step(0, 0);
   }
 
   private place(az: number, el: number, r: number, out: Vector3) {
     return out.set(Math.cos(az) * Math.cos(el) * r, Math.sin(el) * r, Math.sin(az) * Math.cos(el) * r);
   }
 
-  step(dt: number, camera?: Camera) {
+  /** turn：这一帧转盘带着天空转过的角度（弧度），小图案跟着一起转。 */
+  step(dt: number, turn: number, camera?: Camera) {
     this.t += dt;
     const rand = this.rand;
     let pi = 0, li = 0;
@@ -154,14 +137,15 @@ class DriftSim {
       c.vEl = (c.vEl + (rand() - 0.5) * 0.003 * dt) * (1 - 0.05 * dt);
       c.vR = (c.vR + (rand() - 0.5) * 0.4 * dt) * (1 - 0.05 * dt);
       c.az += c.vAz * dt;
-      [c.az, c.vAz] = keepSide(c.az, c.vAz);
       c.el += c.vEl * dt;
       c.r += c.vR * dt;
-      if (camera) keepOnScreen(c, this.ndc.copy(this.place(c.az, c.el, c.r, this.ndc)).project(camera));
+      c.az += turn;
+      if (c.el < MIN_EL || c.el > MAX_EL) { c.vEl = -c.vEl; c.el = Math.min(MAX_EL, Math.max(MIN_EL, c.el)); }
       if (c.r < MIN_R || c.r > MAX_R) { c.vR = -c.vR; c.r = Math.min(MAX_R, Math.max(MIN_R, c.r)); }
       c.rot.addScaledVector(c.spin, dt);
       this.place(c.az, c.el, c.r, this.center);
-      const glow = 0.45 + 0.25 * Math.sin(this.t * c.pulse + c.phase);
+      const mask = camera ? screenMask(this.ndc.copy(this.center).project(camera)) : 1;
+      const glow = (0.45 + 0.25 * Math.sin(this.t * c.pulse + c.phase)) * mask;
       const start = pi;
       for (const node of c.nodes) {
         const w = Math.sin(this.t * 0.8 + node.phase) * node.wobble;
@@ -181,10 +165,11 @@ class DriftSim {
     for (const attr of [this.points.geometry.getAttribute("position"), this.points.geometry.getAttribute("color"), this.lines.geometry.getAttribute("position"), this.lines.geometry.getAttribute("color")]) attr.needsUpdate = true;
     for (const g of this.glyphs) {
       g.az += g.vAz * dt;
-      [g.az, g.vAz] = keepSide(g.az, g.vAz);
       g.el += g.vEl * dt;
-      if (camera) keepOnScreen(g, this.ndc.copy(this.place(g.az, g.el, g.r, this.ndc)).project(camera));
+      g.az += turn;
+      if (g.el < MIN_EL || g.el > MAX_EL) g.vEl = -g.vEl;
       this.place(g.az, g.el, g.r, g.obj.position);
+      (g.obj.material as LineBasicMaterial).opacity = 0.5 * (camera ? screenMask(this.ndc.copy(g.obj.position).project(camera)) : 1);
       g.obj.rotation.x += g.spin.x * dt;
       g.obj.rotation.y += g.spin.y * dt;
       g.obj.rotation.z += g.spin.z * dt;
@@ -201,14 +186,23 @@ class DriftSim {
   }
 }
 
+/** 天空跟转盘转的系数（和 hub-world 的 SkyTurn 一致）。 */
+const SKY_TURN = 0.45;
 /** 整体的运动速度倍数（漂移、自转、晃动、明暗呼吸一起加快）。 */
 const SPEED = 2.2;
 const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Y = new Vector3(0, 1, 0);
 
-export function Plexus({ count = 28, reducedMotion }: { count?: number; reducedMotion: boolean }) {
+/** turn：返回转盘当前转角的函数；小图案按它跟天空一样转（系数和天空一致）。 */
+export function Plexus({ count = 70, reducedMotion, turn }: { count?: number; reducedMotion: boolean; turn?: () => number }) {
   const [sim] = useState(() => new DriftSim(count));
   useEffect(() => () => sim.dispose(), [sim]);
-  useFrame(({ camera }, dt) => { if (!reducedMotion) sim.step(Math.min(dt, 0.1) * SPEED, camera); });
+  const last = useRef<number | null>(null);
+  useFrame(({ camera }, dt) => {
+    const now = turn?.() ?? 0;
+    const d = last.current === null ? 0 : (now - last.current) * SKY_TURN;
+    last.current = now;
+    sim.step(reducedMotion ? 0 : Math.min(dt, 0.1) * SPEED, d, camera);
+  });
   return <primitive object={sim.group} />;
 }
