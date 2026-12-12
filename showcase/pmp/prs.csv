@@ -1,0 +1,13 @@
+number,merged,title
+12,"2026-12-12","fix(boards): sector detail no longer shows unknown fund flow as 0 (TD-103)"
+11,"2026-12-12","feat(data): single-quarter profit, ETF holdings, gov.cn policy library"
+10,"2026-12-11","fix(chart): flag price jumps (splits / ex-rights) on raw K-line charts"
+9,"2026-12-11","fix(frontend): capital flow amounts showed 10亿 as 1亿"
+8,"2026-12-11","docs(readme): 更新近期更新与测试数量"
+7,"2026-12-11","feat(digest): 每日优选邮件发给已确认的试用者"
+6,"2026-12-10","fix(funnel): 送转误报、半边融资缓存、盘中K线与静默跳过"
+5,"2026-12-09","feat: 全市场漏斗、证伪笔记与每日推送（仅后端）"
+4,"2026-12-09","feat(retro): include ETF debates in retro"
+3,"2026-12-04","feat(retro): fixed horizons and CSI 300 excess for past calls"
+2,"2026-12-02","feat(agents): persona rules and fidelity evaluationFeat/persona rules ap001"
+1,"2026-11-17","合并收尾分支：依赖锁定、一键启动、market-availability、海外网络可用性"
