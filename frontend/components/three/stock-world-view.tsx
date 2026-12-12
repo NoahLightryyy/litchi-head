@@ -1,4 +1,6 @@
 "use client";
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -34,6 +36,7 @@ function toLoad<T>(q: { isPending: boolean; isError: boolean; error: unknown; da
 
 /** 个股 3D 世界：中央报价台 + 四个展台。数字始终在卡片里，3D 只负责一眼看出趋势。 */
 export function StockWorldView({ code, reducedMotion }: { code: string; reducedMotion: boolean }) {
+  const { t: tr } = useLocale();
   const [focus, setFocus] = useState<StationId | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [flowDays, setFlowDays] = useState(20);
@@ -102,23 +105,23 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
       flowDays={flowDays} focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} />
 
     <Glass className="absolute left-4 top-20 z-10 w-72">
-      <p className="text-base font-semibold text-white">{quote.state === "ok" ? quote.data.name : code} <span className="text-xs text-white/50">{code}</span></p>
-      {quote.state === "ok" && <p className="mt-1 text-[11px] text-white/45">报价来源 {quote.data.source ?? "—"} · {quote.data.fetched_at ? quote.data.fetched_at.slice(5, 16).replace("T", " ") : "时间未知"} · 单一来源</p>}
-      <p className="mt-2 text-xs text-white/60">点地上的展台走过去看；点立柱、楼、资金柱看具体数字。拖动旋转，滚轮缩放。</p>
+      <p className="text-base font-semibold text-white"><T s={quote.state === "ok" ? quote.data.name : code} /> <span className="text-xs text-white/50"><T s={code} /></span></p>
+      {quote.state === "ok" && <p className="mt-1 text-[11px] text-white/45"><T s={"报价来源"} /><T s={" "} /><T s={quote.data.source ?? "—"} /> · <T s={quote.data.fetched_at ? quote.data.fetched_at.slice(5, 16).replace("T", " ") : "时间未知"} /><T s={" "} /><T s={"· 单一来源"} /></p>}
+      <p className="mt-2 text-xs text-white/60"><T s={"点地上的展台走过去看；点立柱、楼、资金柱看具体数字。拖动旋转，滚轮缩放。"} /></p>
       <div className="mt-3 grid grid-cols-2 gap-1 text-xs">
-        {stations().map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}>{s.label}</button>)}
+        {stations().map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}><T s={s.label} /></button>)}
       </div>
       {quote.state === "ok" && <WatchToggle code={code} name={quote.data.name} />}
-      {focus && <button onClick={() => { setFocus(null); setPick(null); }} className="mt-2 text-xs text-white/60 underline">回到全景</button>}
+      {focus && <button onClick={() => { setFocus(null); setPick(null); }} className="mt-2 text-xs text-white/60 underline"><T s={"回到全景"} /></button>}
     </Glass>
 
     {station && <Glass className={`absolute right-4 top-20 z-10 max-h-[calc(100%-6rem)] overflow-y-auto ${wide ? "w-[26rem] max-w-[calc(100vw-2rem)]" : "w-80"}`}>
       <div className="flex items-start justify-between gap-2">
-        <div><p className="text-base font-semibold text-white">{pick ? pick.title : station.label}</p>{!pick && <p className="text-xs text-white/55">{station.hint}</p>}</div>
-        {pick && <button onClick={() => setPick(null)} aria-label="返回" className="text-white/60 hover:text-white">✕</button>}
+        <div><p className="text-base font-semibold text-white"><T s={pick ? pick.title : station.label} /></p>{!pick && <p className="text-xs text-white/55"><T s={station.hint} /></p>}</div>
+        {pick && <button onClick={() => setPick(null)} aria-label={tr("返回")} className="text-white/60 hover:text-white">✕</button>}
       </div>
       {pick
-        ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
+        ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55"><T s={k} /></dt><dd className="text-right text-white"><T s={v} /></dd></div>)}</dl>
         : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
         : station.id === "company" ? <CompanyCard code={code} />
         : station.id === "policy" ? <PolicyCard subject={{ kind: "stock", code, name: stockName }} q={policyQ} onQuery={setPolicyQ} />
@@ -129,15 +132,15 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
           <DebateRunner code={code} name={quote.state === "ok" ? quote.data.name : code} />
           <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} /></>
         : <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
-      {!pick && station.id === "kline" && <Link href={`/3d/kline?code=${code}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link>}
-      <p className="mt-3 text-[11px] text-white/40">3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。</p>
+      {!pick && station.id === "kline" && <Link href={`/3d/kline?code=${code}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]"><T s={"进入 K 线馆：翻全部历史、看指标和金叉死叉 →"} /></Link>}
+      <p className="mt-3 text-[11px] text-white/40"><T s={"3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。"} /></p>
     </Glass>}
   </div>;
 }
 
 function StationSummary({ id, flowDays, onFlowDays, bars, flows, reports, debate, battle, trust }: { flowDays: number; onFlowDays: (n: number) => void; battle: Load<Battle>; trust: Load<TrustLike[]>; id: StationId; bars: Load<{ date: string; close: number }[]>; flows: Load<{ date: string; main_net_inflow: number; retail_net_inflow: number; institutional_net_inflow: number }[]>; reports: Load<{ report_date: string; roe: number; gross_margin: number | null; net_profit_margin: number; revenue_growth: number; net_profit_growth: number; debt_ratio: number }[]>; debate: Load<DebateTable> }) {
   const load = id === "kline" ? bars : id === "flow" ? flows : id === "finance" ? reports : id === "battle" ? battle : id === "trust" ? trust : debate;
-  if (load.state !== "ok") return <p className={`mt-3 text-sm ${load.state === "error" ? "text-[#ffb4ae]" : "text-white/70"}`}>{load.state === "loading" ? "读取中…" : load.message}</p>;
+  if (load.state !== "ok") return <p className={`mt-3 text-sm ${load.state === "error" ? "text-[#ffb4ae]" : "text-white/70"}`}><T s={load.state === "loading" ? "读取中…" : load.message} /></p>;
   const rows: [string, string][] = [];
   let foot = "";
   if (id === "kline" && bars.state === "ok") {
@@ -151,16 +154,16 @@ function StationSummary({ id, flowDays, onFlowDays, bars, flows, reports, debate
     const options = [20, 60, 120].filter((n, i) => i === 0 || available > [20, 60, 120][i - 1]);
     return <>
       <div className="mt-3 flex items-center gap-1 text-xs">
-        <span className="mr-1 text-white/55">看最近</span>
-        {options.map(n => <button key={n} onClick={() => onFlowDays(n)} className={`rounded px-2 py-0.5 ${flowDays === n ? "bg-white/25 text-white" : "bg-white/5 text-white/70 hover:bg-white/10"}`}>{Math.min(n, available)} 天</button>)}
+        <span className="mr-1 text-white/55"><T s={"看最近"} /></span>
+        {options.map(n => <button key={n} onClick={() => onFlowDays(n)} className={`rounded px-2 py-0.5 ${flowDays === n ? "bg-white/25 text-white" : "bg-white/5 text-white/70 hover:bg-white/10"}`}><T s={"{0} 天"} v={[Math.min(n, available)]} /></button>)}
       </div>
       <dl className="mt-2 space-y-1 text-sm">
-        <div className="flex justify-between"><dt className="text-white/55">{columns[0]?.date ?? "—"} 起 · {columns.length} 天</dt><dd style={{ color: total > 0 ? "#e5534b" : total < 0 ? "#2ea043" : undefined }}>合计 {yuan(total)}</dd></div>
+        <div className="flex justify-between"><dt className="text-white/55"><T s={columns[0]?.date ?? "—"} /><T s={" "} /><T s={"起 · {0} 天"} v={[columns.length]} /></dt><dd style={{ color: total > 0 ? "#e5534b" : total < 0 ? "#2ea043" : undefined }}><T s={"合计 {0}"} v={[yuan(total)]} /></dd></div>
       </dl>
       <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto pr-1 text-xs">
-        {[...columns].reverse().map(c => <li key={c.date} className="flex justify-between gap-2"><span className="text-white/70">{c.date}</span><span style={{ color: c.color }}>{yuan(c.value)}</span></li>)}
+        {[...columns].reverse().map(c => <li key={c.date} className="flex justify-between gap-2"><span className="text-white/70"><T s={c.date} /></span><span style={{ color: c.color }}><T s={yuan(c.value)} /></span></li>)}
       </ul>
-      <p className="mt-2 text-[11px] text-white/45">每天的主力净流入，最新在上；数据源最多给 {available} 天。{available <= 1 ? "只有一天通常是刚上市的新股，还没有更早的记录。" : ""}单位换算：1 亿 = 1e8 元。</p>
+      <p className="mt-2 text-[11px] text-white/45"><T s={"每天的主力净流入，最新在上；数据源最多给 {0} 天。"} v={[available]} /><T s={available <= 1 ? "只有一天通常是刚上市的新股，还没有更早的记录。" : ""} /><T s={"单位换算：1 亿 = 1e8 元。"} /></p>
     </>;
   }
   if (id === "finance" && reports.state === "ok") {
@@ -177,23 +180,23 @@ function StationSummary({ id, flowDays, onFlowDays, bars, flows, reports, debate
   if (id === "trust" && trust.state === "ok") {
     const reliable = trust.data.filter(r => r.is_reliable).length;
     return <>
-      <p className="mt-3 text-xs text-white/60"><span style={{ color: RELIABLE }}>■</span> 可靠 {reliable} 位 · <span style={{ color: WATCHING }}>■</span> 待观察 {trust.data.length - reliable} 位</p>
-      <ul className="mt-2 space-y-0.5 text-xs">{[...trust.data].sort((a, b) => b.win_rate - a.win_rate).map(r => <li key={r.agent_name} className="flex justify-between gap-2"><span className="text-white/80">{r.agent_name}</span><span className="text-white">{(r.win_rate * 100).toFixed(0)}% · {biasText(r.confidence_bias)}</span></li>)}</ul>
-      <p className="mt-2 text-[11px] text-white/45">这是每位分析师在全部股票上的整体战绩，不只这一只；样本少时参考价值有限。</p>
+      <p className="mt-3 text-xs text-white/60"><span style={{ color: RELIABLE }}>■</span><T s={" "} /><T s={"可靠 {0} 位 ·"} v={[reliable]} /><T s={" "} /><span style={{ color: WATCHING }}>■</span><T s={" "} /><T s={"待观察"} /><T s={" "} />{trust.data.length - reliable}<T s={" "} /><T s={"位"} /></p>
+      <ul className="mt-2 space-y-0.5 text-xs">{[...trust.data].sort((a, b) => b.win_rate - a.win_rate).map(r => <li key={r.agent_name} className="flex justify-between gap-2"><span className="text-white/80"><T s={r.agent_name} /></span><span className="text-white"><T s={(r.win_rate * 100).toFixed(0)} />% · <T s={biasText(r.confidence_bias)} /></span></li>)}</ul>
+      <p className="mt-2 text-[11px] text-white/45"><T s={"这是每位分析师在全部股票上的整体战绩，不只这一只；样本少时参考价值有限。"} /></p>
     </>;
   }
   if (id === "debate" && debate.state === "ok") {
     const t = debate.data;
     rows.push(["共识", t.vote.consensus ?? "—"], ["加权分", t.vote.weighted_score == null ? "—" : t.vote.weighted_score.toFixed(1)], ["置信度", t.vote.confidence == null ? "—" : `${Math.round(t.vote.confidence * 100)}%`]);
     return <>
-      <dl className="mt-3 space-y-1 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-white/55">{k}</dt><dd className="text-white">{v}</dd></div>)}</dl>
-      <ul className="mt-2 space-y-0.5 text-xs">{t.analyses.map((a, i) => <li key={i} className="flex justify-between"><span className="text-white/75">{a.skill_name || a.agent_name}</span><span style={{ color: directionColor(a.success ? a.direction : null) }}>{a.success ? directionLabel(a.direction) : "未完成"}</span></li>)}</ul>
-      <p className="mt-2 text-[11px] text-white/45">这是过去的一次辩论记录，不是实时建议。</p>
-      <Link href={`/3d/debate?session=${encodeURIComponent(t.session_id)}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25">走进大师圆桌：短中长期判断、入场计划、资金试算 →</Link>
+      <dl className="mt-3 space-y-1 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-white/55"><T s={k} /></dt><dd className="text-white"><T s={v} /></dd></div>)}</dl>
+      <ul className="mt-2 space-y-0.5 text-xs">{t.analyses.map((a, i) => <li key={i} className="flex justify-between"><span className="text-white/75"><T s={a.skill_name || a.agent_name} /></span><span style={{ color: directionColor(a.success ? a.direction : null) }}><T s={a.success ? directionLabel(a.direction) : "未完成"} /></span></li>)}</ul>
+      <p className="mt-2 text-[11px] text-white/45"><T s={"这是过去的一次辩论记录，不是实时建议。"} /></p>
+      <Link href={`/3d/debate?session=${encodeURIComponent(t.session_id)}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25"><T s={"走进大师圆桌：短中长期判断、入场计划、资金试算 →"} /></Link>
     </>;
   }
   return <>
-    <dl className="mt-3 space-y-1 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
-    {foot && <p className="mt-2 text-[11px] text-white/45">{foot}</p>}
+    <dl className="mt-3 space-y-1 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55"><T s={k} /></dt><dd className="text-right text-white"><T s={v} /></dd></div>)}</dl>
+    {foot && <p className="mt-2 text-[11px] text-white/45"><T s={foot} /></p>}
   </>;
 }

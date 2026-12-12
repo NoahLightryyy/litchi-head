@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -18,7 +19,7 @@ function Column({ at, h, color, label, sub, selected, onClick, width = 0.45 }: {
     <mesh position={[0, h / 2, 0]}><boxGeometry args={[width, Math.max(Math.abs(h), 0.02), width]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 0.9 : 0.35} transparent opacity={h < 0 ? 0.8 : 1} /></mesh>
     <Html position={[0, h >= 0 ? top + 0.45 : bottom - 0.45, 0]} center distanceFactor={13} zIndexRange={[5, 0]}>
       <button onClick={onClick} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] leading-tight backdrop-blur ${selected ? "bg-white text-black" : "bg-black/55 text-white/85"} ${lit || selected ? "" : "opacity-80"}`}>
-        {label}{sub && <span style={{ color: selected ? undefined : color }}> {sub}</span>}
+        <T s={label} />{sub && <span style={{ color: selected ? undefined : color }}> <T s={sub} /></span>}
       </button>
     </Html>
   </group>;
@@ -53,8 +54,8 @@ export function TideScene<T extends FlowSector>({ sectors, selected, onSelect, r
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 6, 16], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <Water reducedMotion={reducedMotion} />
-    <Html position={[6.5, 4.8, 0]} center distanceFactor={16} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs" style={{ color: UP }}>净流入最多 ↑</div></Html>
-    <Html position={[-6.5, -4.8, 0]} center distanceFactor={16} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs" style={{ color: DOWN }}>净流出最多 ↓</div></Html>
+    <Html position={[6.5, 4.8, 0]} center distanceFactor={16} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs" style={{ color: UP }}><T s={"净流入最多 ↑"} /></div></Html>
+    <Html position={[-6.5, -4.8, 0]} center distanceFactor={16} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs" style={{ color: DOWN }}><T s={"净流出最多 ↓"} /></div></Html>
     {cols.map(c => <Column key={c.sector.id} at={[c.x, c.z]} h={c.h} color={c.side === 1 ? UP : DOWN} label={c.sector.name} sub={`${c.sector.fund_flow!.toFixed(2)}亿`} selected={selected === c.sector.id} onClick={() => onSelect(c.sector.id)} />)}
     <OrbitControls enablePan={false} minDistance={6} maxDistance={28} target={[0, 0, 0]} />
   </Canvas>;
@@ -75,8 +76,8 @@ export function CorridorScene<T extends RetroLike>({ records, selected, onSelect
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 4.5, Math.min(22, span * 0.55 + 5)], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -2]}><planeGeometry args={[span + 6, 12]} /><meshStandardMaterial color="#121620" roughness={0.95} /></mesh>
-    <Html position={[-span / 2 - 1, 0.1, 1.5]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50">← 更早</div></Html>
-    <Html position={[span / 2 + 1, 0.1, 1.5]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50">最近 →</div></Html>
+    <Html position={[-span / 2 - 1, 0.1, 1.5]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50"><T s={"← 更早"} /></div></Html>
+    <Html position={[span / 2 + 1, 0.1, 1.5]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50"><T s={"最近 →"} /></div></Html>
     {slabs.map(s => <Slab key={s.record.record_id} x={s.x} z={s.z} h={s.h} color={s.color} text={label(s.record)} selected={selected === s.record.record_id} onClick={() => onSelect(s.record.record_id)} />)}
     <OrbitControls enablePan minDistance={4} maxDistance={40} maxPolarAngle={Math.PI / 2.1} target={[0, 1, -1]} />
   </Canvas>;
@@ -90,7 +91,7 @@ function Slab({ x, z, h, color, text, selected, onClick }: { x: number; z: numbe
     <mesh position={[0, h / 2, 0]}><boxGeometry args={[0.8, h, 0.18]} /><meshStandardMaterial color="#2a3142" emissive={color} emissiveIntensity={lit ? 0.6 : 0.18} metalness={0.4} roughness={0.5} /></mesh>
     <mesh position={[0, h + 0.05, 0]}><boxGeometry args={[0.84, 0.08, 0.22]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
     {(lit || selected) && <Html position={[0, h + 0.45, 0]} center distanceFactor={12} zIndexRange={[6, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white">{text}</div>
+      <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white"><T s={text} /></div>
     </Html>}
   </group>;
 }
@@ -118,7 +119,7 @@ function CrystalRing({ watchCount, holdingCount, reducedMotion }: { watchCount: 
 function Crystal({ at, color, label }: { at: [number, number, number]; color: string; label: string }) {
   return <group position={at}>
     <mesh><octahedronGeometry args={[0.4]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.7} /></mesh>
-    <Html position={[0, 0.75, 0]} center distanceFactor={10} zIndexRange={[4, 0]} className="pointer-events-none"><div className="whitespace-nowrap rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white">{label}</div></Html>
+    <Html position={[0, 0.75, 0]} center distanceFactor={10} zIndexRange={[4, 0]} className="pointer-events-none"><div className="whitespace-nowrap rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white"><T s={label} /></div></Html>
   </group>;
 }
 
@@ -133,7 +134,7 @@ export function SectorCityScene<T extends { code: string; name: string; change_p
     {[4.2, 7].map(r => <mesh key={r} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[r - 0.03, r + 0.03, 128]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.25} /></mesh>)}
     <SectorCore color={color} reducedMotion={reducedMotion} />
     <Html position={[0, 3.1, 0]} center distanceFactor={14} zIndexRange={[4, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded-xl bg-black/60 px-3 py-1 text-center text-sm text-white">{name}{changePct != null && <span style={{ color }}> {changePct > 0 ? "+" : ""}{changePct.toFixed(2)}%</span>}</div>
+      <div className="whitespace-nowrap rounded-xl bg-black/60 px-3 py-1 text-center text-sm text-white"><T s={name} />{changePct != null && <span style={{ color }}> <T s={changePct > 0 ? "+" : ""} /><T s={changePct.toFixed(2)} />%</span>}</div>
     </Html>
     {city.map(c => <Column key={c.stock.code} at={[c.x, c.z]} h={c.h} color={c.h > 0 ? UP : c.h < 0 ? DOWN : "#8b949e"} label={c.stock.name} sub={`${c.stock.change_pct! > 0 ? "+" : ""}${c.stock.change_pct!.toFixed(2)}%`} selected={selected === c.stock.code} onClick={() => onSelect(c.stock.code)} width={0.4} />)}
     <OrbitControls enablePan={false} minDistance={6} maxDistance={28} maxPolarAngle={Math.PI / 1.7} autoRotate={!reducedMotion && selected === null} autoRotateSpeed={0.35} />

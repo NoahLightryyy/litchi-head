@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
@@ -21,7 +22,7 @@ export function GalaxyScene({ sectors, focusId, stocks, selectedStock, onFocus, 
     <mesh><sphereGeometry args={[1.2, 48, 48]} /><meshStandardMaterial color="#ffd27a" emissive="#ffb84a" emissiveIntensity={3} toneMapped={false} /></mesh>
     <mesh raycast={() => null}><sphereGeometry args={[1.75, 32, 32]} /><meshBasicMaterial color="#ffb84a" transparent opacity={0.12} blending={AdditiveBlending} side={BackSide} depthWrite={false} /></mesh>
     <Html position={[0, 1.9, 0]} center distanceFactor={18} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap text-xs text-[#ffd27a]">A 股行业</div>
+      <div className="whitespace-nowrap text-xs text-[#ffd27a]"><T s={"A 股行业"} /></div>
     </Html>
     <ZeroPlane radius={Math.max(8, ...planets.map(p => Math.hypot(p.position[0], p.position[2]))) + 2} />
     {planets.map(p => Math.abs(p.position[1]) > 0.05 && <mesh key={`stalk-${p.id}`} position={[p.position[0], p.position[1] / 2, p.position[2]]} raycast={() => null}>
@@ -55,7 +56,7 @@ function PlanetBody({ planet, focused, dimmed, onFocus, reducedMotion }: { plane
     </group>
     <Html position={[0, planet.size + 0.45, 0]} center distanceFactor={16} zIndexRange={[5, 0]}>
       <button onClick={() => onFocus(planet.id)} tabIndex={dimmed && !hovered ? -1 : 0} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur transition-opacity ${dimmed && !hovered ? "pointer-events-none opacity-0" : "opacity-100"} ${focused ? "bg-white/25 text-white" : "bg-black/50 text-white/85"}`}>
-        {planet.name} <span style={{ color: planet.color }}>{planet.change_pct == null ? "—" : `${planet.change_pct > 0 ? "+" : ""}${planet.change_pct.toFixed(2)}%`}</span>
+        <T s={planet.name} /> <span style={{ color: planet.color }}><T s={planet.change_pct == null ? "—" : `${planet.change_pct > 0 ? "+" : ""}${planet.change_pct.toFixed(2)}%`} /></span>
       </button>
     </Html>
   </group>;
@@ -86,7 +87,7 @@ function Satellite({ stock, orbit, selected, onSelect }: { stock: SectorStock; o
       <meshStandardMaterial color={color} emissive={color} emissiveIntensity={changeIntensity(stock.change_pct) * 1.5} />
     </mesh>
     <Html position={[0, 0.3, 0]} center distanceFactor={9} zIndexRange={[6, 0]} className="pointer-events-none">
-      <div className={`whitespace-nowrap rounded bg-black/70 px-2 py-0.5 text-[11px] text-white transition-opacity ${hovered || selected ? "opacity-100" : "opacity-0"}`}>{stock.name} <span style={{ color }}>{stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`}</span></div>
+      <div className={`whitespace-nowrap rounded bg-black/70 px-2 py-0.5 text-[11px] text-white transition-opacity ${hovered || selected ? "opacity-100" : "opacity-0"}`}><T s={stock.name} /> <span style={{ color }}><T s={stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`} /></span></div>
     </Html>
   </group>;
 }
@@ -114,7 +115,7 @@ function ZeroPlane({ radius }: { radius: number }) {
     <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[radius - 0.06, radius, 128]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.35} side={2} /></mesh>
     <mesh position={[radius, 0, 0]} raycast={() => null}><cylinderGeometry args={[0.03, 0.03, 20 * GALAXY_Y_PER_PCT, 6]} /><meshBasicMaterial color="#9fb4ff" transparent opacity={0.4} /></mesh>
     {ticks.map(t => <Html key={t} position={[radius + 0.3, t * GALAXY_Y_PER_PCT, 0]} distanceFactor={22} zIndexRange={[3, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap text-[11px]" style={{ color: t > 0 ? "#e5534b" : t < 0 ? "#2ea043" : "#9fb4ff" }}>{t > 0 ? `+${t}%` : t === 0 ? "0%（平盘）" : `${t}%`}</div>
+      <div className="whitespace-nowrap text-[11px]" style={{ color: t > 0 ? "#e5534b" : t < 0 ? "#2ea043" : "#9fb4ff" }}><T s={t > 0 ? `+${t}%` : t === 0 ? "0%（平盘）" : `${t}%`} /></div>
     </Html>)}
   </group>;
 }

@@ -1,4 +1,6 @@
 "use client";
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -27,10 +29,12 @@ const NONE = { state: "empty", message: "ETF 不适用" } as const;
 const why = (e: unknown, f: string) => (e instanceof Error && e.message ? e.message : f);
 const time = (v: string) => new Date(v).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
 
-export default function EtfWorldPage() { return <Suspense fallback={<SceneMessage title="正在读取 ETF…" />}><EtfWorld /></Suspense>; }
+export default function EtfWorldPage() {
+  const { t: tr } = useLocale(); return <Suspense fallback={<SceneMessage title={tr("正在读取 ETF…")} />}><EtfWorld /></Suspense>; }
 
 /** ETF · 3D：中央报价台 + K 线山脉、盘中战场、大师圆桌、信任擂台、资料馆、政策馆。价格是场内交易价，不是基金净值。资金流和财报对 ETF 不适用，不摆展台。 */
 function EtfWorld() {
+  const { t: tr } = useLocale();
   const reducedMotion = useReducedMotion();
   const code = useSearchParams().get("code") ?? "";
   const valid = /^\d{6}$/.test(code);
@@ -48,7 +52,7 @@ function EtfWorld() {
   const etfName = detail.data?.identity.name ?? code;
   const { query: relatedQ } = useRelatedResearch({ kind: "etf", code, name: etfName }, policyQ);
   const holdingsQ = useEtfHoldings(code, valid);
-  if (!valid) return <SceneMessage title="ETF 代码格式无效"><Link href="/3d/search" className="rounded-full bg-white/15 px-4 py-1.5 text-white hover:bg-white/25">去搜索</Link></SceneMessage>;
+  if (!valid) return <SceneMessage title={tr("ETF 代码格式无效")}><Link href="/3d/search" className="rounded-full bg-white/15 px-4 py-1.5 text-white hover:bg-white/25"><T s={"去搜索"} /></Link></SceneMessage>;
 
   const d = detail.data, q = d?.quote;
   const quote: Load<{ name: string; price: number; change_pct: number; digits: number }> = q && d ? { state: "ok", data: { name: d.identity.name, price: q.price, change_pct: q.change_pct, digits: 3 } }
@@ -81,42 +85,42 @@ function EtfWorld() {
     <div className="absolute inset-0"><StockScene only={ONLY} quote={quote} bars={bars} flows={NONE} reports={NONE} debate={debate} battle={battle} trust={trust} archive={archive} tablet={tablet} holdings={holdings}
       focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} /></div>
     <Glass className="absolute left-4 top-20 z-10 w-80 max-h-[calc(100%-7rem)] overflow-y-auto">
-      <p className="text-xs text-[#9fb4ff]">场内 ETF</p>
-      <p className="text-base font-semibold text-white">{d?.identity.name ?? code} <span className="text-xs text-white/50">{code}{d ? ` · ${d.identity.exchange === "SH" ? "上海" : "深圳"}` : ""}</span></p>
-      {q && <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">{([["前收", q.previous_close], ["今开", q.open], ["最高", q.high], ["最低", q.low]] as [string, number | null][]).map(([l, v]) => <div key={l} className="flex justify-between"><dt className="text-white/55">{l}</dt><dd className="text-white">{v == null ? "—" : v.toFixed(3)}</dd></div>)}</dl>}
-      {q && <p className="mt-1 text-[11px] text-white/45">报价 {time(q.quoted_at)} · {q.source_name} · 场内交易价格，非基金净值</p>}
-      {detail.isError && <p className="mt-1 text-xs text-[#ffb4ae]">{why(detail.error, "ETF 读取失败")}</p>}
-      {d?.limitations.map(t => <p key={t} className="mt-1 text-[11px] text-white/45">{t}</p>)}
-      <div className="mt-3 grid grid-cols-2 gap-1 text-xs">{stations(ONLY).map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}>{s.label}</button>)}</div>
-      <p className="mt-2 text-[11px] text-white/45">ETF 没有财报，资金流数据源也不覆盖 ETF，所以不摆这两个展台。最近一期季报的前十大持仓在「持仓馆」。</p>
+      <p className="text-xs text-[#9fb4ff]"><T s={"场内 ETF"} /></p>
+      <p className="text-base font-semibold text-white"><T s={d?.identity.name ?? code} /> <span className="text-xs text-white/50"><T s={code} /><T s={d ? ` · ${d.identity.exchange === "SH" ? "上海" : "深圳"}` : ""} /></span></p>
+      {q && <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">{([["前收", q.previous_close], ["今开", q.open], ["最高", q.high], ["最低", q.low]] as [string, number | null][]).map(([l, v]) => <div key={l} className="flex justify-between"><dt className="text-white/55"><T s={l} /></dt><dd className="text-white"><T s={v == null ? "—" : v.toFixed(3)} /></dd></div>)}</dl>}
+      {q && <p className="mt-1 text-[11px] text-white/45"><T s={"报价 {0} · {1} · 场内交易价格，非基金净值"} v={[time(q.quoted_at), q.source_name]} /></p>}
+      {detail.isError && <p className="mt-1 text-xs text-[#ffb4ae]"><T s={why(detail.error, "ETF 读取失败")} /></p>}
+      {d?.limitations.map(t => <p key={t} className="mt-1 text-[11px] text-white/45"><T s={t} /></p>)}
+      <div className="mt-3 grid grid-cols-2 gap-1 text-xs">{stations(ONLY).map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}><T s={s.label} /></button>)}</div>
+      <p className="mt-2 text-[11px] text-white/45"><T s={"ETF 没有财报，资金流数据源也不覆盖 ETF，所以不摆这两个展台。最近一期季报的前十大持仓在「持仓馆」。"} /></p>
     </Glass>
     {station && <Glass className={`absolute right-4 top-20 z-10 max-h-[calc(100%-7rem)] overflow-y-auto ${wide && !pick ? "w-[28rem] max-w-[calc(100vw-2rem)]" : "w-80"}`}>
-      <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white">{pick ? pick.title : station.label}</p>{pick && <button onClick={() => setPick(null)} aria-label="返回" className="text-white/60 hover:text-white">✕</button>}</div>
-      {pick ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-white/55">{a}</dt><dd className="text-right text-white">{b}</dd></div>)}</dl>
+      <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white"><T s={pick ? pick.title : station.label} /></p>{pick && <button onClick={() => setPick(null)} aria-label={tr("返回")} className="text-white/60 hover:text-white">✕</button>}</div>
+      {pick ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-white/55"><T s={a} /></dt><dd className="text-right text-white"><T s={b} /></dd></div>)}</dl>
         : station.id === "kline" ? (k && bars.state === "ok"
-          ? <><p className="mt-2 text-xs text-white/70">{k.source === "tencent" ? "腾讯" : "新浪"} · 不复权 · {k.data_start} — {k.data_end} · 最近 60 根日线；成交量单位：份。点立柱看当天开高低收。</p>
-            <Link href={`/3d/kline?code=${code}&kind=etf`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link></>
-          : <p className="mt-2 text-sm text-white/70">{bars.state === "loading" ? "读取中…" : bars.state === "ok" ? "" : bars.message}</p>)
+          ? <><p className="mt-2 text-xs text-white/70"><T s={k.source === "tencent" ? "腾讯" : "新浪"} /><T s={" "} /><T s={"· 不复权 · {0} — {1} · 最近 60 根日线；成交量单位：份。点立柱看当天开高低收。"} v={[k.data_start, k.data_end]} /></p>
+            <Link href={`/3d/kline?code=${code}&kind=etf`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]"><T s={"进入 K 线馆：翻全部历史、看指标和金叉死叉 →"} /></Link></>
+          : <p className="mt-2 text-sm text-white/70"><T s={bars.state === "loading" ? "读取中…" : bars.state === "ok" ? "" : bars.message} /></p>)
         : station.id === "battle" ? (battle.state === "ok" ? <>
           <dl className="mt-3 space-y-1 text-sm">{([["交易日", `${battle.data.day ?? "—"}${battle.data.backup ? "（最近交易日）" : ""}`], ["最新", battle.data.points.at(-1)!.close.toFixed(3)],
-            ["最高", Math.max(...battle.data.points.map(p => p.close)).toFixed(3)], ["最低", Math.min(...battle.data.points.map(p => p.close)).toFixed(3)], ["前收", battle.data.ref == null ? "非当天，不画基准面" : battle.data.ref.toFixed(3)]] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between"><dt className="text-white/55">{a}</dt><dd className="text-white">{b}</dd></div>)}</dl>
-          <p className="mt-2 text-[11px] text-white/45">腾讯五日分钟记录 · 单一来源 · 场内价格，非净值；没有分钟成交量，所以不画量柱。截至 {time(battle.data.asOf ?? "")}</p>
-        </> : <p className="mt-2 text-sm text-white/70">{battle.state === "loading" ? "读取中…" : battle.message}</p>)
+            ["最高", Math.max(...battle.data.points.map(p => p.close)).toFixed(3)], ["最低", Math.min(...battle.data.points.map(p => p.close)).toFixed(3)], ["前收", battle.data.ref == null ? "非当天，不画基准面" : battle.data.ref.toFixed(3)]] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between"><dt className="text-white/55"><T s={a} /></dt><dd className="text-white"><T s={b} /></dd></div>)}</dl>
+          <p className="mt-2 text-[11px] text-white/45"><T s={"腾讯五日分钟记录 · 单一来源 · 场内价格，非净值；没有分钟成交量，所以不画量柱。截至"} /><T s={" "} /><T s={time(battle.data.asOf ?? "")} /></p>
+        </> : <p className="mt-2 text-sm text-white/70"><T s={battle.state === "loading" ? "读取中…" : battle.message} /></p>)
         : station.id === "trust" ? (trust.state === "ok" ? <>
-          <ul className="mt-3 space-y-0.5 text-xs">{[...trust.data].sort((a, b) => b.win_rate - a.win_rate).map(r => <li key={r.agent_name} className="flex justify-between gap-2"><span className="text-white/80">{r.agent_name}</span><span className="text-white">{(r.win_rate * 100).toFixed(0)}% · {biasText(r.confidence_bias)}</span></li>)}</ul>
-          <p className="mt-2 text-[11px] text-white/45">每位分析师在全部股票和 ETF 上的整体战绩，样本少时参考价值有限。</p>
-        </> : <p className="mt-2 text-sm text-white/70">{trust.state === "loading" ? "读取中…" : trust.message}</p>)
+          <ul className="mt-3 space-y-0.5 text-xs">{[...trust.data].sort((a, b) => b.win_rate - a.win_rate).map(r => <li key={r.agent_name} className="flex justify-between gap-2"><span className="text-white/80"><T s={r.agent_name} /></span><span className="text-white"><T s={(r.win_rate * 100).toFixed(0)} />% · <T s={biasText(r.confidence_bias)} /></span></li>)}</ul>
+          <p className="mt-2 text-[11px] text-white/45"><T s={"每位分析师在全部股票和 ETF 上的整体战绩，样本少时参考价值有限。"} /></p>
+        </> : <p className="mt-2 text-sm text-white/70"><T s={trust.state === "loading" ? "读取中…" : trust.message} /></p>)
         : station.id === "holdings" ? <HoldingsCard code={code} />
         : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
         : station.id === "policy" ? <PolicyCard subject={{ kind: "etf", code, name: etfName }} q={policyQ} onQuery={setPolicyQ} />
         : debate.state === "ok" ? <>
           <DebateRunner code={code} name={etfName} kind="etf" />
-          <dl className="mt-3 space-y-1 text-sm">{([["共识", debate.data.vote.consensus ?? "—"], ["加权分", debate.data.vote.weighted_score == null ? "—" : debate.data.vote.weighted_score.toFixed(1)], ["置信度", debate.data.vote.confidence == null ? "—" : `${Math.round(debate.data.vote.confidence * 100)}%`]] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between"><dt className="text-white/55">{a}</dt><dd className="text-white">{b}</dd></div>)}</dl>
-          <ul className="mt-2 space-y-0.5 text-xs">{debate.data.analyses.map((a, i) => <li key={i} className="flex justify-between"><span className="text-white/75">{a.skill_name || a.agent_name}</span><span style={{ color: directionColor(a.success ? a.direction : null) }}>{a.success ? directionLabel(a.direction) : "未完成"}</span></li>)}</ul>
-          <Link href={`/3d/debate?session=${encodeURIComponent(debate.data.session_id)}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25">走进大师圆桌 →</Link>
-          <p className="mt-2 text-[11px] text-white/45">过去的一次辩论记录，不是实时建议。</p>
-        </> : <><DebateRunner code={code} name={etfName} kind="etf" /><p className="mt-2 text-sm text-white/70">{debate.state === "loading" ? "读取中…" : debate.message}</p></>}
-      <p className="mt-3 text-[11px] text-white/40">3D 只为直观，不构成投资建议。</p>
+          <dl className="mt-3 space-y-1 text-sm">{([["共识", debate.data.vote.consensus ?? "—"], ["加权分", debate.data.vote.weighted_score == null ? "—" : debate.data.vote.weighted_score.toFixed(1)], ["置信度", debate.data.vote.confidence == null ? "—" : `${Math.round(debate.data.vote.confidence * 100)}%`]] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between"><dt className="text-white/55"><T s={a} /></dt><dd className="text-white"><T s={b} /></dd></div>)}</dl>
+          <ul className="mt-2 space-y-0.5 text-xs">{debate.data.analyses.map((a, i) => <li key={i} className="flex justify-between"><span className="text-white/75"><T s={a.skill_name || a.agent_name} /></span><span style={{ color: directionColor(a.success ? a.direction : null) }}><T s={a.success ? directionLabel(a.direction) : "未完成"} /></span></li>)}</ul>
+          <Link href={`/3d/debate?session=${encodeURIComponent(debate.data.session_id)}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25"><T s={"走进大师圆桌 →"} /></Link>
+          <p className="mt-2 text-[11px] text-white/45"><T s={"过去的一次辩论记录，不是实时建议。"} /></p>
+        </> : <><DebateRunner code={code} name={etfName} kind="etf" /><p className="mt-2 text-sm text-white/70"><T s={debate.state === "loading" ? "读取中…" : debate.message} /></p></>}
+      <p className="mt-3 text-[11px] text-white/40"><T s={"3D 只为直观，不构成投资建议。"} /></p>
     </Glass>}
   </div>;
 }

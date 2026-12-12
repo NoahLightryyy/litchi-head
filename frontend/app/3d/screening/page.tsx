@@ -1,4 +1,6 @@
 "use client";
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -27,10 +29,12 @@ const METRICS: Metric[] = [
 const FIN_KEYS = ["roe", "gross_margin", "operating_cf_per_share", "revenue_growth", "net_profit_growth", "debt_ratio"] as const;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export default function ScreeningWorldPage() { return <Suspense fallback={<SceneMessage title="正在加载选股区…" />}><Screening /></Suspense>; }
+export default function ScreeningWorldPage() {
+  const { t: tr } = useLocale(); return <Suspense fallback={<SceneMessage title={tr("正在加载选股区…")} />}><Screening /></Suspense>; }
 
 /** 选股与对比 · 3D：左边搜索加公司（最多四家），中间竞技场按指标并排立柱，点柱子看原始数字和报告期。 */
 function Screening() {
+  const { t: tr } = useLocale();
   const reducedMotion = useReducedMotion();
   const initial = useSearchParams().get("code") ?? "";
   const [selected, setSelected] = useState<ComparisonCompany[]>(/^\d{6}$/.test(initial) ? [{ code: initial, name: initial }] : []);
@@ -67,29 +71,29 @@ function Screening() {
 
   return <div className="relative h-full w-full">
     <div className="absolute inset-0"><CompareScene rows={rows} metrics={METRICS} onPick={setHit} reducedMotion={reducedMotion} /></div>
-    {!codes.length && <div className="pointer-events-none absolute inset-x-0 bottom-16 grid place-items-center"><p className="rounded-2xl bg-black/50 px-5 py-3 text-sm text-white/70 backdrop-blur">竞技场还空着：从左边搜股票、行业或概念，加入公司后立起柱子（最多四家）</p></div>}
+    {!codes.length && <div className="pointer-events-none absolute inset-x-0 bottom-16 grid place-items-center"><p className="rounded-2xl bg-black/50 px-5 py-3 text-sm text-white/70 backdrop-blur"><T s={"竞技场还空着：从左边搜股票、行业或概念，加入公司后立起柱子（最多四家）"} /></p></div>}
 
     <Glass className="space-theme absolute left-4 top-20 z-10 w-[26rem] max-w-[calc(100vw-2rem)] max-h-[calc(100%-7rem)] overflow-y-auto">
-      <p className="text-base font-semibold text-white">对比竞技场</p>
-      <p className="mt-1 text-xs text-white/60">每排一个指标、每条跑道一家公司（颜色只区分公司）。同一排里按最大的那家缩放，只横向比同一个指标；不生成综合评级。空心圈＝数值为 0（上游可能缺值，待核验），灰球＝拿不到。</p>
+      <p className="text-base font-semibold text-white"><T s={"对比竞技场"} /></p>
+      <p className="mt-1 text-xs text-white/60"><T s={"每排一个指标、每条跑道一家公司（颜色只区分公司）。同一排里按最大的那家缩放，只横向比同一个指标；不生成综合评级。空心圈＝数值为 0（上游可能缺值，待核验），灰球＝拿不到。"} /></p>
       <div className="mt-3"><ScreeningSearch3D selected={selected} onAdd={add} /></div>
-      <p className="mt-3 text-xs text-white/70">已选 {selected.length} / 4</p>
+      <p className="mt-3 text-xs text-white/70"><T s={"已选 {0} / 4"} v={[selected.length]} /></p>
       <ul className="mt-1 space-y-1">{selected.map((c, i) => <li key={c.code} className="flex items-center justify-between gap-2 rounded bg-white/5 px-2 py-1 text-xs">
-        <span><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>●</span> {c.name}{c.name !== c.code && <span className="text-white/45"> {c.code}</span>}<span className="block text-[11px] text-white/45">{status(i)}</span></span>
-        <button aria-label={`移除对比${c.code}`} onClick={() => remove(c.code)} className="text-white/60 hover:text-white">✕</button>
+        <span><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>●</span> <T s={c.name} />{c.name !== c.code && <span className="text-white/45"> <T s={c.code} /></span>}<span className="block text-[11px] text-white/45"><T s={status(i)} /></span></span>
+        <button aria-label={tr(`移除对比${c.code}`)} onClick={() => remove(c.code)} className="text-white/60 hover:text-white">✕</button>
       </li>)}</ul>
-      {entries.length > 0 && <div className="mt-2 flex flex-wrap gap-1 text-xs"><span className="text-white/50">从自选加入</span>{entries.slice(0, 20).map(item => <button key={item.code}
-        disabled={codes.includes(item.code) || selected.length >= 4} onClick={() => add(item)} className="rounded bg-white/5 px-1.5 text-[#7aa2f7] disabled:opacity-40">{item.name}</button>)}</div>}
-      <p className="mt-3 text-[11px] text-white/40">原始指标对照：报告期可能较早，尚不能确认是最新披露；估值行情时点与公司产业映射尚未补齐。</p>
+      {entries.length > 0 && <div className="mt-2 flex flex-wrap gap-1 text-xs"><span className="text-white/50"><T s={"从自选加入"} /></span>{entries.slice(0, 20).map(item => <button key={item.code}
+        disabled={codes.includes(item.code) || selected.length >= 4} onClick={() => add(item)} className="rounded bg-white/5 px-1.5 text-[#7aa2f7] disabled:opacity-40"><T s={item.name} /></button>)}</div>}
+      <p className="mt-3 text-[11px] text-white/40"><T s={"原始指标对照：报告期可能较早，尚不能确认是最新披露；估值行情时点与公司产业映射尚未补齐。"} /></p>
     </Glass>
 
     {hit && metric && hitRow >= 0 && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white">{selected[hitRow].name} · {metric.label}</p><button onClick={() => setHit(null)} aria-label="关闭" className="text-white/60 hover:text-white">✕</button></div>
-      <p className="mt-2 text-2xl font-semibold text-white">{hit.flag === "missing" ? "未知" : hit.flag === "zero" ? "0" : hit.value!.toFixed(2)} <span className="text-sm text-white/60">{metric.unit}</span></p>
-      {hit.flag === "zero" && <p className="mt-1 text-xs text-[#f6ad55]">0 无法区分真实为零与上游缺值，待核验。</p>}
-      <p className="mt-2 text-xs text-white/55">{isVal ? `估值依据报告期 ${val[hitRow]?.data?.report_date ?? "暂无"}` : `财务报告期 ${fin[hitRow]?.data?.[0]?.report_date ?? "暂无"}`}</p>
-      <div className="mt-2 space-y-0.5 text-xs">{selected.map((c, i) => { const v = rows[i].values[hit.key]; return <div key={c.code} className="flex justify-between"><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>{c.name}</span><span className="text-white">{v == null ? "未知" : v === 0 ? "0（待核验）" : v.toFixed(2)}</span></div>; })}</div>
-      <Link href={`/stock/${selected[hitRow].code}`} className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25">走进这只股票的 3D 世界 →</Link>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={selected[hitRow].name} /> · <T s={metric.label} /></p><button onClick={() => setHit(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <p className="mt-2 text-2xl font-semibold text-white"><T s={hit.flag === "missing" ? "未知" : hit.flag === "zero" ? "0" : hit.value!.toFixed(2)} /> <span className="text-sm text-white/60"><T s={metric.unit} /></span></p>
+      {hit.flag === "zero" && <p className="mt-1 text-xs text-[#f6ad55]"><T s={"0 无法区分真实为零与上游缺值，待核验。"} /></p>}
+      <p className="mt-2 text-xs text-white/55"><T s={isVal ? `估值依据报告期 ${val[hitRow]?.data?.report_date ?? "暂无"}` : `财务报告期 ${fin[hitRow]?.data?.[0]?.report_date ?? "暂无"}`} /></p>
+      <div className="mt-2 space-y-0.5 text-xs">{selected.map((c, i) => { const v = rows[i].values[hit.key]; return <div key={c.code} className="flex justify-between"><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}><T s={c.name} /></span><span className="text-white"><T s={v == null ? "未知" : v === 0 ? "0（待核验）" : v.toFixed(2)} /></span></div>; })}</div>
+      <Link href={`/stock/${selected[hitRow].code}`} className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25"><T s={"走进这只股票的 3D 世界 →"} /></Link>
     </Glass>}
   </div>;
 }

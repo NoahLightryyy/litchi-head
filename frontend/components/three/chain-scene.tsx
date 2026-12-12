@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -27,8 +28,8 @@ export function ChainScene({ nodes, edges, verified, pick, onPick, reducedMotion
   return <Canvas dpr={[1, 1.5]} camera={{ position: [2.5, 5, Math.max(15, span * 1.15)], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onPick(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><planeGeometry args={[span + 4, 8]} /><meshStandardMaterial color="#10141f" roughness={0.95} transparent opacity={0.85} /></mesh>
-    <Html position={[-span / 2 - 0.5, 0.1, 3.2]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50">← 上游</div></Html>
-    <Html position={[span / 2 + 0.5, 0.1, 3.2]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50">下游 →</div></Html>
+    <Html position={[-span / 2 - 0.5, 0.1, 3.2]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50"><T s={"← 上游"} /></div></Html>
+    <Html position={[span / 2 + 0.5, 0.1, 3.2]} center distanceFactor={14} zIndexRange={[3, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-xs text-white/50"><T s={"下游 →"} /></div></Html>
     {edges.map((e, i) => {
       const a = pos.get(e.source), b = pos.get(e.target);
       if (!a || !b) return null;
@@ -59,7 +60,7 @@ function Station({ node, at, color, solid, selected, dim, onClick, reducedMotion
     </mesh>
     <Html position={[0, -0.95, 0]} center distanceFactor={12} zIndexRange={[5, 0]}>
       <button onClick={onClick} className={`w-[150px] rounded-lg px-2 py-1 text-center text-[11px] leading-tight backdrop-blur transition ${dim ? "opacity-30" : ""} ${selected ? "bg-white text-black" : "bg-black/60 text-white/90"}`}>
-        <span className="block font-semibold">{node.label}</span>{node.sub && <span className={`block ${selected ? "text-black/60" : "text-white/55"}`}>{node.sub}</span>}
+        <span className="block font-semibold"><T s={node.label} /></span>{node.sub && <span className={`block ${selected ? "text-black/60" : "text-white/55"}`}><T s={node.sub} /></span>}
       </button>
     </Html>
   </group>;

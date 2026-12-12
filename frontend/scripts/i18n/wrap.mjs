@@ -82,7 +82,7 @@ function hasOwnTr(fn) {
 
 function processFile(file) {
   const text = fs.readFileSync(file, "utf8");
-  if (file.endsWith(path.join("shared", "t.tsx")) || file.endsWith("locale-provider.tsx")) return;
+  if (file.endsWith(path.join("shared", "t.tsx")) || file.endsWith("locale-provider.tsx") || file.endsWith("machine-text.tsx")) return;
   const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const isClient = /^\s*["']use client["']/.test(text);
   const edits = [];
@@ -166,7 +166,7 @@ function processFile(file) {
   for (const [s, e, r] of edits) out = out.slice(0, s) + r + out.slice(e);
   const imports = [];
   if (usesT && !/import \{ T \} from "@\/components\/shared\/t";/.test(out)) imports.push('import { T } from "@/components/shared/t";');
-  if (needHook.size && !/import \{[^}]*\buseLocale\b[^}]*\} from "@\/components\/shared\/locale-provider";/.test(out)) imports.push('import { useLocale } from "@/components/shared/locale-provider";');
+  if (needHook.size && !/import \{[^}]*\buseLocale\b[^}]*\} from "[^"]*locale-provider";/.test(out)) imports.push('import { useLocale } from "@/components/shared/locale-provider";');
   if (imports.length) {
     const firstImport = out.search(/^import /m);
     const at = firstImport >= 0 ? firstImport : (out.match(/^\s*["']use client["'];?\s*\n/)?.[0].length ?? 0);

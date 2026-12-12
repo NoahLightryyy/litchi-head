@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -44,13 +45,13 @@ export function CompareScene({ rows, metrics, onPick, reducedMotion }: { rows: C
       </mesh>;
     })}
     {metrics.map((m, ki) => <Html key={m.key} position={[(ki - (metrics.length - 1) / 2) * 1.25, FLOOR - 0.15, depth / 2 + 0.35]} center distanceFactor={12} zIndexRange={[4, 0]} className="pointer-events-none">
-      <div className="w-[76px] text-center text-[11px] leading-tight text-white/75">{m.label}</div>
+      <div className="w-[76px] text-center text-[11px] leading-tight text-white/75"><T s={m.label} /></div>
     </Html>)}
     {rows.map((r, ri) => <Html key={r.code} position={[-width / 2 - 0.9, FLOOR, (ri - (rows.length - 1) / 2) * 1.4]} center distanceFactor={12} zIndexRange={[4, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[11px]" style={{ color: colorOf(r.code) }}>{r.name}</div>
+      <div className="whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[11px]" style={{ color: colorOf(r.code) }}><T s={r.name} /></div>
     </Html>)}
     {h && <Html position={[h.x, FLOOR + Math.max(h.h, 0) + 0.4, h.z]} center distanceFactor={10} zIndexRange={[7, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white">{rows.find(r => r.code === h.code)?.name} · {metrics.find(m => m.key === h.key)?.label} {fmt(h)}</div>
+      <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white"><T s={rows.find(r => r.code === h.code)?.name} /> · <T s={metrics.find(m => m.key === h.key)?.label} /> <T s={fmt(h)} /></div>
     </Html>}
     <OrbitControls enablePan={false} minDistance={5} maxDistance={24} maxPolarAngle={Math.PI / 2.1} target={[shift, FLOOR, 0]} />
   </Canvas>;

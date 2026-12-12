@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
@@ -50,8 +51,8 @@ function Table({ table, reducedMotion }: { table: DebateTable; reducedMotion: bo
     <mesh ref={holo} position={[0, 1.55, 0]}><octahedronGeometry args={[0.38]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.6} wireframe /></mesh>
     <Html position={[0, 2.35, 0]} center distanceFactor={9} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center backdrop-blur">
-        <p className="text-sm font-semibold" style={{ color }}>{table.vote.consensus ?? "暂无共识"}</p>
-        <p className="text-[11px] text-white/70">加权 {table.vote.weighted_score?.toFixed(1) ?? "—"} · 置信度 {table.vote.confidence == null ? "—" : `${Math.round(table.vote.confidence * 100)}%`}</p>
+        <p className="text-sm font-semibold" style={{ color }}><T s={table.vote.consensus ?? "暂无共识"} /></p>
+        <p className="text-[11px] text-white/70"><T s={"加权"} /><T s={" "} /><T s={table.vote.weighted_score?.toFixed(1) ?? "—"} /><T s={" "} /><T s={"· 置信度"} /><T s={" "} /><T s={table.vote.confidence == null ? "—" : `${Math.round(table.vote.confidence * 100)}%`} /></p>
       </div>
     </Html>
   </group>;
@@ -82,7 +83,7 @@ function Seat({ index, seat, name, direction, failed, talking, selected, onSelec
     </group>
     <Html position={[0, 2.35, 0]} center distanceFactor={9} zIndexRange={[6, 0]}>
       <button onClick={() => onSelect(index)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur ${selected ? "bg-white text-black" : talking ? "bg-white/25 text-white" : "bg-black/55 text-white/85"}`}>
-        {talking && !selected ? "🎙 " : ""}{name} · <span style={{ color: selected ? undefined : color }}>{failed ? "未完成" : directionLabel(direction)}</span>
+        <T s={talking && !selected ? "🎙 " : ""} /><T s={name} /> · <span style={{ color: selected ? undefined : color }}><T s={failed ? "未完成" : directionLabel(direction)} /></span>
       </button>
     </Html>
   </group>;
@@ -124,8 +125,8 @@ function Speech({ seat, name, text, color }: { seat: { position: [number, number
     <Line points={[[x, 1.4, z], [0, 1.55, 0]]} color={color} lineWidth={2} transparent opacity={0.7} />
     <Html position={[x * 1.08, 3.05, z * 1.08]} center distanceFactor={9} zIndexRange={[8, 0]} className="pointer-events-none">
       <div className="w-[240px] rounded-xl border px-3 py-2 text-xs leading-relaxed text-white backdrop-blur" style={{ borderColor: color, background: "rgba(0,0,0,0.72)" }}>
-        <p className="mb-0.5 font-semibold" style={{ color }}>{name}</p>
-        <p className="text-white/90">{text || "（没有留下论点摘要）"}</p>
+        <p className="mb-0.5 font-semibold" style={{ color }}><T s={name} /></p>
+        <p className="text-white/90"><T s={text || "（没有留下论点摘要）"} /></p>
       </div>
     </Html>
   </>;

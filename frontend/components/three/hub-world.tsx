@@ -1,4 +1,6 @@
 "use client";
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CanvasTexture, DoubleSide, SRGBColorSpace, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial } from "three";
@@ -46,6 +48,7 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
 }
 
 function LandmarkSpot({ landmark, active, current, onSelect }: { landmark: Landmark; active: boolean; current: boolean; onSelect: () => void }) {
+  const { t: tr } = useLocale();
   const [hovered, setHovered] = useState(false);
   useEffect(() => {
     if (!hovered) return;
@@ -71,10 +74,10 @@ function LandmarkSpot({ landmark, active, current, onSelect }: { landmark: Landm
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         aria-current={current ? "page" : undefined}
-        aria-label={landmark.label}
+        aria-label={tr(landmark.label)}
         className={`whitespace-nowrap rounded-full border px-3 py-1 text-center text-sm backdrop-blur transition duration-300 ${showName ? "opacity-100" : "pointer-events-none opacity-0"} ${active ? "border-white/70 bg-white/20 text-white" : "border-white/20 bg-black/50 text-white/90"}`}
       >
-        <span className="text-[11px] text-white/75">{landmark.hint}</span>
+        <span className="text-[11px] text-white/75"><T s={landmark.hint} /></span>
       </button>
     </Html>
   </group>;

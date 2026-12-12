@@ -48,7 +48,7 @@ function useOnlineStatus(): boolean {
 /* ── 3D 世界外壳（实验版本） ── */
 const HubWorld = dynamic(() => import("@/components/three/hub-world").then(m => m.HubWorld), {
   ssr: false,
-  loading: () => <div className="absolute inset-0 grid place-items-center text-sm text-white/50">正在搭建 3D 世界…</div>,
+  loading: () => <div className="absolute inset-0 grid place-items-center text-sm text-white/50"><T s={"正在搭建 3D 世界…"} /></div>,
 });
 
 const MODE_KEY = "litchi-view-mode";
@@ -181,14 +181,14 @@ function WorldShell({ children }: { children: React.ReactNode }) {
         <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-sm backdrop-blur">
           <Link href="/" className="font-semibold text-[#e8a33d]">🍒 litchi-head</Link>
           <span className="text-white/40">/</span>
-          <span className="font-medium text-white">{meta.title}</span>
-          <span className="hidden text-white/40 md:inline">· {landmark.hint}</span>
+          <span className="font-medium text-white"><T s={meta.title} /></span>
+          <span className="hidden text-white/40 md:inline">· <T s={landmark.hint} /></span>
         </div>
         <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-xs backdrop-blur">
           <HeaderStatusDot />
           {scene
             ? <Link href="/" className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">🌐 {t("回到世界")}</Link>
-            : <button onClick={() => setPanelOpen(o => !o)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10">{panelOpen ? `🌐 ${t("探索 3D 世界")}` : `📄 ${t("打开页面内容")}`}</button>}
+            : <button onClick={() => setPanelOpen(o => !o)} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10"><T s={panelOpen ? `🌐 ${t("探索 3D 世界")}` : `📄 ${t("打开页面内容")}`} /></button>}
           <button onClick={() => setViewMode("2d")} className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10" title={t("切回原来的二维布局")}>2D</button>
           <LanguageSelect />
         </div>
@@ -208,7 +208,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
           >
             <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-black/20 px-3 py-2">
               <button onClick={() => router.back()} className="rounded-full px-3 py-1 text-sm text-white/80 hover:bg-white/10" title={t("回到上一个页面")}>← {t("返回")}</button>
-              <span className="min-w-0 flex-1 truncate text-center text-sm font-medium text-white">{meta.title}</span>
+              <span className="min-w-0 flex-1 truncate text-center text-sm font-medium text-white"><T s={meta.title} /></span>
               <button onClick={() => setPanelOpen(false)} className="rounded-full px-3 py-1 text-sm text-white/80 hover:bg-white/10" title={t("收起页面，回到 3D 世界（Esc）")}>✕ {t("关闭")}</button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">{children}</div>
@@ -216,14 +216,14 @@ function WorldShell({ children }: { children: React.ReactNode }) {
       {browsing && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/60 p-1.5 text-xs text-white/70 backdrop-blur">
         <button onClick={() => step(-1)} aria-label={t("上一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">◀</button>
         <span className="min-w-[180px] px-2 text-center">
-          <span className="block text-sm font-medium text-white">{focus.label}{atCurrent ? ` · ${t("当前")}` : ""}</span>
-          <span className="hidden text-white/55 sm:block">{focus.hint}</span>
+          <span className="block text-sm font-medium text-white"><T s={focus.label} /><T s={atCurrent ? ` · ${t("当前")}` : ""} /></span>
+          <span className="hidden text-white/55 sm:block"><T s={focus.hint} /></span>
         </span>
-        <button onClick={enter} className="rounded-full bg-[#e8a33d] px-4 py-2 text-sm font-medium text-black hover:bg-[#f0b65a]">{focus.scene ? `🌐 ${t("进入 3D")} →` : atCurrent ? `📄 ${t("打开页面内容")}` : `${t("进入")} →`}</button>
+        <button onClick={enter} className="rounded-full bg-[#e8a33d] px-4 py-2 text-sm font-medium text-black hover:bg-[#f0b65a]"><T s={focus.scene ? `🌐 ${t("进入 3D")} →` : atCurrent ? `📄 ${t("打开页面内容")}` : `${t("进入")} →`} /></button>
         <button onClick={() => step(1)} aria-label={t("下一个地标")} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base text-white hover:bg-white/25">▶</button>
       </div>}
       {!scene && stockCode && !panelOpen && <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/55 py-1.5 pl-4 pr-1.5 text-xs text-white/70 backdrop-blur">
-        <span><span className="font-medium text-white">{meta.title}</span><span className="hidden sm:inline"> · {t("拖动旋转、滚轮缩放，点别的地标飞过去")}</span></span>
+        <span><span className="font-medium text-white"><T s={meta.title} /></span><span className="hidden sm:inline"> · {t("拖动旋转、滚轮缩放，点别的地标飞过去")}</span></span>
         <button onClick={() => setPanelOpen(true)} className="rounded-full bg-white/15 px-3 py-1 text-white hover:bg-white/25">📄 {t("打开页面内容")}</button>
       </div>}
     </div>
@@ -246,7 +246,7 @@ function ClassicShell({ children, webglMissing }: { children: React.ReactNode; w
             ⚠ {t("网络已断开，数据可能无法更新")}
           </div>
         )}
-        {webglMissing && <div className="border-b border-bg-tertiary px-4 py-2 text-center text-xs text-text-muted">这台设备的浏览器不支持 3D 显示（WebGL），已自动使用二维布局。</div>}
+        {webglMissing && <div className="border-b border-bg-tertiary px-4 py-2 text-center text-xs text-text-muted"><T s={"这台设备的浏览器不支持 3D 显示（WebGL），已自动使用二维布局。"} /></div>}
         <BackendStatusIndicator />
         <LoadingBar />
         <Header meta={meta} />

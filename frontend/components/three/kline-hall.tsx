@@ -1,5 +1,6 @@
 "use client";
 /** K 线馆：全屏只看 K 线。山脉在前，MACD/KDJ/RSI 三层玻璃板阶梯式排在后面，金叉死叉打标记。 */
+import { T } from "@/components/shared/t";
 import { useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -40,14 +41,14 @@ export function KlineHallScene({ bars, view, layers, digits, volumeUnit, onPick,
     {view.jumps.map(j => <group key={j.date} position={[xs[j.index] - step / 2, 0, 0]}>
       <mesh position={[0, 4.6, -2]}><boxGeometry args={[0.04, 9.2, 4.6]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.16} depthWrite={false} /></mesh>
       <Html position={[0, LIFT + HEIGHT + 0.35, 0.3]} center distanceFactor={14} zIndexRange={[6, 0]} className="pointer-events-none">
-        <div className="whitespace-nowrap rounded bg-[#f6ad55]/90 px-1.5 py-0.5 text-[10px] font-medium text-black">{j.date.slice(2)} 价格跳变 {j.pct > 0 ? "+" : ""}{j.pct.toFixed(1)}%（可能拆分/除权）</div>
+        <div className="whitespace-nowrap rounded bg-[#f6ad55]/90 px-1.5 py-0.5 text-[10px] font-medium text-black"><T s={"{0} 价格跳变"} v={[j.date.slice(2)]} /><T s={" "} /><T s={j.pct > 0 ? "+" : ""} /><T s={"{0}%（可能拆分/除权）"} v={[j.pct.toFixed(1)]} /></div>
       </Html>
     </group>)}
     <IndicatorLayers view={view} xs={xs} step={step} priceY={priceY} layers={layers} onPick={onPick} width={WIDTH} />
-    {ticks.map(c => <Html key={c.date} position={[c.x, -0.05, 0.7]} center distanceFactor={16} zIndexRange={[5, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-[10px] text-white/50">{c.date.slice(2)}</div></Html>)}
-    {[high, (high + low) / 2, low].map(p => <Html key={p} position={[-WIDTH / 2 - 0.35, priceY(p), 0]} distanceFactor={16} zIndexRange={[5, 0]} className="pointer-events-none"><div className="-translate-x-full -translate-y-1/2 whitespace-nowrap text-[10px] text-white/55">{p.toFixed(digits)}</div></Html>)}
+    {ticks.map(c => <Html key={c.date} position={[c.x, -0.05, 0.7]} center distanceFactor={16} zIndexRange={[5, 0]} className="pointer-events-none"><div className="whitespace-nowrap text-[10px] text-white/50"><T s={c.date.slice(2)} /></div></Html>)}
+    {[high, (high + low) / 2, low].map(p => <Html key={p} position={[-WIDTH / 2 - 0.35, priceY(p), 0]} distanceFactor={16} zIndexRange={[5, 0]} className="pointer-events-none"><div className="-translate-x-full -translate-y-1/2 whitespace-nowrap text-[10px] text-white/55"><T s={p.toFixed(digits)} /></div></Html>)}
     {h && <Html position={[h.x, LIFT + h.wickY + h.wickH / 2 + 0.3, 0]} center distanceFactor={12} zIndexRange={[7, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white">{h.date} 收 {h.bar.close.toFixed(digits)}</div>
+      <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white"><T s={"{0} 收 {1}"} v={[h.date, h.bar.close.toFixed(digits)]} /></div>
     </Html>}
     <OrbitControls target={[-2.2, 4.4, -1.6]} enablePan screenSpacePanning minDistance={6} maxDistance={32} maxPolarAngle={Math.PI / 1.9} />
   </Canvas>;

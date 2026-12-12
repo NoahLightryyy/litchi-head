@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CameraControls, Line } from "@react-three/drei";
@@ -149,9 +150,9 @@ function Pedestal({ quote, reducedMotion }: { quote: Load<Quote>; reducedMotion:
     <Html position={[0, 3.6, 0]} center distanceFactor={24} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-xl bg-black/65 px-4 py-2 text-center backdrop-blur">
         {q ? <>
-          <p className="text-sm text-white/80">{q.name}</p>
-          <p className="text-2xl font-semibold" style={{ color }}>{q.price.toFixed(q.digits ?? 2)} <span className="text-base">{q.change_pct > 0 ? "+" : ""}{q.change_pct.toFixed(2)}%</span></p>
-        </> : <p className="text-sm text-white/70">{quote.state === "loading" ? "正在读取报价…" : quote.state === "ok" ? "" : quote.message}</p>}
+          <p className="text-sm text-white/80"><T s={q.name} /></p>
+          <p className="text-2xl font-semibold" style={{ color }}><T s={q.price.toFixed(q.digits ?? 2)} /> <span className="text-base"><T s={q.change_pct > 0 ? "+" : ""} /><T s={q.change_pct.toFixed(2)} />%</span></p>
+        </> : <p className="text-sm text-white/70"><T s={quote.state === "loading" ? "正在读取报价…" : quote.state === "ok" ? "" : quote.message} /></p>}
       </div>
     </Html>
   </group>;
@@ -168,7 +169,7 @@ function StationBase({ station, active, onFocus, children }: { station: Station;
     </mesh>
     {children}
     <Html position={[0, -0.1, 3.9]} center distanceFactor={14} zIndexRange={[6, 0]}>
-      <button onClick={() => onFocus(station.id)} className={`whitespace-nowrap rounded-full px-3 py-1 text-sm backdrop-blur ${active ? "bg-white text-black" : "bg-black/60 text-white/90 hover:bg-black/80"}`}>{station.label}</button>
+      <button onClick={() => onFocus(station.id)} className={`whitespace-nowrap rounded-full px-3 py-1 text-sm backdrop-blur ${active ? "bg-white text-black" : "bg-black/60 text-white/90 hover:bg-black/80"}`}><T s={station.label} /></button>
     </Html>
   </group>;
 }
@@ -178,7 +179,7 @@ function Gate<T>({ load, children }: { load: Load<T>; children: (data: T) => Rea
   if (load.state === "ok") return <>{children(load.data)}</>;
   const text = load.state === "loading" ? "读取中…" : load.message;
   return <Html position={[0, 1.2, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-    <div className={`w-[220px] rounded-lg px-3 py-2 text-center text-xs backdrop-blur ${load.state === "error" ? "bg-[#e5534b]/25 text-[#ffb4ae]" : "bg-black/60 text-white/75"}`}>{text}</div>
+    <div className={`w-[220px] rounded-lg px-3 py-2 text-center text-xs backdrop-blur ${load.state === "error" ? "bg-[#e5534b]/25 text-[#ffb4ae]" : "bg-black/60 text-white/75"}`}><T s={text} /></div>
   </Html>;
 }
 
@@ -186,7 +187,7 @@ function Gate<T>({ load, children }: { load: Load<T>; children: (data: T) => Rea
 function Tip({ at, text }: { at: Vec3 | null; text: string }) {
   if (!at) return null;
   return <Html position={at} center distanceFactor={10} zIndexRange={[7, 0]} className="pointer-events-none">
-    <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white">{text}</div>
+    <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white"><T s={text} /></div>
   </Html>;
 }
 
@@ -214,7 +215,7 @@ function KlineMountain({ bars, onPick }: { bars: Bar[]; onPick: (p: Pick) => voi
     </group>)}
     {ma.map(m => m.points.length > 1 && <Line key={m.n} points={m.points} color={m.color} lineWidth={2} />)}
     <Html position={[-4.9, lift + 3.9, 0]} distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap text-[11px] text-white/70">最高 {high.toFixed(2)} · 最低 {low.toFixed(2)} · <span style={{ color: "#f6ad55" }}>MA5</span> <span style={{ color: "#7aa2f7" }}>MA20</span></div>
+      <div className="whitespace-nowrap text-[11px] text-white/70"><T s={"最高 {0} · 最低 {1} ·"} v={[high.toFixed(2), low.toFixed(2)]} /><T s={" "} /><span style={{ color: "#f6ad55" }}>MA5</span> <span style={{ color: "#7aa2f7" }}>MA20</span></div>
     </Html>
     <Tip at={h ? [h.x, lift + h.wickY + h.wickH / 2 + 0.35, 0] : null} text={h ? `${h.date.slice(5)} 收 ${h.bar.close.toFixed(2)}` : ""} />
   </group>;
@@ -240,7 +241,7 @@ function FlowReservoir({ flows, days, onPick }: { flows: Flow[]; days: number; o
       <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={hover === i ? 1 : 0.35} />
     </mesh>)}
     <Html position={[0, 0.8, 0.9]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85">近 {columns.length} 天主力合计 <span style={{ color: waterColor }}>{yuan(total)}</span></div>
+      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85"><T s={"近 {0} 天主力合计"} v={[columns.length]} /><T s={" "} /><span style={{ color: waterColor }}><T s={yuan(total)} /></span></div>
     </Html>
     <Tip at={h ? [h.x, base + Math.max(h.h, 0) + 0.35, 0] : null} text={h ? `${h.date.slice(5)} ${yuan(h.value)}` : ""} />
   </group>;
@@ -266,10 +267,10 @@ function FinanceCity({ reports, onPick }: { reports: Report[]; onPick: (p: Pick)
       <meshStandardMaterial color={b.color} emissive={b.color} emissiveIntensity={hover === i ? 0.9 : b.latest ? 0.45 : 0.15} transparent opacity={b.latest ? 1 : 0.8} />
     </mesh>)}
     {streets.map(([name, z]) => <Html key={name} position={[-(dates.length * 0.375) - 0.6, ground, z]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap text-right text-[11px] text-white/75">{name}</div>
+      <div className="whitespace-nowrap text-right text-[11px] text-white/75"><T s={name} /></div>
     </Html>)}
     <Html position={[0, 0.2, 2.9]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap text-[11px] text-white/60">{dates.length ? `${reportLabel(dates[0])} → ${reportLabel(dates[dates.length - 1])}（最右一排最亮＝最新）` : ""}</div>
+      <div className="whitespace-nowrap text-[11px] text-white/60"><T s={dates.length ? `${reportLabel(dates[0])} → ${reportLabel(dates[dates.length - 1])}（最右一排最亮＝最新）` : ""} /></div>
     </Html>
     <Tip at={h ? [h.x, ground + Math.max(h.h, 0) + 0.35, h.z] : null} text={h && h.value !== null ? `${h.street} ${reportLabel(h.date)} ${h.value.toFixed(2)}%` : ""} />
   </group>;
@@ -317,7 +318,7 @@ function Battlefield({ battle, onPick, reducedMotion }: { battle: Battle; onPick
       <boxGeometry args={[0.1, Math.max(b.h, 0.01), 0.1]} /><meshStandardMaterial color={b.color} emissive={b.color} emissiveIntensity={hover === i ? 0.9 : 0.3} transparent opacity={0.75} />
     </mesh>)}
     <Html position={[0, lift + 3.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85">{battle.backup && battle.day && <span className="text-[#f5c542]">{battle.day.slice(5)} 最近交易日 · </span>}最新 {last.close.toFixed(2)}{pct !== null && <span style={{ color: pct > 0 ? "#e5534b" : pct < 0 ? "#2ea043" : "#8b949e" }}> {pct > 0 ? "+" : ""}{pct.toFixed(2)}%</span>} · 高 {r.high.toFixed(2)} 低 {r.low.toFixed(2)}{battle.ref ? ` · 昨收 ${battle.ref.toFixed(2)}` : " · 昨收日期未对上，不画平面"}</div>
+      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85">{battle.backup && battle.day && <span className="text-[#f5c542]"><T s={"{0} 最近交易日 ·"} v={[battle.day.slice(5)]} /><T s={" "} /></span>}<T s={"最新 {0}"} v={[last.close.toFixed(2)]} />{pct !== null && <span style={{ color: pct > 0 ? "#e5534b" : pct < 0 ? "#2ea043" : "#8b949e" }}> <T s={pct > 0 ? "+" : ""} /><T s={pct.toFixed(2)} />%</span>}<T s={" "} /><T s={"· 高 {0} 低 {1}"} v={[r.high.toFixed(2), r.low.toFixed(2)]} /><T s={battle.ref ? ` · 昨收 ${battle.ref.toFixed(2)}` : " · 昨收日期未对上，不画平面"} /></div>
     </Html>
     <Tip at={v ? [v.x, 0.3 + v.h, 0.5] : null} text={v ? `${hm(v.from)} ${Math.round(v.volume / 100).toLocaleString()} 手` : ""} />
   </group>;
@@ -339,7 +340,7 @@ function TrustArena({ reports, onPick }: { reports: TrustLike[]; onPick: (p: Pic
       onClick={e => { e.stopPropagation(); onPick({ title: `${p.report.agent_name} 的战绩`, lines: [["名次", `第 ${p.rank}`], ["胜率", `${(p.report.win_rate * 100).toFixed(0)}%`], ["Brier 校准", `${p.report.brier_score.toFixed(3)}（越低越准）`], ["置信度偏差", `${biasText(p.report.confidence_bias)}（${(p.report.confidence_bias * 100).toFixed(0)}%）`], ["趋势", p.report.trend_direction === "improving" ? "↑ 提升" : p.report.trend_direction === "declining" ? "↓ 下降" : "→ 稳定"], ["样本", `${p.report.total_predictions} 次`], ["状态", p.report.is_reliable ? "可靠，已参与权重调整" : "待观察，权重待激活"]] }); }}>
       <mesh position={[0, 0.1 + p.h / 2, 0]}><boxGeometry args={[0.8, p.h, 0.8]} /><meshStandardMaterial color={p.color} emissive={p.color} emissiveIntensity={hover === i ? 0.8 : 0.3} metalness={0.3} roughness={0.4} /></mesh>
       <Html position={[0, p.h + 0.45, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-        <div className="whitespace-nowrap text-center text-[11px] leading-tight text-white"><p className="text-white/80">{p.report.agent_name}</p><p style={{ color: p.color }}>{(p.report.win_rate * 100).toFixed(0)}%</p></div>
+        <div className="whitespace-nowrap text-center text-[11px] leading-tight text-white"><p className="text-white/80"><T s={p.report.agent_name} /></p><p style={{ color: p.color }}><T s={(p.report.win_rate * 100).toFixed(0)} />%</p></div>
       </Html>
     </group>)}
   </group>;
@@ -358,12 +359,12 @@ function HoldingPillars({ holdings }: { holdings: Holdings }) {
         <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.18, 0.22, h, 20]} />
           <meshStandardMaterial color={color} emissive={color} emissiveIntensity={i < 3 ? 1.2 : 0.45} toneMapped={i >= 3} metalness={0.4} roughness={0.3} /></mesh>
         <Html position={[0, h + 0.35, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
-          <div className="whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-center text-[10px] leading-tight text-white"><p>{item.name}</p><p style={{ color }}>{item.weight.toFixed(2)}%</p></div>
+          <div className="whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-center text-[10px] leading-tight text-white"><p><T s={item.name} /></p><p style={{ color }}><T s={item.weight.toFixed(2)} />%</p></div>
         </Html>
       </group>;
     })}
     <Html position={[0, 4.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px] text-white/80">{holdings.quarter} 季报前十大</div>
+      <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px] text-white/80"><T s={"{0} 季报前十大"} v={[holdings.quarter]} /></div>
     </Html>
   </group>;
 }
@@ -391,13 +392,13 @@ function Archive({ shelf }: { shelf: Shelf }) {
           </mesh>;
         })}
         <Html position={[0, 3, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
-          <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color: SHELF_COLORS[k] }}>{SHELF_LABELS[k]} {n} 条{n > 24 ? "（摆了 24 本）" : ""}</div>
+          <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color: SHELF_COLORS[k] }}><T s={"{0} {1} 条"} v={[SHELF_LABELS[k], n]} /><T s={n > 24 ? "（摆了 24 本）" : ""} /></div>
         </Html>
       </group>;
     })}
     {shelf.latest.length > 0 && <Html position={[0, 3.75, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="w-[260px] space-y-0.5 rounded-lg bg-black/60 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur">
-        {shelf.latest.map((n, i) => <p key={i} className="truncate"><span style={{ color: SHELF_COLORS[n.kind] }}>■ </span>{n.title}</p>)}
+        {shelf.latest.map((n, i) => <p key={i} className="truncate"><span style={{ color: SHELF_COLORS[n.kind] }}>■ </span><T s={n.title} /></p>)}
       </div>
     </Html>}
   </group>;
@@ -423,13 +424,13 @@ function DossierChain({ dossier, reducedMotion }: { dossier: Dossier; reducedMot
       </mesh>
       <mesh position={[0, -0.8, 0]}><cylinderGeometry args={[0.03, 0.03, 1.6, 6]} /><meshBasicMaterial color="#7aa2f7" transparent opacity={lit ? 0.35 : 0.12} /></mesh>
       <Html position={[0, r + 0.45, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
-        <div className={`whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px] ${lit ? "text-white/90" : "text-white/50"}`}>{label}</div>
+        <div className={`whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px] ${lit ? "text-white/90" : "text-white/50"}`}><T s={label} /></div>
       </Html>
     </group>)}
     {lit && <mesh ref={runner} position={[-2.4, 1.6, 0]}><sphereGeometry args={[0.08, 12, 12]} /><meshBasicMaterial color="#ffffff" toneMapped={false} /></mesh>}
     <Html position={[0, 3.25, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="w-[240px] rounded-lg bg-black/60 px-2.5 py-1.5 text-center text-[11px] text-white/80 backdrop-blur">
-        {lit ? <span className="line-clamp-2">{dossier.niche ?? "已有 AI 解读，点展台查看"}</span> : "还没有公司解读：点展台，在右边卡片里一键生成"}
+        {lit ? <span className="line-clamp-2"><T s={dossier.niche ?? "已有 AI 解读，点展台查看"} /></span> : "还没有公司解读：点展台，在右边卡片里一键生成"}
       </div>
     </Html>
   </group>;
@@ -447,13 +448,13 @@ function PolicySteles({ tablet, reducedMotion }: { tablet: Tablet; reducedMotion
       <mesh position={[0, 0.16 + h(n) / 2, 0]}><boxGeometry args={[1, h(n), 0.22]} /><meshPhysicalMaterial color={color} metalness={0.3} roughness={0.3} clearcoat={1} emissive={color} emissiveIntensity={n ? 0.35 : 0.05} /></mesh>
       {Array.from({ length: Math.min(n, 8) }, (_, i) => <mesh key={i} position={[0, 0.4 + i * 0.22, 0.12]}><boxGeometry args={[0.7, 0.03, 0.01]} /><meshBasicMaterial color="#ffffff" toneMapped={false} transparent opacity={0.85} /></mesh>)}
       <Html position={[0, 0.16 + h(n) + 0.3, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
-        <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color }}>{label} {n} 篇</div>
+        <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color }}><T s={"{0} {1} 篇"} v={[label, n]} /></div>
       </Html>
     </group>)}
     <mesh ref={ring} position={[0, 3.3, 0]}><torusGeometry args={[0.35, 0.05, 12, 48]} /><meshStandardMaterial color="#f6c945" emissive="#f6c945" emissiveIntensity={2.2} toneMapped={false} /></mesh>
     {tablet.latest.length > 0 && <Html position={[0, 4.0, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="w-[260px] space-y-0.5 rounded-lg bg-black/60 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur">
-        {tablet.latest.map((t, i) => <p key={i} className="truncate"><span className="text-[#f6c945]">📜 </span>{t}</p>)}
+        {tablet.latest.map((t, i) => <p key={i} className="truncate"><span className="text-[#f6c945]">📜 </span><T s={t} /></p>)}
       </div>
     </Html>}
   </group>;

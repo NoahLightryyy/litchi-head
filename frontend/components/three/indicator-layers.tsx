@@ -1,5 +1,6 @@
 "use client";
 /** K 线山脉的指标层：均线/布林叠在山上，MACD、KDJ、RSI 三层玻璃板阶梯式排在山后，金叉死叉打标记。 */
+import { T } from "@/components/shared/t";
 import { useMemo, useState } from "react";
 import { Line } from "@react-three/drei";
 import type { Value } from "@/lib/chart-indicators";
@@ -93,10 +94,10 @@ function Tier({ width, at, title, legend, guides, guideText, children }: { width
     <mesh position={[0, at.y + TIER_H / 2, at.z - 0.03]}><planeGeometry args={[width + 0.6, TIER_H + 0.2]} /><meshStandardMaterial color="#9ec5ff" transparent opacity={0.07} side={2} depthWrite={false} /></mesh>
     {guides.map((g, i) => <group key={i}>
       <Line points={[[-width / 2 - 0.25, g, at.z], [width / 2 + 0.25, g, at.z]]} color="#cfe0ff" lineWidth={0.8} transparent opacity={0.35} dashed dashSize={0.12} gapSize={0.1} />
-      {guideText?.[i] && <Html position={[width / 2 + 0.45, g, at.z]} distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none"><div className="-translate-y-1/2 whitespace-nowrap text-[9px] text-white/45">{guideText[i]}</div></Html>}
+      {guideText?.[i] && <Html position={[width / 2 + 0.45, g, at.z]} distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none"><div className="-translate-y-1/2 whitespace-nowrap text-[9px] text-white/45"><T s={guideText[i]} /></div></Html>}
     </group>)}
     <Html position={[-width / 2 - 0.3, at.y + TIER_H + 0.12, at.z]} distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="-translate-y-full whitespace-nowrap text-[10px] text-white/70">{title} {legend.map(([t, c]) => <span key={t} className="ml-1.5" style={{ color: c }}>{t}</span>)}</div>
+      <div className="-translate-y-full whitespace-nowrap text-[10px] text-white/70"><T s={title} /> {legend.map(([t, c]) => <span key={t} className="ml-1.5" style={{ color: c }}><T s={t} /></span>)}</div>
     </Html>
     {children}
   </group>;
@@ -115,7 +116,7 @@ function Marker({ signal, at, onPick }: { signal: Signal; at: Vec3; onPick: (p: 
     <mesh rotation={[up ? 0 : Math.PI, 0, 0]}><coneGeometry args={[0.09, 0.22, 12]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={hover ? 1.2 : 0.6} /></mesh>
     <mesh><sphereGeometry args={[0.2, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     <Html position={[0, up ? -0.22 : 0.22, 0]} center distanceFactor={14} zIndexRange={[6, 0]} className="pointer-events-none">
-      <div className={`whitespace-nowrap rounded px-1 text-[9px] font-medium ${hover ? "bg-black/85" : "bg-black/50"} ${signal.distorted ? "opacity-50" : ""}`} style={{ color }}>{hover ? `${signal.date.slice(5)} ${signal.title}${signal.distorted ? "（可能失真）" : ""}` : `${signalWord(signal)}${signal.distorted ? "?" : ""}`}</div>
+      <div className={`whitespace-nowrap rounded px-1 text-[9px] font-medium ${hover ? "bg-black/85" : "bg-black/50"} ${signal.distorted ? "opacity-50" : ""}`} style={{ color }}><T s={hover ? `${signal.date.slice(5)} ${signal.title}${signal.distorted ? "（可能失真）" : ""}` : `${signalWord(signal)}${signal.distorted ? "?" : ""}`} /></div>
     </Html>
   </group>;
 }

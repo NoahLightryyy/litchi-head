@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { Html as DreiHtml, Environment, Grid, Lightformer, Sparkles, Stars } from "@react-three/drei";
 import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
@@ -156,7 +157,7 @@ export function Glass({ children, className = "" }: { children: React.ReactNode;
 
 export function SceneMessage({ title, children }: { title: string; children?: React.ReactNode }) {
   return <div className="absolute inset-0 z-10 grid place-items-center p-6">
-    <Glass className="max-w-md text-center"><p className="mb-2 text-base font-semibold text-white">{title}</p>{children}</Glass>
+    <Glass className="max-w-md text-center"><p className="mb-2 text-base font-semibold text-white"><T s={title} /></p>{children}</Glass>
   </div>;
 }
 

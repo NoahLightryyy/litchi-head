@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -21,7 +22,7 @@ export function VaultScene({ holdings, selected, onSelect, reducedMotion }: { ho
     <Door reducedMotion={reducedMotion} />
     {v.items.map(it => <Stack key={it.holding.id} item={it} selected={selected === it.holding.id} onSelect={onSelect} />)}
     {v.sectors.map(s => <Html key={s.name} position={[Math.sin(s.angle) * 6.6, 0.2, Math.cos(s.angle) * 6.6]} center distanceFactor={13} zIndexRange={[4, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[11px]" style={{ color: s.color }}>{s.name} {(s.share * 100).toFixed(1)}%</div>
+      <div className="whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[11px]" style={{ color: s.color }}><T s={s.name} /> <T s={(s.share * 100).toFixed(1)} />%</div>
     </Html>)}
     <OrbitControls enablePan={false} minDistance={6} maxDistance={24} maxPolarAngle={Math.PI / 2.1} autoRotate={!reducedMotion && selected === null} autoRotateSpeed={0.4} />
   </Canvas>;
@@ -52,7 +53,7 @@ function Stack({ item, selected, onSelect }: { item: ReturnType<typeof vaultLayo
     <mesh position={[0, bars * 0.25 + 0.06, 0]}><cylinderGeometry args={[0.18, 0.18, 0.06, 20]} /><meshBasicMaterial color={cap} toneMapped={false} /></mesh>
     <Html position={[0, bars * 0.25 + 0.5, 0]} center distanceFactor={12} zIndexRange={[5, 0]}>
       <button onClick={() => onSelect(item.holding.id)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] backdrop-blur ${selected ? "bg-white text-black" : "bg-black/55 text-white/85"}`}>
-        {item.holding.name} {(item.share * 100).toFixed(1)}%
+        <T s={item.holding.name} /> <T s={(item.share * 100).toFixed(1)} />%
       </button>
     </Html>
   </group>;

@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -26,7 +27,7 @@ function Core({ overall, reducedMotion }: { overall: string; reducedMotion: bool
   return <group>
     <mesh ref={m} position={[0, 1.4, 0]}><sphereGeometry args={[0.8, 32, 32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.9} transparent opacity={0.85} /></mesh>
     <Html position={[0, 2.7, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1 text-sm font-semibold" style={{ color }}>{overall === "ok" ? "全部正常" : "部分受限"}</div>
+      <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1 text-sm font-semibold" style={{ color }}><T s={overall === "ok" ? "全部正常" : "部分受限"} /></div>
     </Html>
   </group>;
 }
@@ -52,7 +53,7 @@ function Generator({ source, position, selected, onSelect, reducedMotion }: { so
     </group>
     <Html position={[0, -0.25, 0.8]} center distanceFactor={12} zIndexRange={[5, 0]}>
       <button onClick={() => onSelect(source.name)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] backdrop-blur ${selected ? "bg-white text-black" : "bg-black/55 text-white/85"}`}>
-        <span style={{ color: selected ? undefined : color }}>●</span> {sourceLabel(source.name)}
+        <span style={{ color: selected ? undefined : color }}>●</span> <T s={sourceLabel(source.name)} />
       </button>
     </Html>
   </group>;

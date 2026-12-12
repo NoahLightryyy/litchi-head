@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -37,9 +38,9 @@ function Tower({ index, x, reducedMotion }: { index: IndexLite; x: number; reduc
     <mesh ref={top} position={[0, 0.3 + h + 0.45, 0]}><octahedronGeometry args={[0.32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.6} toneMapped={false} /></mesh>
     <Html position={[0, 0.3 + h + 1.25, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center backdrop-blur">
-        <p className="text-xs text-white/75">{index.name}</p>
-        <p className="text-lg font-semibold" style={{ color }}>{index.price.toFixed(2)}</p>
-        <p className="text-xs" style={{ color }}>{index.change_pct > 0 ? "+" : ""}{index.change_pct.toFixed(2)}%</p>
+        <p className="text-xs text-white/75"><T s={index.name} /></p>
+        <p className="text-lg font-semibold" style={{ color }}><T s={index.price.toFixed(2)} /></p>
+        <p className="text-xs" style={{ color }}><T s={index.change_pct > 0 ? "+" : ""} /><T s={index.change_pct.toFixed(2)} />%</p>
       </div>
     </Html>
   </group>;
@@ -55,7 +56,7 @@ function BeaconPost({ beacon, onPick }: { beacon: Beacon; onPick: (id: string) =
     <mesh position={[0, beacon.height + 0.2, 0]}><sphereGeometry args={[0.2, 16, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 3.2 : 2.2} toneMapped={false} /></mesh>
     <Html position={[0, beacon.height + 0.65, 0]} center distanceFactor={13} zIndexRange={[5, 0]}>
       <button onClick={() => onPick(beacon.id)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] backdrop-blur ${hovered ? "bg-white/25 text-white" : "bg-black/55 text-white/85"}`}>
-        {beacon.name} <span style={{ color: beacon.color }}>{beacon.change_pct > 0 ? "+" : ""}{beacon.change_pct.toFixed(2)}%</span>
+        <T s={beacon.name} /> <span style={{ color: beacon.color }}><T s={beacon.change_pct > 0 ? "+" : ""} /><T s={beacon.change_pct.toFixed(2)} />%</span>
       </button>
     </Html>
   </group>;
@@ -63,6 +64,6 @@ function BeaconPost({ beacon, onPick }: { beacon: Beacon; onPick: (id: string) =
 
 function SideLabel({ x, text, color }: { x: number; text: string; color: string }) {
   return <Html position={[x, 0.2, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-    <div className="whitespace-nowrap text-sm font-semibold" style={{ color }}>{text}</div>
+    <div className="whitespace-nowrap text-sm font-semibold" style={{ color }}><T s={text} /></div>
   </Html>;
 }

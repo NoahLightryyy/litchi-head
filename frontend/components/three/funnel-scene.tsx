@@ -1,4 +1,5 @@
 "use client";
+import { T } from "@/components/shared/t";
 import { useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -68,8 +69,7 @@ function LayerRing({ layer, index, total, highlighted, reducedMotion }: { layer:
     </points>
     <Html position={[layer.radius + 0.4, 0, 0]} distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-xs backdrop-blur ${highlighted ? "bg-white/25 text-white" : "bg-black/40 text-white/75"}`}>
-        <b className="mr-1 text-white">{layer.remaining}</b>只 · {layer.label}
-      </div>
+        <b className="mr-1 text-white">{layer.remaining}</b><T s={"只 · {0}"} v={[layer.label]} /></div>
     </Html>
   </group>;
 }
@@ -96,7 +96,7 @@ function CandidateOrb({ candidate, position, rank, selected, onSelect, reducedMo
     </mesh>
     <Html position={[0, size + 0.35, 0]} center distanceFactor={12} zIndexRange={[6, 0]}>
       <button onClick={() => onSelect(candidate.code)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur ${selected ? "bg-[#f6ad55] text-black" : "bg-black/55 text-white"}`}>
-        {rank}. {candidate.name} <span className="opacity-70">{candidate.score.total}</span>
+        {rank}. <T s={candidate.name} /> <span className="opacity-70">{candidate.score.total}</span>
       </button>
     </Html>
   </group>;
