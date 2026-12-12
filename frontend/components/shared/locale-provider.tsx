@@ -22,6 +22,17 @@ export function LocaleProvider({ initialLocale, children }: { initialLocale: Loc
   return <LocaleContext.Provider value={{locale,setLocale,t: (text, vars) => translate(locale,text,vars),saved}}>{children}</LocaleContext.Provider>;
 }
 
+/**
+ * 把外层的语言设置接到另一个 React 根里（比如 3D 场景里 drei 的 Html 标签单独挂载，
+ * 拿不到外层的 Context，不接的话标签会一直按中文显示）。
+ */
+export function useLocaleValue() {
+  return useContext(LocaleContext);
+}
+export function LocaleRelay({ value, children }: { value: ReturnType<typeof useLocaleValue>; children: React.ReactNode }) {
+  return value ? <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider> : <>{children}</>;
+}
+
 /** 不要求外层有 Provider：没有时按中文显示（测试、独立渲染时不报错）。 */
 export function useOptionalLocale() {
   const value = useContext(LocaleContext);

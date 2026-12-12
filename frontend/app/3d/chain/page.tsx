@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
@@ -91,16 +92,16 @@ function Chain() {
         <button onClick={() => setPick(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button>
       </div>
       {node && <>
-        <p className="mt-2 whitespace-pre-line text-sm text-white/85"><T s={node.detail} /></p>
+        <p className="mt-2 whitespace-pre-line text-sm text-white/85"><MachineText text={node.detail} /></p>
         {node.stockCode && <Link href={`/stock/${node.stockCode}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25"><T s={"走进 {0} 的 3D 世界 →"} v={[node.stockCode]} /></Link>}
         {links.length > 0 && <><p className="mt-3 text-xs text-white/55"><T s={"相关联的环节"} /></p>
           <ul className="mt-1 space-y-1">{links.map(({ e, i }) => <li key={i}><button onClick={() => setPick({ kind: "edge", index: i })} className="w-full rounded bg-white/5 px-2 py-1 text-left text-xs text-white/85 hover:bg-white/10">
             <T s={e.source === node.id ? `下游 → ${label(e.target)}` : `上游 ← ${label(e.source)}`} />
           </button></li>)}</ul></>}
       </>}
-      {edge && <p className="mt-2 text-sm text-white/85"><T s={edge.text} /></p>}
+      {edge && <p className="mt-2 text-sm text-white/85"><MachineText text={edge.text} /></p>}
       {verified && sources((node ?? edge)!.sourceIds).length > 0 && <div className="mt-3 space-y-1"><p className="text-xs text-white/55"><T s={"依据"} /></p>
-        {sources((node ?? edge)!.sourceIds).map(s => <a key={s.id} href={s.url} target="_blank" rel="noreferrer" className="block rounded bg-white/5 px-2 py-1 text-[11px] text-[#9fb4ff] hover:bg-white/10"><T s={s.publisher} /> · <T s={s.title} />（<T s={s.published_on} />）</a>)}</div>}
+        {sources((node ?? edge)!.sourceIds).map(s => <a key={s.id} href={s.url} target="_blank" rel="noreferrer" className="block rounded bg-white/5 px-2 py-1 text-[11px] text-[#9fb4ff] hover:bg-white/10"><T s={s.publisher} /> · <MachineText text={s.title} />（<T s={s.published_on} />）</a>)}</div>}
       {!verified && <p className="mt-3 text-[11px] text-[#d6c8ff]/80"><T s={"AI 推断，待核验。"} /></p>}
     </Glass>}
   </div>;

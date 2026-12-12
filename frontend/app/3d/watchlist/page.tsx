@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -50,7 +51,7 @@ export default function WatchWorldPage() {
         <p className="mt-1 text-2xl font-semibold" style={{ color: changeColor(pq.data.change_pct) }}><T s={pq.data.price.toFixed(2)} /> <span className="text-base"><T s={pq.data.change_pct > 0 ? "+" : ""} /><T s={pq.data.change_pct.toFixed(2)} />%</span></p>
         <p className="text-[11px] text-white/45"><T s={"来源"} /><T s={" "} /><T s={pq.data.source ?? "—"} /> · <T s={pq.data.fetched_at ? pq.data.fetched_at.slice(5, 16).replace("T", " ") : "时间未知"} /><T s={" "} /><T s={"· 单一来源"} /></p>
       </> : <p className="mt-1 text-sm text-white/60"><T s={pq?.isError ? "报价没取到" : "报价读取中…"} /></p>}
-      {pick.note && <p className="mt-3 whitespace-pre-line rounded bg-white/5 p-2 text-sm text-white/85"><T s={pick.note} /></p>}
+      {pick.note && <p className="mt-3 whitespace-pre-line rounded bg-white/5 p-2 text-sm text-white/85"><MachineText text={pick.note} /></p>}
       <Link href={`/stock/${pick.code}`} className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25"><T s={"走进这只股票的 3D 世界 →"} /></Link>
     </Glass>}
   </div>;

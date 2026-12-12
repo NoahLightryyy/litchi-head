@@ -4,6 +4,7 @@
  * 数据、校验和提示口径跟二维页一致（同一套接口、解析和缓存键），只是换成 3D 世界里的玻璃卡片样式。
  */
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -81,7 +82,7 @@ export function NewsCard({ code, days, onDays }: { code: string; days: number; o
       {!view.items.length ? <p role="status" className="py-3 text-white/60"><T s={data.status === "empty" ? "所选时间范围内，检索来源没找到匹配的新闻或公告。" : "当前分类或关键词没有匹配条目。"} /></p>
         : <ul className="space-y-2">{view.items.map(item => <li key={item.id} className="rounded-lg border border-white/10 bg-white/5 p-2.5">
           <p className="text-[11px]" style={{ color: NEWS_COLORS[item.kind] }}><T s={NEWS_LABELS[item.kind]} /> · <span className="text-white/55"><T s={publicationLabel(item)} /></span></p>
-          <p className="mt-1 text-sm leading-snug text-white"><T s={item.title} /></p>
+          <p className="mt-1 text-sm leading-snug text-white"><MachineText text={item.title} /></p>
           <div className="mt-1 flex flex-wrap gap-x-3">{item.provenance.map(p => <a key={`${p.source}:${p.publisher}:${p.url}`} href={p.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><T s={"{0} · 原文 ↗"} v={[p.publisher]} /></a>)}</div>
         </li>)}</ul>}
       {view.total > 10 && <nav aria-label={tr("资料分页")} className="flex items-center justify-center gap-1">
@@ -127,7 +128,7 @@ export function useCompanyResearch(code: string) {
 
 function Insight({ insight, result }: { insight: CitedInsight; result: CompanyResearch }) {
   return <div className="space-y-1.5">
-    <p className="whitespace-pre-line break-words text-sm leading-relaxed text-white/90">{insight.basis === "disclosed" && <span className="text-white/50"><T s={"按所引资料口径："} /></span>}<T s={insight.text} /></p>
+    <p className="whitespace-pre-line break-words text-sm leading-relaxed text-white/90">{insight.basis === "disclosed" && <span className="text-white/50"><T s={"按所引资料口径："} /></span>}<MachineText text={insight.text} /></p>
     {insight.stock_impact && <div className="space-y-1 rounded-lg border border-[#7aa2f7]/25 bg-[#7aa2f7]/10 p-2 text-xs leading-relaxed text-white/85">
       <p className="font-medium text-white"><T s={"对股票的可能影响"} /><T s={" "} /><span className="font-normal text-white/50"><T s={"条件性 AI 推断"} /></span></p>
       <p><span className="text-white/50"><T s={"影响路径："} /></span><T s={insight.stock_impact.mechanism} /></p>
@@ -136,7 +137,7 @@ function Insight({ insight, result }: { insight: CitedInsight; result: CompanyRe
     </div>}
     <p className="flex flex-wrap gap-x-2 text-[11px] text-white/45">
       <span><T s={insight.basis === "disclosed" ? "资料整理 · 未独立核验" : "AI 推断"} /></span>
-      {insight.source_ids.map(id => { const src = result.sources.find(s => s.id === id); return src ? <a key={id} href={src.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><T s={src.title} /> ↗</a> : null; })}
+      {insight.source_ids.map(id => { const src = result.sources.find(s => s.id === id); return src ? <a key={id} href={src.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><MachineText text={src.title} /> ↗</a> : null; })}
     </p>
   </div>;
 }
@@ -182,7 +183,7 @@ export function CompanyCard({ code }: { code: string }) {
       })()}
       {section === "sources" && <ul className="space-y-2">
         {result.sources.map(src => <li key={src.id} className="rounded-lg bg-white/5 p-2">
-          <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><T s={src.title} /> ↗</a>
+          <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><MachineText text={src.title} /> ↗</a>
           <p className="text-white/45"><T s={src.published_at ? `公告日期 ${src.published_at}` : "更新日期未提供"} /></p>
           <details className="text-white/70"><summary className="cursor-pointer text-white/55"><T s={"本次用到的资料节选"} /></summary><p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"><T s={src.excerpt} /></p></details>
         </li>)}

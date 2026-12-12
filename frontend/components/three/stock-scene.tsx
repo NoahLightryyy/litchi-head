@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CameraControls, Line } from "@react-three/drei";
@@ -11,7 +12,7 @@ import {
 } from "@/lib/three/stock-world";
 import type { DebateTable } from "@/lib/three/scene-data";
 import { biasText, minuteRibbon, trustPodiums, type MinutePoint, type TrustLike } from "@/lib/three/more-scenes";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor, StageFloor } from "./scene-kit";
+import { DragTracker, Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor, StageFloor } from "./scene-kit";
 
 /** 每个展台的数据状态：读取中 / 失败 / 没数据 / 有数据。没数据和失败都要在展台上直接说出来。 */
 export type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "empty"; message: string } | { state: "ok"; data: T };
@@ -73,24 +74,6 @@ export function StockScene(props: StockSceneProps) {
     </Carousel>
     <Rig focus={focus} radius={radius} reducedMotion={props.reducedMotion} />
   </Canvas>;
-}
-
-/** 记录画面上的左右拖动；转盘每帧取走累计的位移。 */
-class DragTracker {
-  private x = 0;
-  private delta = 0;
-  private moved = 0;
-  down = false;
-  start(x: number) { this.down = true; this.x = x; this.moved = 0; }
-  move(x: number) {
-    if (!this.down) return;
-    const dx = x - this.x;
-    this.x = x; this.moved += Math.abs(dx);
-    if (this.moved > 4) this.delta += dx;
-  }
-  stop() { this.down = false; }
-  dragged() { return this.moved > 4; }
-  take() { const d = this.delta; this.delta = 0; return d; }
 }
 
 class CarouselState {
@@ -398,7 +381,7 @@ function Archive({ shelf }: { shelf: Shelf }) {
     })}
     {shelf.latest.length > 0 && <Html position={[0, 3.75, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="w-[260px] space-y-0.5 rounded-lg bg-black/60 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur">
-        {shelf.latest.map((n, i) => <p key={i} className="truncate"><span style={{ color: SHELF_COLORS[n.kind] }}>■ </span><T s={n.title} /></p>)}
+        {shelf.latest.map((n, i) => <p key={i} className="truncate"><span style={{ color: SHELF_COLORS[n.kind] }}>■ </span><MachineText text={n.title} /></p>)}
       </div>
     </Html>}
   </group>;

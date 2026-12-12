@@ -5,6 +5,7 @@
  * 人工核验的证据包（声明、原文定位、ETF 历史持仓）。接口、解析和缓存键与二维页一致。
  */
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,7 +67,7 @@ export function PolicyCard({ subject, q, onQuery }: { subject: Subject & { name:
 
 function Doc({ item }: { item: RelatedDocument }) {
   return <li className={box}>
-    <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-sm leading-snug text-[#9fb7ff] hover:underline"><T s={item.title} /> ↗</a>
+    <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-sm leading-snug text-[#9fb7ff] hover:underline"><MachineText text={item.title} /> ↗</a>
     <p className="mt-0.5 text-[11px] text-white/50"><T s={"{0} · 发布 {1} · {2}"} v={[item.publisher, item.published_at, SOURCES[item.source]]} /></p>
     {item.excerpt && <p className="mt-1 line-clamp-3 whitespace-pre-wrap leading-relaxed text-white/70"><T s={item.excerpt} /></p>}
     <p className="mt-1 text-[11px] text-white/40"><T s={item.relevance === "direct" ? "名称／代码提及" : "主题相关"} /><T s={" "} /><T s={"· {0} · 匹配词 {1}"} v={[item.reason, item.matched_keywords.join("、")]} /></p>
@@ -143,12 +144,12 @@ function Interpretation({ request, current }: { request: ReturnType<typeof relat
       {data.analysis.events.length > 0 && <ul className="space-y-1.5">{data.analysis.events.map((ev, i) => {
         const srcs = data.snapshot.data.filter(s => ev.source_ids.includes(s.id));
         return <li key={i}><details className={box}>
-          <summary className="cursor-pointer"><span className="font-medium text-white"><T s={ev.title} /></span> <span style={{ color: DIRECTION_COLOR[ev.impact_direction] }}><T s={"· {0}（推断）"} v={[INTERPRETATION_DIRECTION[ev.impact_direction]]} /></span></summary>
+          <summary className="cursor-pointer"><span className="font-medium text-white"><MachineText text={ev.title} /></span> <span style={{ color: DIRECTION_COLOR[ev.impact_direction] }}><T s={"· {0}（推断）"} v={[INTERPRETATION_DIRECTION[ev.impact_direction]]} /></span></summary>
           <div className="mt-1.5 space-y-1.5 leading-relaxed text-white/80">
-            <p><span className="text-white/50"><T s={"资料说了什么："} /></span><T s={ev.summary.text} /></p>
-            {INTERPRETATION_DIMENSIONS.map(([k, label]) => <p key={k}><span className="text-[#9fb7ff]"><T s={label} />：</span><T s={ev[k].text} /></p>)}
+            <p><span className="text-white/50"><T s={"资料说了什么："} /></span><MachineText text={ev.summary.text} /></p>
+            {INTERPRETATION_DIMENSIONS.map(([k, label]) => <p key={k}><span className="text-[#9fb7ff]"><T s={label} />：</span><MachineText text={ev[k].text} /></p>)}
             <p className="text-white/50"><T s={"接下来核查"} /></p><ul className="list-disc pl-4">{ev.watchpoints.map((w, j) => <li key={j}><T s={w} /></li>)}</ul>
-            <ul className="space-y-0.5 border-t border-white/10 pt-1.5">{srcs.map(s => <li key={s.id}><a href={s.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><T s={s.title} /> ↗</a><span className="text-white/45"><T s={" "} /><T s={"· {0} · 发布 {1}"} v={[s.publisher, pubTime(s.published_at)]} /></span></li>)}</ul>
+            <ul className="space-y-0.5 border-t border-white/10 pt-1.5">{srcs.map(s => <li key={s.id}><a href={s.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><MachineText text={s.title} /> ↗</a><span className="text-white/45"><T s={" "} /><T s={"· {0} · 发布 {1}"} v={[s.publisher, pubTime(s.published_at)]} /></span></li>)}</ul>
             <p className="text-[11px] text-white/40"><T s={"引用片段来自保存的标题或节选，不代表读过完整原文；同一事件的转载不算独立验证。"} /></p>
           </div>
         </details></li>;
@@ -156,7 +157,7 @@ function Interpretation({ request, current }: { request: ReturnType<typeof relat
       <button className={`${btn} bg-white/10 text-white/80`} onClick={() => { void import("@/lib/related-interpretation").then(m => navigator.clipboard.writeText(m.copyableRelatedInterpretation(data))).then(() => setCopied("研究要点已复制，带来源和 AI 推断标记。"), () => setCopied("复制没成功，可以手动选中文字复制。")); }}><T s={"复制研究要点"} /></button>
       {copied && <p role="status" className="text-[11px] text-white/50"><T s={copied} /></p>}
       <details className="text-[11px] text-white/45"><summary className="cursor-pointer"><T s={"资料范围与排除原因"} /></summary><div className="mt-1 space-y-1">
-        {data.analysis.excluded_sources.map(x => { const s = data.snapshot.data.find(d => d.id === x.source_id); return s ? <p key={x.source_id}><T s={s.title} />：<T s={x.reason} /></p> : null; })}
+        {data.analysis.excluded_sources.map(x => { const s = data.snapshot.data.find(d => d.id === x.source_id); return s ? <p key={x.source_id}><MachineText text={s.title} />：<MachineText text={x.reason} /></p> : null; })}
         {[...new Set([...data.analysis.limitations, ...data.snapshot.limitations])].map((l, i) => <p key={i}><T s={l} /></p>)}
         <p><T s={"模型 {0} · 提示版本 {1}"} v={[data.model, data.prompt_version]} /></p>
       </div></details>
@@ -183,7 +184,7 @@ function Verified({ subject }: { subject: Subject }) {
     {pkg && <>
       <p className="font-medium text-white"><T s={"央视报道与政策原文 ·"} /><T s={" "} /><span className={pkg.status === "partial" ? "text-[#f6c945]" : "text-[#4fd1c5]"}><T s={pkg.status === "partial" ? "证据仍有缺口" : "声明范围已核验"} /></span></p>
       <ul className="space-y-1.5">{pkg.claims.map(c => <li key={c.id} className={box}>
-        <p><span style={{ color: ASSESS[c.assessment][1] }}><T s={ASSESS[c.assessment][0]} /></span> · <span className="text-white/90"><T s={c.text} /></span></p>
+        <p><span style={{ color: ASSESS[c.assessment][1] }}><T s={ASSESS[c.assessment][0]} /></span> · <span className="text-white/90"><MachineText text={c.text} /></span></p>
         {c.limitations.length > 0 && <p className="mt-0.5 text-white/55"><T s={c.limitations.join("；")} /></p>}
         <p className="text-[11px] text-white/40"><T s={"引用："} /><T s={c.evidence_ids.join("、") || "无"} /></p>
       </li>)}</ul>
@@ -201,9 +202,9 @@ function Verified({ subject }: { subject: Subject }) {
         </div>;
       })}
       <details className="text-white/60"><summary className="cursor-pointer"><T s={"原始来源、定位与日期（{0}）"} v={[pkg.evidence.length]} /></summary><ul className="mt-1.5 space-y-2">{pkg.evidence.map(e => <li key={e.id}>
-        <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><T s={e.title} /> ↗</a>
+        <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-[#9fb7ff] hover:underline"><MachineText text={e.title} /> ↗</a>
         <p className="text-[11px] text-white/45"><T s={"{0} · {1} · 发布 {2} · 成文"} v={[e.id, e.publisher, e.published_date]} /><T s={" "} /><T s={e.authored_date || "未载明"} /><T s={" "} /><T s={"· 生效"} /><T s={" "} /><T s={e.effective_date || "未核实"} /><T s={" "} /><T s={"· 检索 {0}"} v={[e.retrieved_at]} /></p>
-        <p className="text-[11px] text-white/45"><T s={"定位：{0}"} v={[e.locator]} /></p><p className="text-white/70"><T s={e.summary} /></p>
+        <p className="text-[11px] text-white/45"><T s={"定位：{0}"} v={[e.locator]} /></p><p className="text-white/70"><MachineText text={e.summary} /></p>
       </li>)}</ul></details>
     </>}
   </div>;
@@ -241,10 +242,10 @@ function Originals({ terms, waiting }: { terms: string; waiting: boolean }) {
     {d.status === "unavailable" && <p role="alert" className="text-[#ffb4ae]"><T s={"政策文件库暂时连不上。"} /><button className="underline" onClick={() => void q.refetch()}><T s={"重试"} /></button></p>}
     {d.status === "empty" && <p className="text-white/60"><T s={"没找到标题含这些词的国务院或部委文件，换个更通用的词试试。"} /></p>}
     <ul className="space-y-2">{d.documents.map(doc => <li key={doc.id} className={box}>
-      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-sm leading-snug text-[#9fb7ff] hover:underline"><T s={doc.title} /> ↗</a>
+      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-sm leading-snug text-[#9fb7ff] hover:underline"><MachineText text={doc.title} /> ↗</a>
       <p className="mt-0.5 text-[11px] text-white/50"><T s={[doc.document_number, doc.issuer, doc.published_at && `发布 ${doc.published_at}`, doc.written_at && doc.written_at !== doc.published_at && `成文 ${doc.written_at}`].filter(Boolean).join(" · ")} /></p>
       <p className="text-[11px] text-white/40"><T s={doc.category} /><T s={doc.topic ? ` · ${doc.topic}` : ""} /><T s={" "} /><T s={"· 命中 {0}"} v={[doc.matched.join("、")]} /></p>
-      {doc.summary && <p className="mt-1 line-clamp-3 leading-relaxed text-white/70"><T s={doc.summary} /></p>}
+      {doc.summary && <p className="mt-1 line-clamp-3 leading-relaxed text-white/70"><MachineText text={doc.summary} /></p>}
     </li>)}</ul>
     {d.limitations.map(t => <p key={t} className="text-[11px] text-white/45"><T s={t} /></p>)}
   </div>;

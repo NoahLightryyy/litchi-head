@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -92,7 +93,7 @@ function DebateRoom() {
           <button onClick={() => setSelected(null)} aria-label={tr("返回")} className="text-white/60 hover:text-white">✕</button>
         </div>
         <p className="mt-2 text-xs text-white/70"><T s={"评分 {0} · 置信度"} v={[fmt(pick.score, 0)]} /><T s={" "} /><T s={pick.confidence == null ? "—" : `${Math.round(pick.confidence * 100)}%`} /></p>
-        {pick.summary && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-white/90"><T s={pick.summary} /></p>}
+        {pick.summary && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-white/90"><MachineText text={pick.summary} /></p>}
         {pick.risk_warning && <p className="mt-3 rounded bg-[#f6ad55]/10 p-2 text-xs text-[#f6ad55]">⚠️ <T s={pick.risk_warning} /></p>}
       </>}
     </Glass>}

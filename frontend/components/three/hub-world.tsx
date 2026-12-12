@@ -3,10 +3,10 @@ import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { CanvasTexture, DoubleSide, SRGBColorSpace, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial } from "three";
+import { AdditiveBlending, CanvasTexture, DoubleSide, SRGBColorSpace, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial } from "three";
 import { CameraControls, Grid, Sparkles } from "@react-three/drei";
-import { DeepSpace, Html, SceneFX } from "./scene-kit";
-import { BAND_LIFT, BAND_TILT, CAMERA_DISTANCE, CAMERA_HEIGHT, cameraFor, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
+import { DeepSpace, DragTracker, Html, SceneFX } from "./scene-kit";
+import { BAND_LIFT, BAND_TILT, bandBase, CAMERA_DISTANCE, CAMERA_HEIGHT, carouselTarget, FRONT_ANGLE, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
 import { LandmarkModel } from "./landmark-model";
 
 /**
@@ -16,16 +16,33 @@ import { LandmarkModel } from "./landmark-model";
 export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: { focusRoute: string; currentRoute: string; onSelect: (route: string) => void; reducedMotion: boolean }) {
   const list = useMemo(() => landmarks(), []);
   const active = list.find(l => l.route === focusRoute) ?? landmarkFor(focusRoute, list);
-  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 14, 22], fov: 45 }} gl={{ antialias: true }}>
+  // 光带和镜头不动，地标沿光带转：左右拖动拨转，松手停在离正前方最近的地标上
+  const [drag] = useState(() => new DragTracker());
+  const [spin] = useState(() => new Spin());
+  const settle = () => {
+    const i = spin.nearest(list.length);
+    if (list[i].route !== active.route) onSelect(list[i].route);
+    else spin.aim(bandBase(i, list.length));
+  };
+  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 14, 22], fov: 45 }} gl={{ antialias: true }}
+    onPointerDown={e => drag.start(e.clientX)}
+    onPointerMove={e => drag.move(e.clientX)}
+    onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
+    onPointerLeave={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}>
     <fog attach="fog" args={["#070a16", 30, 75]} />
-    <DeepSpace reducedMotion={reducedMotion} />
+    <SkyTurn spin={spin}>
+      <DeepSpace reducedMotion={reducedMotion} />
+      <SkyExtras reducedMotion={reducedMotion} />
+    </SkyTurn>
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
     <pointLight position={[0, 6, 0]} intensity={30} color="#e8a33d" distance={30} />
     {!reducedMotion && <Sparkles count={60} scale={[WORLD_RADIUS * 2.4, 6, WORLD_RADIUS * 2.4]} size={2} speed={0.3} color="#e8a33d" />}
     <Island reducedMotion={reducedMotion} />
-    {list.map(l => <LandmarkSpot key={l.route} landmark={l} active={l.route === active.route} current={l.route === currentRoute} onSelect={() => onSelect(l.route)} />)}
-    <CameraRig target={active} reducedMotion={reducedMotion} />
+    <SpinDriver spin={spin} drag={drag} aim={bandBase(Math.max(0, list.findIndex(l => l.route === active.route)), list.length)} reducedMotion={reducedMotion} />
+    {list.map((l, i) => <LandmarkSpot key={l.route} landmark={l} base={bandBase(i, list.length)} spin={spin} active={l.route === active.route} current={l.route === currentRoute}
+      onSelect={() => { if (!drag.dragged()) onSelect(l.route); }} />)}
+    <CameraRig />
     <SceneFX />
   </Canvas>;
 }
@@ -47,18 +64,127 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
   </group>;
 }
 
-function LandmarkSpot({ landmark, active, current, onSelect }: { landmark: Landmark; active: boolean; current: boolean; onSelect: () => void }) {
+/** 转盘的角度：所有地标共用一个偏移量，地标的角度＝自己的基准角＋偏移。 */
+class Spin {
+  offset = 0;
+  target = 0;
+  aim(base: number) { this.target = carouselTarget(this.offset, base, FRONT_ANGLE); }
+  nudge(d: number) { this.target += d; this.offset += d; }
+  /** 往目标角度靠近 k（0..1，1 表示直接到位）。 */
+  approach(k: number) { this.offset += (this.target - this.offset) * k; }
+  /** 现在离正前方最近的是第几个地标。 */
+  nearest(n: number): number {
+    let best = 0, gap = Infinity;
+    for (let i = 0; i < n; i++) {
+      const a = bandBase(i, n) + this.offset - FRONT_ANGLE;
+      const g = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      if (g < gap) { gap = g; best = i; }
+    }
+    return best;
+  }
+}
+
+/**
+ * 星空跟着转盘一起转（转得比地标慢一些，像远处的背景），拖动挑地标时能看出整个世界在转。
+ * group 的 rotation.y = φ 相当于光带角度减 φ，所以取负的偏移量，方向才和地标一致。
+ */
+function SkyTurn({ spin, children }: { spin: Spin; children: React.ReactNode }) {
+  const group = useRef<Group>(null);
+  useFrame(() => { if (group.current) group.current.rotation.y = -spin.offset * 0.45; });
+  return <group ref={group}>{children}</group>;
+}
+
+/** 首页天空里多加的几样：一颗冰蓝色行星和它的小卫星、一条小行星带、一个远处的旋涡星系、一颗慢慢划过的彗星。 */
+function SkyExtras({ reducedMotion }: { reducedMotion: boolean }) {
+  const moon = useRef<Group>(null);
+  const comet = useRef<Group>(null);
+  const belt = useMemo(() => Array.from({ length: 90 }, (_, i) => {
+    const a = (i / 90) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.05;
+    const r = 78 + Math.sin(i * 78.233) * 4;
+    return { p: [Math.cos(a) * r, 18 + Math.sin(i * 3.7) * 2.5, Math.sin(a) * r] as [number, number, number], s: 0.25 + ((i * 37) % 10) / 14 };
+  }), []);
+  const galaxy = useMemo(() => spiralTexture(), []);
+  useEffect(() => () => galaxy.dispose(), [galaxy]);
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    const t = clock.elapsedTime;
+    if (moon.current) moon.current.rotation.y = t * 0.25;
+    if (comet.current) {
+      const u = (t * 0.02) % 1; // 约 50 秒划过一次
+      comet.current.position.set(-110 + u * 220, 55 - u * 20, -95);
+    }
+  });
+  return <group raycast={() => null}>
+    <group position={[78, 30, -60]}>
+      <mesh raycast={() => null}><sphereGeometry args={[5, 32, 32]} /><meshStandardMaterial color="#7fb4ff" emissive="#1d3c7a" emissiveIntensity={0.7} roughness={0.6} fog={false} /></mesh>
+      <group ref={moon}><mesh position={[9, 1, 0]} raycast={() => null}><sphereGeometry args={[1.1, 16, 16]} /><meshStandardMaterial color="#cfd6e6" emissive="#3a4152" emissiveIntensity={0.5} fog={false} /></mesh></group>
+    </group>
+    {belt.map((b, i) => <mesh key={i} position={b.p} raycast={() => null}><dodecahedronGeometry args={[b.s, 0]} /><meshStandardMaterial color="#8a7f73" emissive="#2b241d" roughness={1} fog={false} /></mesh>)}
+    <sprite position={[20, 70, -120]} scale={[60, 60, 1]} raycast={() => null}><spriteMaterial map={galaxy} transparent opacity={0.55} blending={AdditiveBlending} depthWrite={false} fog={false} /></sprite>
+    {!reducedMotion && <group ref={comet}>
+      <mesh raycast={() => null}><sphereGeometry args={[0.6, 12, 12]} /><meshBasicMaterial color="#ffffff" toneMapped={false} fog={false} /></mesh>
+      <mesh position={[-6, 0.55, 0]} rotation={[0, 0, Math.PI / 2 + 0.09]} raycast={() => null}><coneGeometry args={[0.55, 12, 12, 1, true]} /><meshBasicMaterial color="#9fd0ff" transparent opacity={0.25} blending={AdditiveBlending} depthWrite={false} toneMapped={false} fog={false} /></mesh>
+    </group>}
+  </group>;
+}
+
+/** 旋涡星系贴图：几条从中心甩出去的亮点旋臂。 */
+function spiralTexture(): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  const core = g.createRadialGradient(128, 128, 0, 128, 128, 60);
+  core.addColorStop(0, "rgba(255,240,220,0.9)"); core.addColorStop(1, "rgba(160,120,255,0)");
+  g.fillStyle = core; g.fillRect(0, 0, 256, 256);
+  for (let arm = 0; arm < 3; arm++) {
+    for (let i = 0; i < 260; i++) {
+      const r = 6 + i * 0.42;
+      const a = arm * (Math.PI * 2 / 3) + r * 0.055 + Math.sin(i * 91.7) * 0.18;
+      g.fillStyle = `rgba(${190 + (i % 60)},${170 + (i % 40)},255,${0.55 - i / 600})`;
+      g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 1.2 + (i % 3) * 0.4, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** 每帧把转盘往目标角度推一点；拖动时直接跟手。 */
+function SpinDriver({ spin, drag, aim, reducedMotion }: { spin: Spin; drag: DragTracker; aim: number; reducedMotion: boolean }) {
+  useEffect(() => { spin.aim(aim); if (reducedMotion) spin.approach(1); }, [spin, aim, reducedMotion]);
+  useFrame((_, dt) => {
+    const d = drag.take();
+    if (d !== 0) spin.nudge(-d * 0.006);
+    if (drag.down) return;
+    const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.2);
+    spin.approach(k);
+  });
+  return null;
+}
+
+function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { landmark: Landmark; base: number; spin: Spin; active: boolean; current: boolean; onSelect: () => void }) {
   const { t: tr } = useLocale();
   const [hovered, setHovered] = useState(false);
+  const group = useRef<Group>(null);
+  const pillar = useRef<Mesh>(null);
+  // 地标沿光带移动：位置、朝向（正面朝岛外）和下面那根光柱的高度每帧跟着转盘走
+  useFrame(() => {
+    const g = group.current;
+    if (!g) return;
+    const [x, y, z] = onBand(base + spin.offset);
+    g.position.set(x, y, z);
+    g.rotation.y = Math.atan2(x, z);
+    if (pillar.current) { pillar.current.scale.y = Math.max(0.01, y); pillar.current.position.y = -y / 2; }
+  });
   useEffect(() => {
     if (!hovered) return;
     document.body.style.cursor = "pointer";
     return () => { document.body.style.cursor = ""; };
   }, [hovered]);
   const showName = hovered || active;
-  return <group position={landmark.position}>
+  return <group ref={group} position={landmark.position}>
     <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[1.5, 40]} /><meshStandardMaterial color={landmark.color} transparent opacity={active ? 0.45 : 0.22} side={DoubleSide} /></mesh>
-    <mesh position={[0, -landmark.position[1] / 2, 0]} raycast={() => null}><cylinderGeometry args={[0.5, 1.2, landmark.position[1], 24, 1, true]} /><meshBasicMaterial color={landmark.color} transparent opacity={active ? 0.12 : 0.05} depthWrite={false} side={DoubleSide} /></mesh>
+    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.5, 1.2, 1, 24, 1, true]} /><meshBasicMaterial color={landmark.color} transparent opacity={active ? 0.12 : 0.05} depthWrite={false} side={DoubleSide} /></mesh>
     <group
       onClick={e => { e.stopPropagation(); onSelect(); }}
       onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
@@ -66,9 +192,9 @@ function LandmarkSpot({ landmark, active, current, onSelect }: { landmark: Landm
     >
       <LandmarkModel shape={landmark.shape} color={landmark.color} active={active} hovered={hovered} />
       <mesh visible={false} position={[0, 1.3, 0]}><boxGeometry args={[2.4, 3, 2.4]} /></mesh>
-      <NameRing label={landmark.label} color={landmark.color} landmark={landmark.position} bright={showName} />
+      <NameRing label={landmark.label} color={landmark.color} bright={showName} />
     </group>
-    <Html position={[Math.sin(Math.atan2(landmark.position[0], landmark.position[2])) * 2.3, -0.3, Math.cos(Math.atan2(landmark.position[0], landmark.position[2])) * 2.3]} center distanceFactor={12} zIndexRange={[5, 0]}>
+    <Html position={[0, -0.3, 2.3]} center distanceFactor={12} zIndexRange={[5, 0]}>
       <button
         onClick={onSelect}
         onMouseEnter={() => setHovered(true)}
@@ -85,78 +211,67 @@ function LandmarkSpot({ landmark, active, current, onSelect }: { landmark: Landm
 
 /** 把名字画成一条发光的文字带（重复两遍，绕一圈），贴到一圈没有顶和底的圆筒上。 */
 function nameBandTexture(label: string, color: string): CanvasTexture {
+  // 贴图的宽高比要和圆筒展开后的宽高比一致（周长 ≈ 10.05 : 高 RING_H），否则字会被横向拉扁
   const c = document.createElement("canvas");
-  c.width = 1024; c.height = 96;
+  c.width = 2048; c.height = Math.round(2048 * RING_H / (2 * Math.PI * RING_RADIUS));
   const g = c.getContext("2d")!;
   g.clearRect(0, 0, c.width, c.height);
-  g.font = "600 54px -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif";
+  const font = (px: number) => `600 ${px}px -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif`;
+  let size = Math.round(c.height * 0.62);
+  g.font = font(size);
+  // 英文名字长：一段名字最多占半圈的 85%，放不下就把字缩小
+  const room = c.width / 2 * 0.85;
+  const w = g.measureText(label).width;
+  if (w > room) { size = Math.floor(size * room / w); g.font = font(size); }
+  const mid = c.height / 2 + 2;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.shadowColor = color;
-  g.shadowBlur = 18;
+  g.shadowBlur = 22;
   g.fillStyle = "#ffffff";
-  for (const x of [256, 768]) g.fillText(label, x, 50);
+  for (const x of [c.width / 4, c.width * 3 / 4]) g.fillText(label, x, mid);
   g.shadowBlur = 0;
   g.fillStyle = color;
-  for (const x of [0, 512, 1024]) { g.beginPath(); g.arc(x, 50, 6, 0, Math.PI * 2); g.fill(); } // 两段名字之间的光点
+  for (const x of [0, c.width / 2, c.width]) { g.beginPath(); g.arc(x, mid, 9, 0, Math.PI * 2); g.fill(); } // 两段名字之间的光点
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
 const RING_RADIUS = 1.6;
-const RING_Y = 0.32;
+const RING_H = 0.56;
+const RING_Y = 0.38;
 /**
  * 名字光环带：贴在模块底座上，不转动。文字中心（带子上 π/2 处）朝岛的外侧，
  * 也就是镜头看这个地标时所在的方向；选中或鼠标停留时更亮。
  */
-function NameRing({ label, color, landmark, bright }: { label: string; color: string; landmark: [number, number, number]; bright: boolean }) {
+function NameRing({ label: raw, color, bright }: { label: string; color: string; bright: boolean }) {
+  const { t } = useLocale();
+  const label = t(raw); // 名字是画在贴图上的，要先翻译再画
   const tex = useMemo(() => nameBandTexture(label, color), [label, color]);
   useEffect(() => () => tex.dispose(), [tex]);
-  const outward = Math.atan2(landmark[0], landmark[2]);
+  // 外层地标已经转成正面朝岛外（本地 +z），文字中心朝 +z 即可
+  const rim = RING_H / 2 + 0.04;
   return <group position={[0, RING_Y, 0]}>
-    <mesh rotation={[0, outward - Math.PI / 2, 0]}>
-      <cylinderGeometry args={[RING_RADIUS, RING_RADIUS, 0.34, 96, 1, true]} />
+    <mesh rotation={[0, -Math.PI / 2, 0]}>
+      <cylinderGeometry args={[RING_RADIUS, RING_RADIUS, RING_H, 96, 1, true]} />
       <meshBasicMaterial map={tex} transparent opacity={bright ? 1 : 0.7} depthWrite={false} toneMapped={false} />
     </mesh>
-    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.2, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.95 : 0.45} toneMapped={false} /></mesh>
-    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.2, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.95 : 0.45} toneMapped={false} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -rim, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.95 : 0.45} toneMapped={false} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, rim, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.95 : 0.45} toneMapped={false} /></mesh>
   </group>;
 }
 
-/**
- * 换地标时镜头沿着岛的圆环转过去（走最短的那一边），而不是直线穿过去。
- * 只在转的过程中接管镜头，到了以后照样可以拖动旋转、滚轮缩放。
- */
-function CameraRig({ target, reducedMotion }: { target: Landmark; reducedMotion: boolean }) {
+/** 镜头固定在正前方看光带最低点：不能左右绕圈（左右拖动交给转盘），可以上下俯仰和缩放。 */
+function CameraRig() {
   const ref = useRef<CameraControls>(null);
-  const angle = useRef<number | null>(null);
-  const goal = useRef(0);
   useEffect(() => {
-    const [tx, , tz] = target.position;
-    const a = bandAngle(target);
-    if (angle.current === null || reducedMotion) {
-      angle.current = a;
-      const [cx, cy, cz] = cameraFor(target.position);
-      void ref.current?.setLookAt(cx, cy + target.position[1] - 0.4, cz, tx, target.position[1] + 1.2, tz, false);
-    }
-    // 目标角度换算到离当前角度最近的那一圈，保证走短的一边
-    const cur = angle.current;
-    goal.current = cur + Math.atan2(Math.sin(a - cur), Math.cos(a - cur));
-  }, [target, reducedMotion]);
-  useFrame((_, dt) => {
-    const cur = angle.current;
-    if (cur === null || !ref.current) return;
-    const diff = goal.current - cur;
-    if (Math.abs(diff) < 0.0005) return;
-    const next = Math.abs(diff) < 0.002 ? goal.current : cur + diff * Math.min(1, dt * 3.2);
-    angle.current = next;
-    const [tx, ty, tz] = onBand(next);
-    const len = Math.hypot(tx, tz) || 1;
-    void ref.current.setLookAt(tx + (tx / len) * CAMERA_DISTANCE, ty + CAMERA_HEIGHT - 0.4, tz + (tz / len) * CAMERA_DISTANCE, tx, ty + 1.2, tz, false);
-  });
-  return <CameraControls ref={ref} minDistance={5} maxDistance={40} maxPolarAngle={Math.PI / 2.1} />;
+    const [tx, ty, tz] = onBand(FRONT_ANGLE);
+    void ref.current?.setLookAt(tx, ty + CAMERA_HEIGHT - 0.4, tz + CAMERA_DISTANCE, tx, ty + 1.2, tz, false);
+  }, []);
+  return <CameraControls ref={ref} minDistance={5} maxDistance={40} maxPolarAngle={Math.PI / 2.1}
+    minAzimuthAngle={0} maxAzimuthAngle={0} truckSpeed={0} />;
 }
 
 /** 三条带子：各自倾斜，带子上的光珠沿着带子流动，速度和方向不同。 */
@@ -216,9 +331,3 @@ function OrbitBand({ radius, tilt, lift, color, speed, beads, opacity, reducedMo
   </group>;
 }
 
-/** 地标在光带上的角度（landmarks() 按 -π/2 起均匀分布）。 */
-function bandAngle(target: Landmark): number {
-  const list = landmarks();
-  const i = Math.max(0, list.findIndex(l => l.route === target.route));
-  return (i / list.length) * Math.PI * 2 - Math.PI / 2;
-}

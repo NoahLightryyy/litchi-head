@@ -4,6 +4,7 @@
  * 本次数据说明、复权与成交量补充。数据、接口和口径跟二维个股页一致，只换成 3D 玻璃卡片样式。
  */
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,13 +91,13 @@ function HorizonTab({ analyses }: { analyses: AgentAnalysis[] }) {
         <p className="text-[11px] text-white/45"><T s={reason} /></p>
         {opinion && <details className="mt-1"><summary className="cursor-pointer text-white/80"><T s={opinion.thesis.slice(0, 60)} /><T s={opinion.thesis.length > 60 ? "…" : ""} /></summary>
           <div className="mt-1.5 space-y-1.5 leading-relaxed text-white/80">
-            <p className="whitespace-pre-wrap"><T s={opinion.thesis} /></p>
+            <p className="whitespace-pre-wrap"><MachineText text={opinion.thesis} /></p>
             <p className="text-white/45"><T s={"生成于 {0}（北京时间）· 最迟复核 {1}"} v={[beijing(a.research_generated_at!), opinion.review_on]} /></p>
             <p className="text-white/55"><T s={"成立条件"} /></p><ul className="list-disc pl-4">{opinion.assumptions.map((x, j) => <li key={j}><T s={x} /></li>)}</ul>
             <p className="text-white/55"><T s={"失效条件"} /></p><ul className="list-disc pl-4">{opinion.invalidation.map((x, j) => <li key={j}><T s={x} /></li>)}</ul>
             <p><span className="text-white/55"><T s={"提前复核："} /></span><T s={opinion.review_trigger} /></p>
             <p className="text-white/55"><T s={"依据与数据时间"} /></p><ul className="list-disc pl-4">{opinion.evidence.map((x, j) => <li key={j}><T s={x} /></li>)}</ul>
-            <p><span className="text-white/55"><T s={"需要留意："} /></span><T s={lim.text} /></p>
+            <p><span className="text-white/55"><T s={"需要留意："} /></span><MachineText text={lim.text} /></p>
           </div></details>}
       </li>;
     })}</ul>
@@ -134,12 +135,12 @@ function EntryPlanTab({ result, instrumentType }: { result: DebateResult; instru
       <div className="flex gap-1">{(Object.entries(ENTRY_HORIZONS) as [EntryHorizon, string][]).map(([k, label]) => <button key={k} aria-pressed={k === h} onClick={() => setH(k)} className={`${chip} ${k === h ? on : off}`}><T s={label} /></button>)}</div>
       <div className="rounded-lg border border-[#7aa2f7]/30 bg-[#7aa2f7]/10 p-2.5">
         <p className="text-sm font-medium text-[#9fb7ff]"><T s={ENTRY_STATUS[plan.status]} /></p>
-        <p className="mt-1 text-white/85"><T s={plan.summary} /></p>
+        <p className="mt-1 text-white/85"><MachineText text={plan.summary} /></p>
         <p className="mt-1 text-[11px] text-white/45"><T s={"AI 按所示数据核对，未持续监测。行情数据时间："} /><T s={times.length ? times.join("；") : "暂无可用行情资料"} /></p>
       </div>
       <ul className="space-y-1.5">{plan.conditions.map((c, i) => <li key={i} className={box}>
         <p><span className={c.status === "met" ? "text-[#4fd1c5]" : "text-white/55"}><T s={CONDITION_STATUS[c.status]} /> </span><span className="text-white/90"><T s={c.condition} /></span></p>
-        <p className="mt-0.5 text-white/55"><T s={c.explanation} /></p>
+        <p className="mt-0.5 text-white/55"><MachineText text={c.explanation} /></p>
       </li>)}</ul>
       <div className="grid grid-cols-2 gap-1.5">
         <div className={box}><p className="text-white/55"><T s={"候选入场区间 / 元"} /></p><p className="mt-0.5 text-lg font-semibold text-white"><T s={plan.entry_low === null ? "尚无有据价格" : `${plan.entry_low}–${plan.entry_high}`} /></p></div>
@@ -151,7 +152,7 @@ function EntryPlanTab({ result, instrumentType }: { result: DebateResult; instru
         <p className="mt-1 text-[11px] text-white/45"><T s={"比例针对本次计划预算，不代表账户总资产仓位。{0}"} v={[plan.position_note]} /></p></div>
       <details className="text-white/60"><summary className="cursor-pointer"><T s={"资料时间、依据与限制"} /></summary><div className="mt-1.5 space-y-1.5">
         <p><T s={"原辩论研究：{0}；本计划生成：{1}（北京时间）· 模型 {2}"} v={[beijing(data.source_research_generated_at), beijing(data.generated_at), data.model]} /></p>
-        {data.evidence.map(s => <details key={s.id}><summary className="cursor-pointer"><T s={"{0} · {1} · 数据时间 {2}"} v={[s.id, s.title, s.data_time]} /><T s={s.kind === "analysis" ? " · 既有 AI 研究" : ""} /></summary><p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-white/50"><T s={s.content} /></p></details>)}
+        {data.evidence.map(s => <details key={s.id}><summary className="cursor-pointer"><T s={"{0} · {1} · 数据时间 {2}"} v={[s.id, s.title, s.data_time]} /><T s={s.kind === "analysis" ? " · 既有 AI 研究" : ""} /></summary><p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-white/50"><MachineText text={s.content} /></p></details>)}
         <ul className="list-disc pl-4">{plan.conditions.map((c, i) => <li key={i}><T s={"条件"} /><T s={" "} />{i + 1}<T s={" "} /><T s={"引用：{0}"} v={[c.evidence_ids.join("、")]} /></li>)}{plan.price_evidence_ids.length > 0 && <li><T s={"候选价格引用：{0}"} v={[plan.price_evidence_ids.join("、")]} /></li>}</ul>
         <ul className="list-disc pl-4">{[...new Set([...plan.limitations, ...data.gaps])].map((t, i) => <li key={i}><T s={t} /></li>)}</ul>
       </div></details>

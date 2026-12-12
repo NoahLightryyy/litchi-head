@@ -186,3 +186,16 @@ test("二维详情页在 3D 模式下转到对应场景", () => {
   assert.equal(w.threeDTarget("/stock/600519"), null);
   assert.equal(w.threeDTarget("/etf/abc"), null);
 });
+
+test("光带最低点在正前方，地标转到哪儿就停在光带上", () => {
+  const ys = Array.from({ length: 360 }, (_, d) => w.onBand((d / 180) * Math.PI)[1]);
+  const front = w.onBand(w.FRONT_ANGLE);
+  assert.ok(Math.abs(front[0]) < 0.01 && front[2] > 0, "最低点在 +z，正对镜头");
+  assert.ok(front[1] <= Math.min(...ys) + 1e-3, "正前方就是最低点");
+  for (const i of [0, 3, 7]) {
+    const base = w.bandBase(i, 12);
+    const off = w.carouselTarget(0.4, base, w.FRONT_ANGLE);
+    assert.ok(Math.abs(Math.cos(base + off - w.FRONT_ANGLE) - 1) < 1e-9, "选中的地标转到正前方");
+    assert.ok(Math.abs(off - 0.4) <= Math.PI + 1e-9, "不绕远路");
+  }
+});

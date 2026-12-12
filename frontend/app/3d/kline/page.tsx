@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -105,7 +106,7 @@ function Hall() {
       <p className="mt-1 text-center text-[11px] text-white/45"><T s={"共 {0} 根{1}（{2} 起）· 键盘 ← → 也能翻 · 拖动画面转视角、右键平移"} v={[rows.length, periodLabels[period], rows[0].date]} /></p>
     </Glass>
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white"><T s={pick.title} /></p><button onClick={() => setPick(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white"><MachineText text={pick.title} /></p><button onClick={() => setPick(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <dl className="mt-2 space-y-1 text-sm">{pick.lines.map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="shrink-0 text-white/55"><T s={a} /></dt><dd className="text-right text-white"><T s={b} /></dd></div>)}</dl>
     </Glass>}
   </div>;

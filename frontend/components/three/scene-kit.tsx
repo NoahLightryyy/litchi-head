@@ -1,4 +1,5 @@
 "use client";
+import { LocaleRelay, useLocaleValue } from "@/components/shared/locale-provider";
 import { T } from "@/components/shared/t";
 import { Html as DreiHtml, Environment, Grid, Lightformer, Sparkles, Stars } from "@react-three/drei";
 import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
@@ -182,5 +183,26 @@ export function useHoverCursor(active: boolean) {
  */
 export function Html(props: React.ComponentProps<typeof DreiHtml>) {
   const connected = useThree(s => !!s.events.connected);
-  return <DreiHtml key={connected ? "connected" : "pending"} {...props} />;
+  // drei 的 Html 在单独的 React 根里渲染：把语言设置接进去，标签才会跟着切英文
+  const locale = useLocaleValue();
+  return <DreiHtml key={connected ? "connected" : "pending"} {...props}><LocaleRelay value={locale}>{props.children}</LocaleRelay></DreiHtml>;
 }
+
+/** 记录画面上的左右拖动；转盘每帧取走累计的位移。 */
+export class DragTracker {
+  private x = 0;
+  private delta = 0;
+  private moved = 0;
+  down = false;
+  start(x: number) { this.down = true; this.x = x; this.moved = 0; }
+  move(x: number) {
+    if (!this.down) return;
+    const dx = x - this.x;
+    this.x = x; this.moved += Math.abs(dx);
+    if (this.moved > 4) this.delta += dx;
+  }
+  stop() { this.down = false; }
+  dragged() { return this.moved > 4; }
+  take() { const d = this.delta; this.delta = 0; return d; }
+}
+

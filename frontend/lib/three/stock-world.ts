@@ -3,6 +3,7 @@
  * 不碰 three.js，方便用 node:test 测。真实数字始终随模型一起显示，这里只决定"摆在哪、多高"。
  */
 import { DOWN, FLAT, UP } from "./world.ts";
+export { carouselTarget } from "./world.ts";
 
 export type Vec3 = [number, number, number];
 
@@ -173,12 +174,6 @@ export function reportLabel(date: string): string {
 /** 展台在圈上的角度（0 = 正前方，离观众最近的那一点）。 */
 export function stationAngle(p: Vec3): number {
   return Math.atan2(p[0], p[2]);
-}
-/** 让角度为 a 的展台转到正前方，转盘要转到的角度：取离当前角度最近的那一圈，避免绕远路。 */
-export function carouselTarget(current: number, a: number): number {
-  const want = -a;
-  const turn = Math.PI * 2;
-  return want + Math.round((current - want) / turn) * turn;
 }
 /** 正前方展台的位置（转盘转好以后）。 */
 export function frontPosition(radius: number): Vec3 {
