@@ -11,17 +11,26 @@ export type MtResponse = {
 };
 export type MtSender = (texts: string[]) => Promise<MtResponse>;
 
-const BATCH = 40;
+// 一批太大时，模型偶尔返回条数对不上，整批都算失败；小一点更稳，失败影响面也小
+const BATCH = 12;
 const WAIT_MS = 30;
 const RETRY_AFTER_MS = 60_000;
 
-export function createMachineTranslator(send: MtSender) {
+export function createMachineTranslator(send: MtSender, { retryAfterMs = RETRY_AFTER_MS } = {}) {
   const entries = new Map<string, MtEntry & { failedAt?: number }>();
   const listeners = new Set<() => void>();
   const queue: string[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const notify = () => { for (const fn of listeners) fn(); };
+  // 失败后到了重试时间主动通知一次：界面重画时会重新读取，失败的句子就自动重发（不用用户刷新页面）
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleRetry = () => {
+    if (retryTimer) return;
+    retryTimer = setTimeout(() => { retryTimer = null; notify(); }, retryAfterMs + 50);
+    // Node 里（测试）不要因为这个计时器让进程多等一分钟
+    if (typeof retryTimer === "object" && retryTimer && "unref" in retryTimer) retryTimer.unref();
+  };
 
   async function flush() {
     timer = null;
@@ -40,6 +49,7 @@ export function createMachineTranslator(send: MtSender) {
     } catch {
       for (const text of texts) entries.set(text, { status: "failed", translation: null, note: null, failedAt: Date.now() });
     }
+    if (texts.some(text => entries.get(text)?.status === "failed")) scheduleRetry();
     notify();
   }
 
@@ -47,7 +57,7 @@ export function createMachineTranslator(send: MtSender) {
     /** 读取一句话的翻译状态；第一次读取（或失败超过 1 分钟后）会排队请求。 */
     get(text: string): MtEntry {
       const hit = entries.get(text);
-      const retry = hit?.status === "failed" && Date.now() - (hit.failedAt ?? 0) > RETRY_AFTER_MS;
+      const retry = hit?.status === "failed" && Date.now() - (hit.failedAt ?? 0) > retryAfterMs;
       if (!hit || retry) {
         const pending: MtEntry = { status: "pending", translation: null, note: null };
         entries.set(text, pending);
