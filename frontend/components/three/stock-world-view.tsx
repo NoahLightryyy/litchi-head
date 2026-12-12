@@ -15,7 +15,7 @@ import { flowColumns, reportLabel, stations, yuan, type StationId } from "@/lib/
 import { directionColor, directionLabel } from "@/lib/three/world";
 import { Glass, SceneMessage } from "./scene-kit";
 import type { Battle, Dossier, Load, Pick, Shelf } from "./stock-scene";
-import { CompanyCard, NewsCard, useCompanyResearch, useNewsDisplay, WatchToggle } from "./stock-research-cards";
+import { CompanyCard, DebateRunner, NewsCard, useCompanyResearch, useNewsDisplay, WatchToggle } from "./stock-research-cards";
 
 const StockScene = dynamic(() => import("./stock-scene").then(m => m.StockScene), {
   ssr: false, loading: () => <SceneMessage title="正在搭展台…" />,
@@ -54,7 +54,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   const bars = toLoad({ ...barsQ, data: barsQ.data?.bars }, d => d.length === 0, "暂无日线", "日线读取失败");
   const flows = toLoad(flowQ, d => d.length === 0, "数据源这次没给资金流数据（不是 0）", "资金流读取失败");
   const reports = toLoad(finQ, d => d.length === 0, "暂无财报数据", "财报读取失败");
-  const debate = toLoad<DebateTable>({ ...debateQ, data: debateQ.data ?? undefined, isPending: debateQ.isPending }, () => false, "这只股票还没有做过 AI 辩论", "辩论记录读取失败");
+  const debate = toLoad<DebateTable>({ ...debateQ, data: debateQ.data ?? undefined, isPending: debateQ.isPending }, () => false, "这只股票还没有完成过 AI 辩论，点右边按钮开一场", "辩论记录读取失败");
   const battleQ = useIntradayBattlefield(code);
   const trustQ = useTrustLeaderboard();
   // 当日分时接口没数据（休市日、盘前、接口故障）时，和二维页一样改用腾讯五日记录里最近一个交易日的分时。
@@ -86,7 +86,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
     ready: !!companyQ.data, name: companyQ.data?.company_name ?? (quote.state === "ok" ? quote.data.name : code), niche: companyQ.data?.interpretation.niche.text ?? null,
   } : undefined }, () => false, "", "公司档案读取失败");
   const station = stations().find(s => s.id === focus);
-  const wide = focus === "archive" || focus === "company";
+  const wide = focus === "archive" || focus === "company" || focus === "debate";
 
   return <div className="absolute inset-0">
     <StockScene quote={quote.state === "ok" ? { state: "ok", data: { name: quote.data.name, price: quote.data.price, change_pct: quote.data.change_pct } } : quote}
@@ -113,6 +113,9 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
         ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
         : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
         : station.id === "company" ? <CompanyCard code={code} />
+        : station.id === "debate" ? <>
+          <DebateRunner code={code} name={quote.state === "ok" ? quote.data.name : code} />
+          <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} /></>
         : <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
       {!pick && station.id === "kline" && <Link href={`/3d/kline?code=${code}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link>}
       <p className="mt-3 text-[11px] text-white/40">3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。</p>

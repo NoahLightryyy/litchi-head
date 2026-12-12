@@ -23,7 +23,9 @@ export function CompareScene({ rows, metrics, onPick, reducedMotion }: { rows: C
   const colorOf = (code: string) => SECTOR_COLORS[Math.max(0, rows.findIndex(r => r.code === code)) % SECTOR_COLORS.length];
   const h = hover === null ? null : bars[hover];
   const fmt = (b: (typeof bars)[number]) => b.flag === "missing" ? "未知" : b.flag === "zero" ? "0（待核验）" : b.value!.toFixed(2);
-  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 7.5, 12], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onPick(null); }}>
+  // 左边有搜索面板挡着：宽屏时把镜头往左挪，让竞技场落在右边空出来的地方
+  const [shift] = useState(() => (typeof window !== "undefined" && window.innerWidth >= 700 ? -1.8 : 0));
+  return <Canvas dpr={[1, 1.5]} camera={{ position: [shift, 7.5, 12.5], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onPick(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <mesh position={[0, FLOOR, 0]}><boxGeometry args={[width, 0.04, depth]} /><meshStandardMaterial color="#cfe0ff" transparent opacity={0.16} /></mesh>
     <StageFloor radius={Math.max(width, depth) * 0.75} color="#121725" rim="#f687b3" y={0.02} />
@@ -50,6 +52,6 @@ export function CompareScene({ rows, metrics, onPick, reducedMotion }: { rows: C
     {h && <Html position={[h.x, FLOOR + Math.max(h.h, 0) + 0.4, h.z]} center distanceFactor={10} zIndexRange={[7, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white">{rows.find(r => r.code === h.code)?.name} · {metrics.find(m => m.key === h.key)?.label} {fmt(h)}</div>
     </Html>}
-    <OrbitControls enablePan={false} minDistance={5} maxDistance={24} maxPolarAngle={Math.PI / 2.1} target={[0, FLOOR, 0]} />
+    <OrbitControls enablePan={false} minDistance={5} maxDistance={24} maxPolarAngle={Math.PI / 2.1} target={[shift, FLOOR, 0]} />
   </Canvas>;
 }

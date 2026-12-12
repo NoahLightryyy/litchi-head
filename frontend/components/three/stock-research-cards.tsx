@@ -12,6 +12,11 @@ import { newsPage, publicationLabel, type NewsKind } from "@/lib/news-display";
 import { parseCompanyResearch, type CitedInsight, type CompanyResearch } from "@/lib/company-research";
 import { useResearchList } from "@/lib/hooks/use-research-list";
 import { addWatchEntry } from "@/lib/watchlist-reminders";
+import { useDebateHistory, useDebateResult, useRunDebate } from "@/lib/hooks/use-debate";
+import { debateInstrumentMatches, debateRequest } from "@/lib/debate-instrument";
+import { debateErrorMessage } from "@/lib/debate-error";
+import { DEBATE_FAILURE_MESSAGE, DEBATE_TIMEOUT_MESSAGE } from "@/lib/debate-session";
+import { selectDebateView } from "@/lib/debate-history";
 
 export const NEWS_LABELS: Record<NewsKind, string> = { report: "相关新闻", announcement: "公司公告", mention: "提及该股" };
 export const NEWS_COLORS: Record<NewsKind, string> = { report: "#7aa2f7", announcement: "#f6c945", mention: "#b49cf0" };
@@ -195,5 +200,60 @@ export function WatchToggle({ code, name }: { code: string; name: string }) {
         className="rounded-full bg-white/10 px-3 py-1 text-white/85 hover:bg-white/20 disabled:opacity-40">☆ 加入自选，方便看提醒</button>}
     {added && <span role="status" className="text-white/55">已保存，不用填理由。</span>}
     {error && <span role="alert" className="text-[#ffb4ae]">{error}</span>}
+  </div>;
+}
+
+/**
+ * 大师圆桌的「开一场」按钮：和二维个股页同一套触发、轮询和历史逻辑（useRunDebate / useDebateResult / useDebateHistory），
+ * 跑完后刷新场景里的圆桌。详细的分周期研究在 3D 圆桌里看。
+ */
+export function DebateRunner({ code, name }: { code: string; name: string }) {
+  const client = useQueryClient();
+  const { trigger, sessionId, running } = useRunDebate();
+  const [error, setError] = useState<string | null>(null);
+  const [triggered, setTriggered] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const history = useDebateHistory(code, 0, "stock");
+  const records = (history.data ?? []).filter(r => debateInstrumentMatches(r, code, "stock"));
+  const { sessionId: current } = selectDebateView(records, code, null, sessionId, triggered);
+  const record = records.find(r => r.session_id === current);
+  const serverRunning = record?.status === "running" || record?.status === "queued";
+  const serverFailed = record?.status === "failed";
+  const result = useDebateResult(triggered && !serverFailed ? current : null, serverRunning, "stock");
+  const done = triggered && !!result.data?.vote_summary && result.data.session_id === current;
+  const [refreshed, setRefreshed] = useState<string | null>(null);
+  if (done && current && refreshed !== current) {
+    setRefreshed(current);
+    void client.invalidateQueries({ queryKey: ["3d", "latest-debate", code] });
+  }
+  const active = records.some(r => r.status === "running" || r.status === "queued");
+  const busy = running || active || (triggered && !done && !serverFailed && !result.isTimedOut && !result.isError);
+  const shownError = error ?? (triggered && serverFailed ? record?.error || DEBATE_FAILURE_MESSAGE : null)
+    ?? (triggered && result.isTimedOut ? DEBATE_TIMEOUT_MESSAGE : null) ?? (triggered && result.isError ? DEBATE_FAILURE_MESSAGE : null);
+  const start = async () => {
+    setError(null); setTriggered(true);
+    try { await trigger(debateRequest(code, name, "stock")); }
+    catch (cause) { setError(debateErrorMessage(cause, "stock")); }
+    finally { void history.refetch(); }
+  };
+  const when = (v: string) => new Date(v).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+  return <div className="mt-3 space-y-2 text-xs">
+    <button type="button" onClick={() => void start()} disabled={history.isPending || busy || name === code}
+      className="w-full rounded-full bg-[#f6ad55]/80 px-3 py-1.5 text-sm font-medium text-black hover:bg-[#f6ad55] disabled:opacity-50">
+      {busy ? "大师们正在讨论…" : history.isPending ? "读取记录…" : "🎙 帮我看看机会和风险"}
+    </button>
+    <p className="text-white/50">{name} · 同时研究短期 1–5 个交易日、中期 1–3 个月、长期 1–3 年；多轮分析加交叉审阅，通常要几分钟。</p>
+    {busy && <p role="status" className="rounded-lg bg-[#f6ad55]/15 p-2 text-[#f6c98b]">正在进行多轮分析与交叉审阅，可能需要数分钟，请勿重复提交。可以先去看别的展台，跑完圆桌会自动亮起来。</p>}
+    {done && <p role="status" className="rounded-lg bg-[#4fd1c5]/15 p-2 text-[#4fd1c5]">这一场已经结束，圆桌和下面的结论已更新。</p>}
+    {shownError && <p role="alert" className="rounded-lg bg-[#e5534b]/20 p-2 text-[#ffb4ae]">{shownError}</p>}
+    {history.isError && <p role="alert" className="text-[#ffb4ae]">历史记录加载失败。<button className="ml-1 underline" onClick={() => void history.refetch()}>重试</button></p>}
+    {records.length > 0 && <div>
+      <button className="text-white/60 underline" onClick={() => setShowHistory(v => !v)}>{showHistory ? "收起" : "看"}分析历史（{records.length} 场）</button>
+      {showHistory && <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto">{records.map(r => <li key={r.session_id} className="flex items-center justify-between gap-2 rounded bg-white/5 px-2 py-1">
+        <span className="text-white/70">{when(r.created_at)} · {r.status === "completed" ? "已完成" : r.status === "failed" ? "失败" : "分析中"}</span>
+        {r.status === "completed" ? <Link href={`/3d/debate?session=${encodeURIComponent(r.session_id)}`} className="text-[#9fb7ff] hover:underline">进圆桌看 →</Link>
+          : r.status === "failed" ? <span className="truncate text-[#ffb4ae]">{r.error || "分析未完成"}</span> : <span className="text-white/45">完成后可看</span>}
+      </li>)}</ul>}
+    </div>}
   </div>;
 }

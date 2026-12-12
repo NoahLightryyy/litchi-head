@@ -3,9 +3,11 @@ import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api/client";
+import { readSearchCompanies } from "@/lib/screening";
 import { fetchFinancials, fetchValuation } from "@/lib/api/stocks";
-import { ScreeningSearch } from "@/components/stock/screening-search";
+import { ScreeningSearch3D } from "@/components/three/screening-search-3d";
 import { addComparisonCompany, type ComparisonCompany } from "@/lib/screening";
 import { useResearchList } from "@/lib/hooks/use-research-list";
 import { SECTOR_COLORS, type CompareRow } from "@/lib/three/more-scenes";
@@ -37,6 +39,12 @@ function Screening() {
   const codes = selected.map(c => c.code);
   const fin = useQueries({ queries: codes.map(code => ({ queryKey: ["stocks", code, "financials"], queryFn: ({ signal }: { signal: AbortSignal }) => fetchFinancials(code, AbortSignal.any([signal, AbortSignal.timeout(15000)])), retry: false, staleTime: 300000 })) });
   const val = useQueries({ queries: codes.map(code => ({ queryKey: ["stocks", code, "valuation"], queryFn: ({ signal }: { signal: AbortSignal }) => fetchValuation(code, AbortSignal.any([signal, AbortSignal.timeout(15000)])), retry: false, staleTime: 300000 })) });
+  // 从个股页带代码进来时只有代码：用搜索接口补上公司名
+  const bare = selected.find(c => c.name === c.code)?.code ?? "";
+  const named = useQuery({ queryKey: ["screening", "search", bare], enabled: !!bare, retry: false, staleTime: 60_000,
+    queryFn: async ({ signal }) => readSearchCompanies(await api.get<unknown>("/stocks/search", { q: bare }, { signal })) });
+  const realName = named.data?.find(c => c.code === bare)?.name;
+  if (bare && realName) setSelected(cur => cur.map(c => (c.code === bare ? { ...c, name: realName } : c)));
   const add = (c: ComparisonCompany) => setSelected(cur => addComparisonCompany(cur, c));
   const remove = (code: string) => { setSelected(cur => cur.filter(c => c.code !== code)); setHit(null); };
 
@@ -58,13 +66,13 @@ function Screening() {
   const isVal = hit ? ["pe", "pb", "ps"].includes(hit.key) : false;
 
   return <div className="relative h-full w-full">
-    {codes.length > 0 && <div className="absolute inset-0"><CompareScene rows={rows} metrics={METRICS} onPick={setHit} reducedMotion={reducedMotion} /></div>}
-    {!codes.length && <div className="pointer-events-none absolute inset-0 grid place-items-center"><p className="rounded-2xl bg-black/50 px-5 py-3 text-sm text-white/70 backdrop-blur">从左边搜索并加入公司，竞技场会立起来（最多四家）</p></div>}
+    <div className="absolute inset-0"><CompareScene rows={rows} metrics={METRICS} onPick={setHit} reducedMotion={reducedMotion} /></div>
+    {!codes.length && <div className="pointer-events-none absolute inset-x-0 bottom-16 grid place-items-center"><p className="rounded-2xl bg-black/50 px-5 py-3 text-sm text-white/70 backdrop-blur">竞技场还空着：从左边搜股票、行业或概念，加入公司后立起柱子（最多四家）</p></div>}
 
-    <Glass className="space-theme absolute left-4 top-20 z-10 w-96 max-h-[calc(100%-7rem)] overflow-y-auto">
+    <Glass className="space-theme absolute left-4 top-20 z-10 w-[26rem] max-w-[calc(100vw-2rem)] max-h-[calc(100%-7rem)] overflow-y-auto">
       <p className="text-base font-semibold text-white">对比竞技场</p>
       <p className="mt-1 text-xs text-white/60">每排一个指标、每条跑道一家公司（颜色只区分公司）。同一排里按最大的那家缩放，只横向比同一个指标；不生成综合评级。空心圈＝数值为 0（上游可能缺值，待核验），灰球＝拿不到。</p>
-      <div className="mt-3 text-sm"><ScreeningSearch selected={selected} onAdd={add} /></div>
+      <div className="mt-3"><ScreeningSearch3D selected={selected} onAdd={add} /></div>
       <p className="mt-3 text-xs text-white/70">已选 {selected.length} / 4</p>
       <ul className="mt-1 space-y-1">{selected.map((c, i) => <li key={c.code} className="flex items-center justify-between gap-2 rounded bg-white/5 px-2 py-1 text-xs">
         <span><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>●</span> {c.name}{c.name !== c.code && <span className="text-white/45"> {c.code}</span>}<span className="block text-[11px] text-white/45">{status(i)}</span></span>
