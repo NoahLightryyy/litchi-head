@@ -14,7 +14,7 @@ export const STATION_RADIUS = 9;
 export function stations(ids?: StationId[]): Station[] {
   const all: [StationId, string, string][] = [
     ["kline", "K 线山脉", "最近的日线：每根立柱一天，红涨绿跌"],
-    ["battle", "盘中战场", "今天每分钟的价格：光带在昨收平面上方是涨、下方是跌"],
+    ["battle", "盘中战场", "最近一个交易日每分钟的价格（休市时就是上一个交易日）：光带在昨收平面上方是涨、下方是跌"],
     ["finance", "财务城市", "每条街一个财务指标，每栋楼一期财报"],
     ["debate", "大师圆桌", "AI 分析师们怎么看这只股票"],
     ["trust", "信任擂台", "每位分析师过去说得准不准（全部股票的整体战绩）"],

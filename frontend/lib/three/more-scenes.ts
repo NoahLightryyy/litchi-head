@@ -8,7 +8,8 @@ export type Vec3 = [number, number, number];
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /* ── 盘中战场：分时光带 ── */
-export interface MinutePoint { timestamp: string; close: number; cumulative_volume: number }
+/** 备用的五日分时只有价格没有成交量，这时 cumulative_volume 为 null，量柱整排不画（不编数）。 */
+export interface MinutePoint { timestamp: string; close: number; cumulative_volume: number | null }
 export interface Ribbon {
   points: Vec3[]; colors: string[]; refY: number | null; low: number; high: number;
   volumes: { x: number; h: number; color: string; from: string; to: string; volume: number }[];
@@ -24,11 +25,12 @@ export function minuteRibbon(points: MinutePoint[], ref: number | null, { width 
   const x = (i: number) => r3(-width / 2 + (list.length === 1 ? 0.5 : i / (list.length - 1)) * width);
   const tone = (v: number) => (ref == null ? FLAT : v > ref ? UP : v < ref ? DOWN : FLAT);
   const per = Math.max(1, Math.ceil(list.length / buckets));
+  const hasVolume = list.every(p => p.cumulative_volume != null && Number.isFinite(p.cumulative_volume));
   const raw: { x: number; v: number; color: string; from: string; to: string }[] = [];
-  for (let i = 0; i < list.length; i += per) {
+  for (let i = 0; hasVolume && i < list.length; i += per) {
     const end = Math.min(list.length - 1, i + per - 1);
-    const before = i === 0 ? 0 : list[i - 1].cumulative_volume;
-    const v = Math.max(0, list[end].cumulative_volume - before);
+    const before = i === 0 ? 0 : list[i - 1].cumulative_volume ?? 0;
+    const v = Math.max(0, (list[end].cumulative_volume ?? 0) - before);
     raw.push({ x: r3((x(i) + x(end)) / 2), v, color: tone(list[end].close), from: list[i].timestamp, to: list[end].timestamp });
   }
   const maxV = Math.max(...raw.map(b => b.v)) || 1;

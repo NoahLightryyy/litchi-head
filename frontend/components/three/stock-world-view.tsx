@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useCapitalFlow, useFinancials, useIntradayBattlefield, useStockQuote } from "@/lib/hooks/use-stock";
 import { useTrustLeaderboard } from "@/lib/hooks/use-debate";
 import { intradayReferenceClose } from "@/lib/intraday-percent";
-import { IntradayUnavailableError } from "@/lib/intraday-recovery";
+import { IntradayUnavailableError, latestMinuteSession } from "@/lib/intraday-recovery";
+import { useFiveDayDisplay } from "@/lib/hooks/use-five-day-display";
 import { biasText, RELIABLE, WATCHING, type TrustLike } from "@/lib/three/more-scenes";
 import { useRawDaily } from "@/lib/hooks/use-raw-daily";
 import { readDebate, readDebateRecords, type DebateTable } from "@/lib/three/scene-data";
@@ -53,11 +54,23 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   const debate = toLoad<DebateTable>({ ...debateQ, data: debateQ.data ?? undefined, isPending: debateQ.isPending }, () => false, "这只股票还没有做过 AI 辩论", "辩论记录读取失败");
   const battleQ = useIntradayBattlefield(code);
   const trustQ = useTrustLeaderboard();
+  // 当日分时接口没数据（休市日、盘前、接口故障）时，和二维页一样改用腾讯五日记录里最近一个交易日的分时。
+  const intradayMissing = battleQ.error instanceof IntradayUnavailableError;
+  const backupQ = useFiveDayDisplay(code, intradayMissing);
+  const session = intradayMissing ? latestMinuteSession(backupQ.data, code) : null;
   const battleData: Battle | undefined = battleQ.data ? {
     points: battleQ.data.price_points, ref: intradayReferenceClose(code, quoteQ.data, battleQ.data.price_points), asOf: battleQ.data.as_of,
-    source: battleQ.data.canonical_source_id, verified: battleQ.data.verification_status !== "single_source",
+    source: battleQ.data.canonical_source_id, verified: battleQ.data.verification_status !== "single_source", day: battleQ.data.as_of?.slice(0, 10) ?? null, backup: false,
+  } : session ? {
+    points: session.points.map(p => ({ timestamp: p.timestamp, close: p.close, cumulative_volume: null })),
+    ref: intradayReferenceClose(code, quoteQ.data, session.points), asOf: session.asOf, source: "tencent", verified: false, day: session.day, backup: !session.isToday,
   } : undefined;
-  const battle = toLoad<Battle>({ ...battleQ, data: battleData, error: battleQ.error instanceof IntradayUnavailableError ? new Error("今天的分时数据暂不可用（可能未开盘或数据源没给）") : battleQ.error }, d => d.points.length === 0, "今天还没有分时数据", "分时读取失败");
+  const battle = toLoad<Battle>({
+    ...battleQ, data: battleData,
+    isPending: battleQ.isPending || (intradayMissing && backupQ.isPending),
+    isError: battleQ.isError && !session,
+    error: intradayMissing ? new Error("当日和最近交易日的分时都暂未取得") : battleQ.error,
+  }, d => d.points.length === 0, "还没有分时数据", "分时读取失败");
   const trust = toLoad<TrustLike[]>(trustQ, d => d.length === 0, "暂无信任度数据（每位分析师至少要有 5 次辩论记录）", "信任度读取失败");
   const station = stations().find(s => s.id === focus);
 
@@ -112,9 +125,9 @@ function StationSummary({ id, bars, flows, reports, debate, battle, trust }: { b
   }
   if (id === "battle" && battle.state === "ok") {
     const b = battle.data, last = b.points[b.points.length - 1], closes = b.points.map(p => p.close);
-    rows.push(["最新", `${last.close.toFixed(2)}（${last.timestamp.slice(11, 16)}）`], ["今日最高 / 最低", `${Math.max(...closes).toFixed(2)} / ${Math.min(...closes).toFixed(2)}`],
+    rows.push(...(b.backup && b.day ? [["交易日", `${b.day}（最近交易日，今天休市或还没开盘）`] as [string, string]] : []), ["最新", `${last.close.toFixed(2)}（${last.timestamp.slice(11, 16)}）`], [b.backup ? "当日最高 / 最低" : "今日最高 / 最低", `${Math.max(...closes).toFixed(2)} / ${Math.min(...closes).toFixed(2)}`],
       ["昨收", b.ref ? b.ref.toFixed(2) : "日期未对上，不显示"], ["涨跌幅", b.ref ? `${((last.close / b.ref - 1) * 100).toFixed(2)}%` : "—"], ["分钟点数", `${b.points.length}`]);
-    foot = `来源 ${b.source ?? "—"} · ${b.verified ? "多源核对" : "单一来源"} · 截至 ${b.asOf ? b.asOf.slice(5, 16).replace("T", " ") : "时间未知"}。光点从开盘跑到最新，点量柱看那几分钟成交。`;
+    foot = `来源 ${b.source ?? "—"} · ${b.verified ? "多源核对" : "单一来源"} · 截至 ${b.asOf ? b.asOf.slice(5, 16).replace("T", " ") : "时间未知"}。光点从开盘跑到最新${b.points.some(p => p.cumulative_volume == null) ? "。备用记录只有价格，没有成交量，所以不画量柱。" : "，点量柱看那几分钟成交。"}`;
   }
   if (id === "trust" && trust.state === "ok") {
     const reliable = trust.data.filter(r => r.is_reliable).length;

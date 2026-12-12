@@ -18,7 +18,8 @@ export interface Quote { name: string; price: number; change_pct: number; /** �
 /** 点中某根 K 线、某天资金或某栋楼时，在页面卡片里显示的内容。 */
 export interface Pick { title: string; lines: [string, string][] }
 /** 盘中战场：今天的分钟价格 + 昨收（日期对不上时为 null，不画昨收平面）。 */
-export interface Battle { points: MinutePoint[]; ref: number | null; asOf: string | null; source: string | null; verified: boolean }
+/** day：这串分钟点属于哪个交易日；backup：当日接口没数据，用的是腾讯五日记录里最近一个交易日。 */
+export interface Battle { points: MinutePoint[]; ref: number | null; asOf: string | null; source: string | null; verified: boolean; day: string | null; backup: boolean }
 
 export interface StockSceneProps {
   quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
@@ -245,7 +246,7 @@ function Battlefield({ battle, onPick, reducedMotion }: { battle: Battle; onPick
       <boxGeometry args={[0.1, Math.max(b.h, 0.01), 0.1]} /><meshStandardMaterial color={b.color} emissive={b.color} emissiveIntensity={hover === i ? 0.9 : 0.3} transparent opacity={0.75} />
     </mesh>)}
     <Html position={[0, lift + 3.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
-      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85">最新 {last.close.toFixed(2)}{pct !== null && <span style={{ color: pct > 0 ? "#e5534b" : pct < 0 ? "#2ea043" : "#8b949e" }}> {pct > 0 ? "+" : ""}{pct.toFixed(2)}%</span>} · 高 {r.high.toFixed(2)} 低 {r.low.toFixed(2)}{battle.ref ? ` · 昨收 ${battle.ref.toFixed(2)}` : " · 昨收日期未对上，不画平面"}</div>
+      <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85">{battle.backup && battle.day && <span className="text-[#f5c542]">{battle.day.slice(5)} 最近交易日 · </span>}最新 {last.close.toFixed(2)}{pct !== null && <span style={{ color: pct > 0 ? "#e5534b" : pct < 0 ? "#2ea043" : "#8b949e" }}> {pct > 0 ? "+" : ""}{pct.toFixed(2)}%</span>} · 高 {r.high.toFixed(2)} 低 {r.low.toFixed(2)}{battle.ref ? ` · 昨收 ${battle.ref.toFixed(2)}` : " · 昨收日期未对上，不画平面"}</div>
     </Html>
     <Tip at={v ? [v.x, 0.3 + v.h, 0.5] : null} text={v ? `${hm(v.from)} ${Math.round(v.volume / 100).toLocaleString()} 手` : ""} />
   </group>;

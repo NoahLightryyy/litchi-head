@@ -15,6 +15,12 @@ test("分时光带：昨收进上下界，颜色按昨收分涨跌，量由累�
   assert.equal(m.minuteRibbon([pt("a", 5, 1)], null).refY, null, "没有昨收就不画平面，颜色一律灰");
 });
 
+test("分时光带：备用记录没有成交量时照样画价格线，但一根量柱也不编", () => {
+  const r = m.minuteRibbon([{ timestamp: "09:31", close: 10, cumulative_volume: null }, { timestamp: "09:32", close: 11, cumulative_volume: null }], 10);
+  assert.equal(r.points.length, 2);
+  assert.equal(r.volumes.length, 0);
+});
+
 test("信任擂台：胜率最高居中，颜色只分可靠/待观察", () => {
   const base = { brier_score: 0.2, confidence_bias: 0, trend_direction: "stable" as const, total_predictions: 10 };
   const p = m.trustPodiums([{ ...base, agent_name: "a", win_rate: 0.4, is_reliable: false }, { ...base, agent_name: "b", win_rate: 0.7, is_reliable: true }, { ...base, agent_name: "c", win_rate: 0.5, is_reliable: true }]);
