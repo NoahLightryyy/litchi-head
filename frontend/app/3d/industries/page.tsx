@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -36,7 +37,7 @@ export default function IndustriesWorldPage() {
       <Link href="/3d/galaxy" className="mt-2 inline-block text-xs text-white/60 underline"><T s={"按涨跌看：去行业星系"} /></Link>
     </Glass>
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.name} /></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.name} /></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <dl className="mt-2 space-y-1 text-sm">
         <div className="flex justify-between"><dt className="text-white/55"><T s={"净流入"} /></dt><dd style={{ color: (pick.fund_flow ?? 0) >= 0 ? "#e5534b" : "#2ea043" }}><T s={pick.fund_flow == null ? "—" : `${pick.fund_flow.toFixed(2)} 亿`} /></dd></div>
         <div className="flex justify-between"><dt className="text-white/55"><T s={"涨跌幅"} /></dt><dd style={{ color: (pick.change_pct ?? 0) > 0 ? "#e5534b" : (pick.change_pct ?? 0) < 0 ? "#2ea043" : undefined }}><T s={pick.change_pct == null ? "—" : `${pick.change_pct > 0 ? "+" : ""}${pick.change_pct.toFixed(2)}%`} /></dd></div>

@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -38,7 +39,7 @@ export default function MarketWorldPage() {
     <Glass className="absolute left-4 top-20 z-10 w-72">
       <p className="text-base font-semibold text-white"><T s={"市场总览"} /></p>
       <ul className="mt-2 space-y-1 text-sm">
-        {indices.map(ix => <li key={ix.code} className="flex justify-between"><span className="text-white/80"><T s={ix.name} /></span><span style={{ color: changeColor(ix.change_pct) }}><T s={ix.price.toFixed(2)} /> <T s={ix.change_pct > 0 ? "+" : ""} /><T s={ix.change_pct.toFixed(2)} />%</span></li>)}
+        {indices.map(ix => <li key={ix.code} className="flex justify-between"><span className="text-white/80"><MachineText text={ix.name} /></span><span style={{ color: changeColor(ix.change_pct) }}><T s={ix.price.toFixed(2)} /> <T s={ix.change_pct > 0 ? "+" : ""} /><T s={ix.change_pct.toFixed(2)} />%</span></li>)}
       </ul>
       <p className="mt-2 text-[11px] text-white/45"><T s={"指数时间 {0} ·"} v={[hm(indices[0]?.as_of)]} /><T s={" "} /><T s={indices.map(i => `${i.name.slice(0, 2)} ${i.source_count} 个来源`).join(" · ")} /></p>
       {meta.status === "partial" && <p className="mt-1 text-[11px] text-[#f6ad55]"><T s={"部分来源失败（"} /><T s={(meta.failed_sources ?? []).join("、") || "未知"} /><T s={"），已用其余来源。"} /></p>}
@@ -49,7 +50,7 @@ export default function MarketWorldPage() {
       <Link href="/" onClick={openPanelOnNextPage} className="mt-2 inline-block text-xs text-white/60 underline"><T s={"打开原来的市场总览页"} /></Link>
     </Glass>
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.name} /></p><button onClick={() => setPicked(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.name} /></p><button onClick={() => setPicked(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-1 text-sm" style={{ color: changeColor(pick.change_pct) }}><T s={pick.change_pct == null ? "—" : `${pick.change_pct > 0 ? "+" : ""}${pick.change_pct.toFixed(2)}%`} /></p>
       <p className="mt-1 text-xs text-white/60"><T s={"资金流"} /><T s={" "} /><T s={pick.fund_flow == null ? "—" : `${pick.fund_flow > 0 ? "+" : ""}${pick.fund_flow.toFixed(2)}亿`} /></p>
       <div className="mt-3 flex gap-2 text-xs">

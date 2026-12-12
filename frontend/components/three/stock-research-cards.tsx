@@ -352,7 +352,7 @@ export function HoldingsCard({ code }: { code: string }) {
       <p className="text-white/50"><T s={"{0} · 截至 {1} · 该季披露 {2} 只，显示前 {3} 只"} v={[d.quarter, d.as_of, d.disclosed_count, d.holdings.length]} /></p>
       <ol className="space-y-1">{d.holdings.map(h => <li key={h.symbol} className="flex items-center gap-2">
         <span className="w-4 text-right text-white/40">{h.rank}</span>
-        <a href={`/stock/${h.symbol}`} className="w-20 truncate text-white hover:underline"><T s={h.name} /></a>
+        <a href={`/stock/${h.symbol}`} className="w-20 truncate text-white hover:underline"><MachineText text={h.name} /></a>
         <span className="h-1.5 flex-1 rounded bg-white/10"><span className="block h-1.5 rounded bg-[#7aa2f7]" style={{ width: `${Math.min(100, h.nav_weight_pct / Math.max(...d.holdings.map(x => x.nav_weight_pct)) * 100)}%` }} /></span>
         <span className="w-12 text-right text-white"><T s={h.nav_weight_pct.toFixed(2)} />%</span>
       </li>)}</ol>

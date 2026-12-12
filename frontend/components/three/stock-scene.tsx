@@ -133,7 +133,7 @@ function Pedestal({ quote, reducedMotion }: { quote: Load<Quote>; reducedMotion:
     <Html position={[0, 3.6, 0]} center distanceFactor={24} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-xl bg-black/65 px-4 py-2 text-center backdrop-blur">
         {q ? <>
-          <p className="text-sm text-white/80"><T s={q.name} /></p>
+          <p className="text-sm text-white/80"><MachineText text={q.name} /></p>
           <p className="text-2xl font-semibold" style={{ color }}><T s={q.price.toFixed(q.digits ?? 2)} /> <span className="text-base"><T s={q.change_pct > 0 ? "+" : ""} /><T s={q.change_pct.toFixed(2)} />%</span></p>
         </> : <p className="text-sm text-white/70"><T s={quote.state === "loading" ? "正在读取报价…" : quote.state === "ok" ? "" : quote.message} /></p>}
       </div>
@@ -342,7 +342,7 @@ function HoldingPillars({ holdings }: { holdings: Holdings }) {
         <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.18, 0.22, h, 20]} />
           <meshStandardMaterial color={color} emissive={color} emissiveIntensity={i < 3 ? 1.2 : 0.45} toneMapped={i >= 3} metalness={0.4} roughness={0.3} /></mesh>
         <Html position={[0, h + 0.35, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
-          <div className="whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-center text-[10px] leading-tight text-white"><p><T s={item.name} /></p><p style={{ color }}><T s={item.weight.toFixed(2)} />%</p></div>
+          <div className="whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-center text-[10px] leading-tight text-white"><p><MachineText text={item.name} /></p><p style={{ color }}><T s={item.weight.toFixed(2)} />%</p></div>
         </Html>
       </group>;
     })}

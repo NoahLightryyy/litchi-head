@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -69,7 +70,7 @@ export default function PortfolioWorldPage() {
     </Glass>}
 
     {!form && pick && <Glass className="absolute right-4 top-20 z-10 w-80">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <dl className="mt-3 space-y-1 text-sm">
         {([["类型", pick.kind === "stock" ? "股票" : "基金"], ["账户", pick.account || "未填写"], ["行业/主题", pick.sector || "未分类"], ["金额", `${money(pick.value)} 元`], ["占已录入", `${((shares.get(pick.id) ?? 0) * 100).toFixed(1)}%`], ["成本", pick.cost == null ? "未填写" : `${money(pick.cost)} 元`], ["账面差额", pick.cost == null ? "没填成本，不计算" : `${money(pick.value - pick.cost)} 元`], ["金额日期", pick.asOf]] as [string, string][])
           .map(([k, v]) => <div key={k} className="flex justify-between gap-2"><dt className="text-white/55"><T s={k} /></dt><dd className="text-right text-white"><T s={v} /></dd></div>)}

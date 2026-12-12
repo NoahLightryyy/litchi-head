@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
@@ -40,7 +41,7 @@ function Sector() {
   return <div className="relative h-full w-full">
     <div className="absolute inset-0"><SectorCityScene name={sector.name} changePct={sector.change_pct} stocks={sector.stocks} selected={selected} onSelect={setSelected} reducedMotion={reducedMotion} /></div>
     <Glass className="absolute left-4 top-20 z-10 w-80 max-h-[calc(100%-7rem)] overflow-y-auto">
-      <p className="text-base font-semibold text-white"><T s={sector.name} /> <span className="text-xs text-white/45"><T s={sector.id} /></span></p>
+      <p className="text-base font-semibold text-white"><MachineText text={sector.name} /> <span className="text-xs text-white/45"><T s={sector.id} /></span></p>
       <dl className="mt-2 space-y-1 text-sm">
         <div className="flex justify-between"><dt className="text-white/55"><T s={"涨跌幅"} /></dt><dd style={{ color: tone(sector.change_pct) }}><T s={pct(sector.change_pct)} /></dd></div>
         <div className="flex justify-between"><dt className="text-white/55"><T s={"资金流"} /></dt><dd style={{ color: tone(sector.fund_flow) }}><T s={sector.fund_flow == null ? "—" : `${sector.fund_flow > 0 ? "+" : ""}${sector.fund_flow.toFixed(2)} 亿`} /></dd></div>
@@ -62,7 +63,7 @@ function Sector() {
     </Glass>}
     {panel === "related" && <Glass className="absolute bottom-24 left-4 z-20 w-[30rem] max-w-[calc(100%-2rem)] max-h-[50%] overflow-y-auto"><p className="text-base font-semibold text-white"><T s={"政策馆"} /></p><PolicyCard subject={{ kind: "sector", code: sector.id, name: sector.name }} q={policyQ} onQuery={setPolicyQ} /></Glass>}
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-1 text-2xl font-semibold" style={{ color: tone(pick.change_pct) }}><T s={pick.price.toFixed(2)} /> <span className="text-base"><T s={pct(pick.change_pct)} /></span></p>
       <dl className="mt-2 space-y-1 text-sm">
         <div className="flex justify-between"><dt className="text-white/55"><T s={"资金流"} /></dt><dd style={{ color: tone(pick.fund_flow) }}><T s={pick.fund_flow == null ? "—" : `${pick.fund_flow.toFixed(2)} 亿`} /></dd></div>

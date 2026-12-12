@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
@@ -56,7 +57,7 @@ function PlanetBody({ planet, focused, dimmed, onFocus, reducedMotion }: { plane
     </group>
     <Html position={[0, planet.size + 0.45, 0]} center distanceFactor={16} zIndexRange={[5, 0]}>
       <button onClick={() => onFocus(planet.id)} tabIndex={dimmed && !hovered ? -1 : 0} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur transition-opacity ${dimmed && !hovered ? "pointer-events-none opacity-0" : "opacity-100"} ${focused ? "bg-white/25 text-white" : "bg-black/50 text-white/85"}`}>
-        <T s={planet.name} /> <span style={{ color: planet.color }}><T s={planet.change_pct == null ? "—" : `${planet.change_pct > 0 ? "+" : ""}${planet.change_pct.toFixed(2)}%`} /></span>
+        <MachineText text={planet.name} /> <span style={{ color: planet.color }}><T s={planet.change_pct == null ? "—" : `${planet.change_pct > 0 ? "+" : ""}${planet.change_pct.toFixed(2)}%`} /></span>
       </button>
     </Html>
   </group>;
@@ -87,7 +88,7 @@ function Satellite({ stock, orbit, selected, onSelect }: { stock: SectorStock; o
       <meshStandardMaterial color={color} emissive={color} emissiveIntensity={changeIntensity(stock.change_pct) * 1.5} />
     </mesh>
     <Html position={[0, 0.3, 0]} center distanceFactor={9} zIndexRange={[6, 0]} className="pointer-events-none">
-      <div className={`whitespace-nowrap rounded bg-black/70 px-2 py-0.5 text-[11px] text-white transition-opacity ${hovered || selected ? "opacity-100" : "opacity-0"}`}><T s={stock.name} /> <span style={{ color }}><T s={stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`} /></span></div>
+      <div className={`whitespace-nowrap rounded bg-black/70 px-2 py-0.5 text-[11px] text-white transition-opacity ${hovered || selected ? "opacity-100" : "opacity-0"}`}><MachineText text={stock.name} /> <span style={{ color }}><T s={stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`} /></span></div>
     </Html>
   </group>;
 }

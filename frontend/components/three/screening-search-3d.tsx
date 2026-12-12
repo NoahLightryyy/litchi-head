@@ -4,6 +4,7 @@
  * 换成玻璃卡片样式，结果分成"公司 / 板块"两栏，不再把二维面板塞进窄窗。
  */
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +34,7 @@ function AddButton({ company, selected, onAdd }: Props & { company: ComparisonCo
 
 function Companies({ companies, selected, onAdd }: Props & { companies: ComparisonCompany[] }) {
   return <ul className="space-y-1">{companies.map(c => <li key={c.code} className="flex items-center justify-between gap-2 rounded-lg bg-white/5 px-2.5 py-1.5">
-    <Link href={`/stock/${c.code}`} className="min-w-0 truncate text-sm text-white hover:text-[#9fb7ff]"><T s={c.name} /> <span className="text-xs text-white/45"><T s={c.code} /></span></Link>
+    <Link href={`/stock/${c.code}`} className="min-w-0 truncate text-sm text-white hover:text-[#9fb7ff]"><MachineText text={c.name} /> <span className="text-xs text-white/45"><T s={c.code} /></span></Link>
     <AddButton company={c} selected={selected} onAdd={onAdd} />
   </li>)}</ul>;
 }
@@ -135,7 +136,7 @@ export function ScreeningSearch3D({ selected, onAdd }: Props) {
         {matches.length > 0 && <div className="grid grid-cols-2 gap-1">
           {matches.slice((bp - 1) * 8, bp * 8).map(m => <button key={m.id} type="button" aria-pressed={active?.id === m.id} onClick={() => setBoard(m)}
             className={`rounded-lg border px-2 py-1 text-left text-xs ${active?.id === m.id ? "border-[#7aa2f7] bg-[#7aa2f7]/20 text-white" : "border-white/10 bg-white/5 text-white/80 hover:bg-white/10"}`}>
-            <span className="block truncate font-medium"><T s={m.name} /></span><span className="text-[10px] text-white/45"><T s={m.category === "industry" ? "行业" : "概念"} /> · <T s={m.id} /></span>
+            <span className="block truncate font-medium"><MachineText text={m.name} /></span><span className="text-[10px] text-white/45"><T s={m.category === "industry" ? "行业" : "概念"} /> · <T s={m.id} /></span>
           </button>)}
         </div>}
         {boardPages > 1 && <nav aria-label={tr("板块分页")} className="flex items-center justify-center gap-1 text-xs">

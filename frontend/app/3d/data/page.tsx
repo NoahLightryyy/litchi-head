@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -39,7 +40,7 @@ export default function DataWorldPage() {
       <Link href="/data-status" className="mt-3 inline-block text-xs text-white/60 underline"><T s={"打开原来的数据状态页"} /></Link>
     </Glass>
     {pick && <Glass className="absolute right-4 top-20 z-10 w-80">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={sourceLabel(pick.name)} /> <span className="text-xs font-normal text-white/45"><T s={pick.name} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={sourceLabel(pick.name)} /> <span className="text-xs font-normal text-white/45"><MachineText text={pick.name} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-1 text-sm" style={{ color: sourceColor(pick.status) }}><T s={STATUS_TEXT[pick.status]} /></p>
       <dl className="mt-3 space-y-1 text-sm">
         {([["调用次数", String(pick.total_calls)], ["失败次数", String(pick.failures)], ["失败率", `${(pick.failure_rate * 100).toFixed(1)}%`], ["平均耗时", pick.avg_latency_ms == null ? "—" : `${Math.round(pick.avg_latency_ms)} ms`], ["上次成功", ago(pick.last_success_ago_s)]] as [string, string][])

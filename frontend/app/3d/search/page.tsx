@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -42,7 +43,7 @@ export default function SearchWorldPage() {
         {results.isError && <p className="text-[#ffb4ae]"><T s={"搜索失败，请稍后重试"} /></p>}
         {results.data && <>
           {!results.data.data.length && <p className="text-white/60"><T s={"没有找到「{0}」"} v={[keyword]} /></p>}
-          <ul className="space-y-1">{results.data.data.slice(0, 12).map(h => <li key={`${h.kind}${h.code}`}><Link href={hrefOf(h)} className="flex justify-between rounded bg-white/5 px-2 py-1.5 hover:bg-white/10"><span className="text-white"><T s={h.name} /> <span className="text-white/45"><T s={h.code} /></span></span><span className="text-xs text-white/50"><T s={KIND[h.kind]} /></span></Link></li>)}</ul>
+          <ul className="space-y-1">{results.data.data.slice(0, 12).map(h => <li key={`${h.kind}${h.code}`}><Link href={hrefOf(h)} className="flex justify-between rounded bg-white/5 px-2 py-1.5 hover:bg-white/10"><span className="text-white"><MachineText text={h.name} /> <span className="text-white/45"><T s={h.code} /></span></span><span className="text-xs text-white/50"><T s={KIND[h.kind]} /></span></Link></li>)}</ul>
           {results.data.failed_sources.length > 0 && <p className="mt-1 text-[11px] text-[#f6ad55]"><T s={"部分来源没有响应（{0}），结果可能不全。"} v={[results.data.failed_sources.join("、")]} /></p>}
         </>}
       </div>}
@@ -51,7 +52,7 @@ export default function SearchWorldPage() {
     </Glass>
 
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-1 text-2xl font-semibold" style={{ color: pick.value > 0 ? "#e5534b" : pick.value < 0 ? "#2ea043" : undefined }}><T s={pick.value > 0 ? "+" : ""} /><T s={pick.value.toFixed(2)} />%</p>
       <p className="text-sm text-white/70"><T s={"价格"} /><T s={" "} /><T s={pick.price == null ? "—" : pick.price.toFixed(2)} /></p>
       <p className="text-[11px] text-white/45"><T s={"报价时间 {0}"} v={[pick.quoted_at.slice(5, 16).replace("T", " ")]} /></p>

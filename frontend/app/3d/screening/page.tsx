@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
@@ -79,20 +80,20 @@ function Screening() {
       <div className="mt-3"><ScreeningSearch3D selected={selected} onAdd={add} /></div>
       <p className="mt-3 text-xs text-white/70"><T s={"已选 {0} / 4"} v={[selected.length]} /></p>
       <ul className="mt-1 space-y-1">{selected.map((c, i) => <li key={c.code} className="flex items-center justify-between gap-2 rounded bg-white/5 px-2 py-1 text-xs">
-        <span><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>●</span> <T s={c.name} />{c.name !== c.code && <span className="text-white/45"> <T s={c.code} /></span>}<span className="block text-[11px] text-white/45"><T s={status(i)} /></span></span>
+        <span><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>●</span> <MachineText text={c.name} />{c.name !== c.code && <span className="text-white/45"> <T s={c.code} /></span>}<span className="block text-[11px] text-white/45"><T s={status(i)} /></span></span>
         <button aria-label={tr(`移除对比${c.code}`)} onClick={() => remove(c.code)} className="text-white/60 hover:text-white">✕</button>
       </li>)}</ul>
       {entries.length > 0 && <div className="mt-2 flex flex-wrap gap-1 text-xs"><span className="text-white/50"><T s={"从自选加入"} /></span>{entries.slice(0, 20).map(item => <button key={item.code}
-        disabled={codes.includes(item.code) || selected.length >= 4} onClick={() => add(item)} className="rounded bg-white/5 px-1.5 text-[#7aa2f7] disabled:opacity-40"><T s={item.name} /></button>)}</div>}
+        disabled={codes.includes(item.code) || selected.length >= 4} onClick={() => add(item)} className="rounded bg-white/5 px-1.5 text-[#7aa2f7] disabled:opacity-40"><MachineText text={item.name} /></button>)}</div>}
       <p className="mt-3 text-[11px] text-white/40"><T s={"原始指标对照：报告期可能较早，尚不能确认是最新披露；估值行情时点与公司产业映射尚未补齐。"} /></p>
     </Glass>
 
     {hit && metric && hitRow >= 0 && <Glass className="absolute right-4 top-20 z-10 w-72">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={selected[hitRow].name} /> · <T s={metric.label} /></p><button onClick={() => setHit(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={selected[hitRow].name} /> · <T s={metric.label} /></p><button onClick={() => setHit(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-2 text-2xl font-semibold text-white"><T s={hit.flag === "missing" ? "未知" : hit.flag === "zero" ? "0" : hit.value!.toFixed(2)} /> <span className="text-sm text-white/60"><T s={metric.unit} /></span></p>
       {hit.flag === "zero" && <p className="mt-1 text-xs text-[#f6ad55]"><T s={"0 无法区分真实为零与上游缺值，待核验。"} /></p>}
       <p className="mt-2 text-xs text-white/55"><T s={isVal ? `估值依据报告期 ${val[hitRow]?.data?.report_date ?? "暂无"}` : `财务报告期 ${fin[hitRow]?.data?.[0]?.report_date ?? "暂无"}`} /></p>
-      <div className="mt-2 space-y-0.5 text-xs">{selected.map((c, i) => { const v = rows[i].values[hit.key]; return <div key={c.code} className="flex justify-between"><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}><T s={c.name} /></span><span className="text-white"><T s={v == null ? "未知" : v === 0 ? "0（待核验）" : v.toFixed(2)} /></span></div>; })}</div>
+      <div className="mt-2 space-y-0.5 text-xs">{selected.map((c, i) => { const v = rows[i].values[hit.key]; return <div key={c.code} className="flex justify-between"><span style={{ color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}><MachineText text={c.name} /></span><span className="text-white"><T s={v == null ? "未知" : v === 0 ? "0（待核验）" : v.toFixed(2)} /></span></div>; })}</div>
       <Link href={`/stock/${selected[hitRow].code}`} className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25"><T s={"走进这只股票的 3D 世界 →"} /></Link>
     </Glass>}
   </div>;

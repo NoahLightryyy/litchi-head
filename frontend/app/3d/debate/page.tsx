@@ -66,7 +66,7 @@ function DebateRoom() {
       <ul className="mt-3 space-y-1 text-xs">
         {records.slice(0, 40).map(r => <li key={r.session_id}>
           <button onClick={() => { setSelected(null); setSessionId(r.session_id); }} className={`w-full rounded px-2 py-1 text-left hover:bg-white/10 ${r.session_id === sessionId ? "bg-white/15" : ""}`}>
-            <span className="text-white"><T s={r.stock_name} /></span> <span className="text-white/45"><T s={r.stock_code} /><T s={r.instrument_type === "etf" ? " · ETF" : ""} /></span>
+            <span className="text-white"><MachineText text={r.stock_name} /></span> <span className="text-white/45"><T s={r.stock_code} /><T s={r.instrument_type === "etf" ? " · ETF" : ""} /></span>
             <span className="float-right text-white/60"><T s={r.consensus ?? "—"} /></span>
             <span className="block text-white/40"><T s={r.created_at.slice(0, 16).replace("T", " ")} /></span>
           </button>
@@ -76,7 +76,7 @@ function DebateRoom() {
 
     {current?.data && <Glass className={`absolute right-4 top-20 z-10 max-h-[calc(100%-6rem)] overflow-y-auto ${pick ? "w-80" : "w-[28rem] max-w-[calc(100vw-2rem)]"}`}>
       {!pick ? <>
-        <p className="text-base font-semibold text-white"><T s={current.data.stock_name} /> <span className="text-xs text-white/50"><T s={current.data.stock_code} /></span></p>
+        <p className="text-base font-semibold text-white"><MachineText text={current.data.stock_name} /> <span className="text-xs text-white/50"><T s={current.data.stock_code} /></span></p>
         <p className="mt-1 text-xs text-white/70"><T s={"共识"} /><T s={" "} /><T s={current.data.vote.consensus ?? "—"} /><T s={" "} /><T s={"· 加权分 {0} · 置信度"} v={[fmt(current.data.vote.weighted_score)]} /><T s={" "} /><T s={current.data.vote.confidence == null ? "—" : `${Math.round(current.data.vote.confidence * 100)}%`} /></p>
         <ul className="mt-3 space-y-1 text-xs">
           {current.data.analyses.map((a, i) => <li key={i}><button onClick={() => setSelected(i)} className="flex w-full justify-between rounded px-2 py-1 text-left hover:bg-white/10">

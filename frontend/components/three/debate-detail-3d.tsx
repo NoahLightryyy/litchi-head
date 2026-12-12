@@ -76,7 +76,7 @@ function HorizonTab({ analyses }: { analyses: AgentAnalysis[] }) {
         <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-white/10">
           {(["Bullish", "Bearish", "Neutral"] as const).map(dir => d.total ? <span key={dir} style={{ width: `${(d.counts[dir] / d.total) * 100}%`, background: DIR_COLOR[dir] }} /> : null)}
         </div>
-        <p className="mt-1 text-[11px] text-white/60"><T s={(["Bullish", "Bearish", "Neutral"] as const).map(dir => `${directionLabel(dir)} ${d.counts[dir]}`).join(" · ")} /></p>
+        <p className="mt-1 text-[11px] text-white/60"><T s={"看涨 {0} · 看跌 {1} · 中性 {2}"} v={[d.counts.Bullish, d.counts.Bearish, d.counts.Neutral]} /></p>
         <p className="text-[11px] text-white/40"><T s={"未形成方向 {0} · 可用 {1}/{2}"} v={[d.unavailable, d.eligible, d.total]} /></p>
       </button>;
     })}</div>
@@ -89,14 +89,14 @@ function HorizonTab({ analyses }: { analyses: AgentAnalysis[] }) {
         <div className="flex justify-between gap-2"><p className="font-medium text-white"><T s={a.skill_name || a.agent_name} /></p>
           <span style={{ color: eligible && opinion ? DIR_COLOR[opinion.direction as keyof typeof DIR_COLOR] ?? "#a0aec0" : "#718096" }}><T s={eligible ? directionLabel(opinion?.direction) : "暂不形成有效方向"} /></span></div>
         <p className="text-[11px] text-white/45"><T s={reason} /></p>
-        {opinion && <details className="mt-1"><summary className="cursor-pointer text-white/80"><T s={opinion.thesis.slice(0, 60)} /><T s={opinion.thesis.length > 60 ? "…" : ""} /></summary>
+        {opinion && <details className="mt-1"><summary className="cursor-pointer text-white/80"><MachineText text={opinion.thesis.slice(0, 60)} /><T s={opinion.thesis.length > 60 ? "…" : ""} /></summary>
           <div className="mt-1.5 space-y-1.5 leading-relaxed text-white/80">
             <p className="whitespace-pre-wrap"><MachineText text={opinion.thesis} /></p>
             <p className="text-white/45"><T s={"生成于 {0}（北京时间）· 最迟复核 {1}"} v={[beijing(a.research_generated_at!), opinion.review_on]} /></p>
-            <p className="text-white/55"><T s={"成立条件"} /></p><ul className="list-disc pl-4">{opinion.assumptions.map((x, j) => <li key={j}><T s={x} /></li>)}</ul>
-            <p className="text-white/55"><T s={"失效条件"} /></p><ul className="list-disc pl-4">{opinion.invalidation.map((x, j) => <li key={j}><T s={x} /></li>)}</ul>
-            <p><span className="text-white/55"><T s={"提前复核："} /></span><T s={opinion.review_trigger} /></p>
-            <p className="text-white/55"><T s={"依据与数据时间"} /></p><ul className="list-disc pl-4">{opinion.evidence.map((x, j) => <li key={j}><T s={x} /></li>)}</ul>
+            <p className="text-white/55"><T s={"成立条件"} /></p><ul className="list-disc pl-4">{opinion.assumptions.map((x, j) => <li key={j}><MachineText text={x} /></li>)}</ul>
+            <p className="text-white/55"><T s={"失效条件"} /></p><ul className="list-disc pl-4">{opinion.invalidation.map((x, j) => <li key={j}><MachineText text={x} /></li>)}</ul>
+            <p><span className="text-white/55"><T s={"提前复核："} /></span><MachineText text={opinion.review_trigger} /></p>
+            <p className="text-white/55"><T s={"依据与数据时间"} /></p><ul className="list-disc pl-4">{opinion.evidence.map((x, j) => <li key={j}><MachineText text={x} /></li>)}</ul>
             <p><span className="text-white/55"><T s={"需要留意："} /></span><MachineText text={lim.text} /></p>
           </div></details>}
       </li>;
@@ -139,7 +139,7 @@ function EntryPlanTab({ result, instrumentType }: { result: DebateResult; instru
         <p className="mt-1 text-[11px] text-white/45"><T s={"AI 按所示数据核对，未持续监测。行情数据时间："} /><T s={times.length ? times.join("；") : "暂无可用行情资料"} /></p>
       </div>
       <ul className="space-y-1.5">{plan.conditions.map((c, i) => <li key={i} className={box}>
-        <p><span className={c.status === "met" ? "text-[#4fd1c5]" : "text-white/55"}><T s={CONDITION_STATUS[c.status]} /> </span><span className="text-white/90"><T s={c.condition} /></span></p>
+        <p><span className={c.status === "met" ? "text-[#4fd1c5]" : "text-white/55"}><T s={CONDITION_STATUS[c.status]} /> </span><span className="text-white/90"><MachineText text={c.condition} /></span></p>
         <p className="mt-0.5 text-white/55"><MachineText text={c.explanation} /></p>
       </li>)}</ul>
       <div className="grid grid-cols-2 gap-1.5">
@@ -148,7 +148,7 @@ function EntryPlanTab({ result, instrumentType }: { result: DebateResult; instru
       </div>
       <p className="text-white/60"><T s={"价格依据：{0}"} v={[plan.price_basis]} /></p>
       <div><p className="font-medium text-white/85"><T s={"停止入场或暂停后续批次的条件"} /></p><ul className="mt-0.5 list-disc pl-4 text-white/75">{plan.invalidation.map((t, i) => <li key={i}><T s={t} /></li>)}</ul></div>
-      <div><p className="font-medium text-white/85"><T s={"分批买入条件"} /></p><ol className="mt-1 space-y-1">{plan.batches.map((b, i) => <li key={i} className={box}><span className="text-white"><T s={"第"} /><T s={" "} />{i + 1}<T s={" "} /><T s={"批 · 计划预算的 {0}%"} v={[b.budget_pct]} /></span><p className="text-white/70"><T s={b.trigger} /></p></li>)}</ol>
+      <div><p className="font-medium text-white/85"><T s={"分批买入条件"} /></p><ol className="mt-1 space-y-1">{plan.batches.map((b, i) => <li key={i} className={box}><span className="text-white"><T s={"第"} /><T s={" "} />{i + 1}<T s={" "} /><T s={"批 · 计划预算的 {0}%"} v={[b.budget_pct]} /></span><p className="text-white/70"><MachineText text={b.trigger} /></p></li>)}</ol>
         <p className="mt-1 text-[11px] text-white/45"><T s={"比例针对本次计划预算，不代表账户总资产仓位。{0}"} v={[plan.position_note]} /></p></div>
       <details className="text-white/60"><summary className="cursor-pointer"><T s={"资料时间、依据与限制"} /></summary><div className="mt-1.5 space-y-1.5">
         <p><T s={"原辩论研究：{0}；本计划生成：{1}（北京时间）· 模型 {2}"} v={[beijing(data.source_research_generated_at), beijing(data.generated_at), data.model]} /></p>
@@ -187,7 +187,7 @@ function Sizing({ plan }: { plan: HorizonEntryPlan }) {
     {r?.status === "ready" && <div role="status" className="space-y-1.5 rounded-lg border border-white/10 bg-black/30 p-2.5">
       <div className="grid grid-cols-3 gap-1.5">{[["此次新增投入上限", `¥${money(r.additionalAmountCny)}`], ["新增 / 总资产", `${r.additionalPositionPct}%`], ["含持仓 / 总资产", `${r.totalPositionPct}%`]].map(([l, x]) => <div key={l}><p className="text-[11px] text-white/50"><T s={l} /></p><p className="text-base font-semibold text-white"><T s={x} /></p></div>)}</div>
       <p className="text-white/80"><T s={"新增部分按止损价测算亏损：¥{0}。现有持仓风险未纳入，未计费用与滑点。"} v={[money(r.plannedNewLossCny)]} /></p>
-      <ol className="space-y-1">{r.batches.map((b, i) => <li key={i}><span className="text-white"><T s={"第"} /><T s={" "} />{i + 1}<T s={" "} /><T s={"批：¥{0} · {1}%"} v={[money(b.amountCny), b.percentage]} /></span><p className="text-white/60"><T s={plan.batches[i].trigger} /></p></li>)}</ol>
+      <ol className="space-y-1">{r.batches.map((b, i) => <li key={i}><span className="text-white"><T s={"第"} /><T s={" "} />{i + 1}<T s={" "} /><T s={"批：¥{0} · {1}%"} v={[money(b.amountCny), b.percentage]} /></span><p className="text-white/60"><MachineText text={plan.batches[i].trigger} /></p></li>)}</ol>
       <details className="text-[11px] text-white/50"><summary className="cursor-pointer"><T s={"计算约束与口径"} /></summary><p className="mt-1"><T s={"现金及标的上限允许 ¥{0}；新增风险预算允许 ¥{1}。取较小值，向下取整到分。"} v={[money(r.capitalCapacityCny), money(r.riskCapacityCny)]} /></p><ul className="list-disc pl-4">{r.notes.map(n => <li key={n}><T s={n} /></li>)}</ul></details>
     </div>}
   </form>;
@@ -199,11 +199,11 @@ function AgentsTab({ analyses }: { analyses: AgentAnalysis[] }) {
     <p className="text-white/55"><T s={"已返回 {0} 个 · 未完成 {1} 个。这是各流派的原始论证，方向以「短中长期」为准；评分不等于收益预测。"} v={[done.length, failed.length]} /></p>
     {done.map((a, i) => <details key={`${a.agent_name}-${i}`} className={box}>
       <summary className="cursor-pointer"><span className="font-medium text-white"><T s={a.skill_name || a.agent_name} /></span><span className="ml-2 text-white/45"><T s={"评分"} /><T s={" "} /><T s={Number.isFinite(a.score) && a.score >= 0 && a.score <= 100 ? `${a.score}/100` : "未提供"} /><T s={" "} /><T s={"· 置信度"} /><T s={" "} /><T s={Number.isFinite(a.confidence) && a.confidence >= 0 && a.confidence <= 1 ? `${(a.confidence * 100).toFixed(0)}%` : "未提供"} /><T s={"（非胜率）"} /></span>
-        <p className="mt-1 whitespace-pre-wrap text-white/75"><T s={a.summary?.trim() || "本流派未提供摘要。"} /></p></summary>
+        <p className="mt-1 whitespace-pre-wrap text-white/75"><MachineText text={a.summary?.trim() || "本流派未提供摘要。"} /></p></summary>
       <div className="mt-2 space-y-1.5 leading-relaxed text-white/80">
-        <p className="text-white/55"><T s={"分析论证"} /></p><p className="whitespace-pre-wrap"><T s={a.analysis?.trim() || "本流派未返回完整论证。"} /></p>
-        <p className="text-white/55"><T s={"关键依据"} /></p>{a.key_evidence?.length ? <ul className="list-disc pl-4">{a.key_evidence.map((e, j) => <li key={j} className="whitespace-pre-wrap"><T s={e} /></li>)}</ul> : <p className="text-white/45"><T s={"未单独列出依据。"} /></p>}
-        <p className="text-white/55"><T s={"风险与限制"} /></p><p className="whitespace-pre-wrap text-[#f6c98b]"><T s={a.risk_warning?.trim() || "本流派未提供风险说明，不代表没有风险。"} /></p>
+        <p className="text-white/55"><T s={"分析论证"} /></p><p className="whitespace-pre-wrap"><MachineText text={a.analysis?.trim() || "本流派未返回完整论证。"} /></p>
+        <p className="text-white/55"><T s={"关键依据"} /></p>{a.key_evidence?.length ? <ul className="list-disc pl-4">{a.key_evidence.map((e, j) => <li key={j} className="whitespace-pre-wrap"><MachineText text={e} /></li>)}</ul> : <p className="text-white/45"><T s={"未单独列出依据。"} /></p>}
+        <p className="text-white/55"><T s={"风险与限制"} /></p><p className="whitespace-pre-wrap text-[#f6c98b]"><MachineText text={a.risk_warning?.trim() || "本流派未提供风险说明，不代表没有风险。"} /></p>
         <p className="text-[11px] text-white/40"><T s={"以上为模型返回的研究内容；依据文本不自动等同于已核验来源。"} /></p>
       </div>
     </details>)}

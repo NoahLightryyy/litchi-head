@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -96,7 +97,7 @@ function CandidateOrb({ candidate, position, rank, selected, onSelect, reducedMo
     </mesh>
     <Html position={[0, size + 0.35, 0]} center distanceFactor={12} zIndexRange={[6, 0]}>
       <button onClick={() => onSelect(candidate.code)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur ${selected ? "bg-[#f6ad55] text-black" : "bg-black/55 text-white"}`}>
-        {rank}. <T s={candidate.name} /> <span className="opacity-70">{candidate.score.total}</span>
+        {rank}. <MachineText text={candidate.name} /> <span className="opacity-70">{candidate.score.total}</span>
       </button>
     </Html>
   </group>;

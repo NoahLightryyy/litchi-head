@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -46,7 +47,7 @@ export default function RetroWorldPage() {
     </Glass>
     {actions && <Glass className="space-theme absolute bottom-24 left-4 z-20 w-[34rem] max-w-[calc(100%-2rem)] max-h-[55%] overflow-y-auto"><UserActionBoard /></Glass>}
     {pick && <Glass className="absolute right-4 top-20 z-10 w-80">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.stock_name} /> <span className="text-xs text-white/50"><T s={pick.stock_code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.stock_name} /> <span className="text-xs text-white/50"><T s={pick.stock_code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-1 text-sm" style={{ color: OUTCOME_COLORS[pick.outcome] }}><T s={OUTCOME[pick.outcome]} /></p>
       <dl className="mt-2 space-y-1 text-sm">
         {([["时间", pick.created_at.slice(0, 16).replace("T", " ")], ["共识", pick.consensus], ["加权分", pick.weighted_score.toFixed(1)], ["置信度", `${Math.round(pick.confidence * 100)}%`], ["研究时价格", pick.price_at_debate == null ? "未记录" : pick.price_at_debate.toFixed(2)], ["之后涨跌", pick.actual_return_pct == null ? "待验证" : `${pick.actual_return_pct.toFixed(2)}%`], ["我的操作", pick.user_action ?? "未记录"]] as [string, string][])

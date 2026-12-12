@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -40,7 +41,7 @@ function Planet({ stock, slot, paused, selected, onSelect }: { stock: WatchStar;
     <mesh><sphereGeometry args={[selected ? 0.55 : 0.42, 32, 32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={selected || hovered ? glow + 0.6 : glow} roughness={0.4} /></mesh>
     <Html position={[0, 0.85, 0]} center distanceFactor={11} zIndexRange={[5, 0]}>
       <button onClick={() => onSelect(stock.code)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] backdrop-blur ${selected ? "bg-white text-black" : "bg-black/55 text-white/85"}`}>
-        <T s={stock.name} /> <span style={{ color: selected ? undefined : color }}><T s={stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`} /></span>
+        <MachineText text={stock.name} /> <span style={{ color: selected ? undefined : color }}><T s={stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`} /></span>
       </button>
     </Html>
   </group>;

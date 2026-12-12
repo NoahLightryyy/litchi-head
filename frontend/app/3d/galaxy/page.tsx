@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -68,7 +69,7 @@ export default function GalaxyPage() {
 
     {focus && <Glass className="absolute right-4 top-20 z-10 w-80 max-h-[calc(100%-6rem)] overflow-y-auto">
       <div className="flex items-start justify-between gap-2">
-        <div><p className="text-base font-semibold text-white"><T s={focus.name} /></p>
+        <div><p className="text-base font-semibold text-white"><MachineText text={focus.name} /></p>
           <p className="text-xs"><span style={{ color: changeColor(focus.change_pct) }}><T s={fmt(focus.change_pct, 2, "%")} /></span> <span className="text-white/50"><T s={"· 资金流 {0}"} v={[fmt(focus.fund_flow, 1, " 亿")]} /></span></p></div>
         <button onClick={() => focusOn(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button>
       </div>
@@ -76,7 +77,7 @@ export default function GalaxyPage() {
       {members?.error && <p className="mt-3 text-xs text-[#f6ad55]"><T s={"成分股读取失败：{0}"} v={[members.error]} /></p>}
       {members && !members.error && members.list.length === 0 && <p className="mt-3 text-xs text-white/60"><T s={"这个板块暂时没有成分股数据。"} /></p>}
       {pick && <div className="mt-3 rounded-lg bg-white/10 p-3">
-        <p className="font-medium text-white"><T s={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p>
+        <p className="font-medium text-white"><MachineText text={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p>
         <p className="text-xs"><T s={"价格 {0} ·"} v={[fmt(pick.price, 2)]} /><T s={" "} /><span style={{ color: changeColor(pick.change_pct) }}><T s={fmt(pick.change_pct, 2, "%")} /></span><T s={" "} /><T s={"· 资金流 {0}"} v={[fmt(pick.fund_flow, 2, " 亿")]} /></p>
         <Link href={`/stock/${pick.code}`} className="mt-2 inline-block rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-black"><T s={"打开个股详情 →"} /></Link>
       </div>}
@@ -85,7 +86,7 @@ export default function GalaxyPage() {
         <ul className="mt-1 space-y-0.5 text-xs">
           {[...members.list].sort((a, b) => Math.abs(b.fund_flow ?? 0) - Math.abs(a.fund_flow ?? 0)).slice(0, 24).map(s => <li key={s.code}>
             <button onClick={() => setSelected(s.code)} className={`flex w-full justify-between rounded px-2 py-0.5 text-left hover:bg-white/10 ${selected === s.code ? "bg-white/15" : ""}`}>
-              <span><T s={s.name} /></span><span style={{ color: changeColor(s.change_pct) }}><T s={fmt(s.change_pct, 2, "%")} /></span>
+              <span><MachineText text={s.name} /></span><span style={{ color: changeColor(s.change_pct) }}><T s={fmt(s.change_pct, 2, "%")} /></span>
             </button>
           </li>)}
         </ul>

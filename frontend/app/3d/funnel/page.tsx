@@ -1,5 +1,6 @@
 "use client";
 import { T } from "@/components/shared/t";
+import { MachineText } from "@/components/shared/machine-text";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
@@ -75,7 +76,7 @@ export default function FunnelPage() {
 
       {pick && <Glass className="absolute right-4 top-20 z-10 w-80">
         <div className="flex items-start justify-between gap-2">
-          <div><p className="text-base font-semibold text-white"><T s={pick.name} /></p><p className="text-xs text-white/60"><T s={pick.code} /> · <T s={pick.industry ?? "—"} /></p></div>
+          <div><p className="text-base font-semibold text-white"><MachineText text={pick.name} /></p><p className="text-xs text-white/60"><T s={pick.code} /> · <T s={pick.industry ?? "—"} /></p></div>
           <button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button>
         </div>
         <p className="mt-3 text-3xl font-semibold text-[#fbd38d]">{pick.score.total}<span className="ml-1 text-sm text-white/60">/ 100</span></p>

@@ -46,7 +46,7 @@ export default function WatchWorldPage() {
       <Link href="/watchlist" className="mt-2 inline-block text-xs text-white/60 underline"><T s={"打开原来的自选页（添加、备注）"} /></Link>
     </Glass>
     {pick && <Glass className="absolute right-4 top-20 z-10 w-80">
-      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><T s={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
+      <div className="flex items-start justify-between"><p className="text-base font-semibold text-white"><MachineText text={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p><button onClick={() => setSelected(null)} aria-label={tr("关闭")} className="text-white/60 hover:text-white">✕</button></div>
       {pq?.data ? <>
         <p className="mt-1 text-2xl font-semibold" style={{ color: changeColor(pq.data.change_pct) }}><T s={pq.data.price.toFixed(2)} /> <span className="text-base"><T s={pq.data.change_pct > 0 ? "+" : ""} /><T s={pq.data.change_pct.toFixed(2)} />%</span></p>
         <p className="text-[11px] text-white/45"><T s={"来源"} /><T s={" "} /><T s={pq.data.source ?? "—"} /> · <T s={pq.data.fetched_at ? pq.data.fetched_at.slice(5, 16).replace("T", " ") : "时间未知"} /><T s={" "} /><T s={"· 单一来源"} /></p>
