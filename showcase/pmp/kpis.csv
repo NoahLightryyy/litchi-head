@@ -1,0 +1,12 @@
+key,label,value,unit,as_of,source
+commits,代码提交,638,次,2026-12-13,git rev-list --count main
+active_days,有提交的天数,70,天,2026-12-13,git log 去重日期
+log_days,AI 工作日志天数,67,天,2026-12-13,docs/04-changelog/logs 目录数
+lines_added,新增代码行,248530,行,2026-12-13,git log --numstat 合计
+lines_removed,删除代码行,102965,行,2026-12-13,git log --numstat 合计
+prs_merged,已合并 PR,12,个,2026-12-13,GitHub PR #1–#12
+py_tests,Python 测试通过,2821,条,2026-11-17,ROADMAP 快速统计（锁定依赖全量子集）
+fe_tests,前端测试通过,329,条,2026-11-17,ROADMAP 当前状态
+debt_total,登记技术债务,79,条,2026-11-19,ROADMAP 快速统计
+debt_closed,已关闭债务,42,条,2026-11-19,ROADMAP 快速统计
+debt_open,开放债务,37,条,2026-11-19,ROADMAP 快速统计
