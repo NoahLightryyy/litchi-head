@@ -1,28 +1,64 @@
 "use client";
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
-import type { Group } from "three";
+import { AdditiveBlending, Color, EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, ShaderMaterial, type Group } from "three";
 import type { LandmarkShape } from "@/lib/three/world";
 
-/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。 */
+/** 平时所有地标统一用的冷色（全息投影的蓝白），只有选中的那个换成自己的颜色。 */
+export const HOLO_IDLE = "#8fb4e8";
+
+/**
+ * 全息材质：正对镜头的面几乎透明，越靠轮廓越亮（菲涅尔边缘光），像投影出来的影像，
+ * 不再是实心的塑料块。level 越大轮廓越亮。
+ */
+function holoMaterial(color: string, level: number): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uColor: { value: new Color(color) }, uLevel: { value: level } },
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uLevel; varying vec3 vN; varying vec3 vV;
+      void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(uColor * (0.6 + f * uLevel), 0.05 + f * 0.55 * uLevel); }`,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+}
+
+/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是全息投影：透明外壳 + 清晰的棱线。 */
 export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
   useFrame((_, dt) => {
-    if (spin.current) spin.current.rotation.y += dt * (active ? 0.9 : hovered ? 0.6 : 0.15);
+    if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
   });
-  // 科幻但克制：平时是偏冷的钢灰金属，只带一点自己的颜色；鼠标停留或选中时才亮出本色。
-  // 发光部件的强度压低，只有选中的那个在后期里稍微晕开，避免满屏光污染。
-  const tone = active || hovered ? color : muted(color);
-  const body = active ? 0.16 : hovered ? 0.08 : 0.02;
-  const glow = active ? 1.5 : hovered ? 0.9 : 0.35;
-  const mat = <meshPhysicalMaterial color={tone} emissive={color} emissiveIntensity={body} roughness={0.32} metalness={0.75} clearcoat={1} clearcoatRoughness={0.2} />;
-  const soft = <meshPhysicalMaterial color={tone} emissive={color} emissiveIntensity={body * 1.5} transparent opacity={0.4} roughness={0.1} metalness={0.2} transmission={0} clearcoat={1} depthWrite={false} />;
-  const lit = <meshStandardMaterial color={tone} emissive={color} emissiveIntensity={glow} toneMapped={active} />;
+  const tone = active ? color : HOLO_IDLE;
+  const level = active ? 1.25 : hovered ? 1.0 : 0.7;
+  const shell = useMemo(() => holoMaterial(tone, level), [tone, level]);
+  const core = useMemo(() => holoMaterial(tone, level * 1.5), [tone, level]);
+  const edges = useMemo(() => new LineBasicMaterial({ color: tone, transparent: true, opacity: active ? 0.9 : hovered ? 0.6 : 0.3, depthWrite: false }), [tone, active, hovered]);
+  useEffect(() => () => { shell.dispose(); core.dispose(); edges.dispose(); }, [shell, core, edges]);
+  // 给每个实体加上棱线（只画折角大于 25° 的边，球和圆环这类光滑面不会多出线）
+  useEffect(() => {
+    const root = spin.current;
+    if (!root) return;
+    const added: LineSegments[] = [];
+    root.traverse(obj => {
+      if (!(obj instanceof Mesh) || obj.userData.edgeLine) return;
+      const line = new LineSegments(new EdgesGeometry(obj.geometry, 25), edges);
+      line.userData.edgeLine = true;
+      line.raycast = () => null;
+      obj.add(line);
+      added.push(line);
+    });
+    return () => added.forEach(line => { line.removeFromParent(); line.geometry.dispose(); });
+  }, [shape, edges]);
+  const mat = <primitive object={shell} attach="material" />;
+  const soft = mat;
+  const lit = <primitive object={core} attach="material" />;
 
   return <group ref={spin} scale={active ? 1.25 : hovered ? 1.12 : 1}>
     {shape === "tower" && <>
-      {[0, 1, 2, 3].map(i => <RoundedBox key={i} position={[0, 0.35 + i * 0.55, 0]} args={[1 - i * 0.18, 0.46, 1 - i * 0.18]} radius={0.05} smoothness={3} castShadow>{mat}</RoundedBox>)}
+      {[0, 1, 2, 3].map(i => <RoundedBox key={i} position={[0, 0.35 + i * 0.55, 0]} args={[1 - i * 0.18, 0.46, 1 - i * 0.18]} radius={0.05} smoothness={3}>{mat}</RoundedBox>)}
       {[0, 1, 2].map(i => <mesh key={`b${i}`} position={[0, 0.625 + i * 0.55, 0]}><boxGeometry args={[0.94 - i * 0.18, 0.05, 0.94 - i * 0.18]} />{lit}</mesh>)}
       <mesh position={[0, 2.75, 0]}><coneGeometry args={[0.2, 0.6, 8]} />{lit}</mesh>
     </>}
@@ -76,11 +112,3 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
   </group>;
 }
 
-/** 把颜色往冷钢灰（#8796b0）拉七成：平时各地标只留一点自己的色调，不再五颜六色。 */
-function muted(hex: string): string {
-  const to = [0x87, 0x96, 0xb0];
-  const v = parseInt(hex.slice(1), 16);
-  const from = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-  const mix = from.map((c, i) => Math.round(c * 0.3 + to[i] * 0.7));
-  return `#${mix.map(c => c.toString(16).padStart(2, "0")).join("")}`;
-}
