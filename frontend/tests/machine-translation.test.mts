@@ -28,3 +28,19 @@ test("网络错误也退回原文状态", async () => {
   mt.get("标题"); await tick();
   assert.equal(mt.get("标题").status, "failed");
 });
+
+test("失败的句子到了重试时间会自动通知界面，再读一次就重发", async () => {
+  let ok = false; const sent: string[][] = [];
+  const mt = createMachineTranslator(async texts => { sent.push(texts); return ok
+    ? { status: "ready", items: texts.map(text => ({ text, translation: `EN ${text}` })) }
+    : { status: "unavailable", items: texts.map(text => ({ text, translation: null })), note: "余额不足" }; }, { retryAfterMs: 100 });
+  let notified = 0;
+  mt.subscribe(() => { notified++; mt.get("论点"); }); // 模拟界面重画时再读一次
+  mt.get("论点"); await tick(60);
+  assert.equal(mt.get("论点").status, "failed");
+  ok = true; // 比如用户充值了
+  await tick(300);
+  assert.ok(notified >= 2, "失败后到时间会再通知一次");
+  assert.deepEqual(mt.get("论点"), { status: "done", translation: "EN 论点", note: null });
+  assert.equal(sent.length, 2);
+});
