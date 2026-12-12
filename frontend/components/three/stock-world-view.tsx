@@ -124,7 +124,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
         : station.id === "policy" ? <PolicyCard subject={{ kind: "stock", code, name: stockName }} q={policyQ} onQuery={setPolicyQ} />
         : station.id === "finance" ? <>
           <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />
-          <FinanceStatements code={code} /></>
+          <FinanceStatements code={code} price={quote.state === "ok" ? quote.data.price : null} eps={finQ.data ? finQ.data.map(r => ({ report_date: r.report_date, eps: r.eps ?? null })) : null} /></>
         : station.id === "debate" ? <>
           <DebateRunner code={code} name={quote.state === "ok" ? quote.data.name : code} />
           <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} /></>

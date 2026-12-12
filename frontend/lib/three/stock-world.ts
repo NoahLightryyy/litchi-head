@@ -10,7 +10,7 @@ export type Vec3 = [number, number, number];
  * 展台围着中央报价台排一圈：K 线山脉、盘中战场、财务城市、大师圆桌、信任擂台、资金水库，
  * 再加上从二维个股页搬过来的资料馆（新闻、公告）和公司档案（业务、竞争、风险）。
  */
-export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow" | "archive" | "company" | "policy";
+export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow" | "archive" | "company" | "policy" | "holdings";
 export interface Station { id: StationId; label: string; hint: string; position: Vec3 }
 export const STATION_RADIUS = 9;
 /** 展台台面半径 3.6：相邻两个圆心至少隔 7.6，展台多了就把圈放大，免得台面叠在一起。 */
@@ -31,7 +31,12 @@ export function stations(ids?: StationId[]): Station[] {
     ["company", "公司档案", "做什么业务、在产业链哪一环、优势和竞争压力、要盯的风险（AI 整理，附出处）"],
     ["policy", "政策馆", "和这只股票相关的国家政策与报道（每篇带发布方、日期和原文），AI 通俗解读，以及人工核验的证据"],
   ];
-  const list = ids ? ids.map(id => all.find(x => x[0] === id)!).filter(Boolean) : all;
+  // 只在 ETF 世界摆的展台：个股默认列表不含
+  const extra: [StationId, string, string][] = [
+    ["holdings", "持仓馆", "这只 ETF 最近一期季报披露的前十大股票，柱子越高占净值越多（季度末数据，不是现在的持仓）"],
+  ];
+  const pool = [...all, ...extra];
+  const list = ids ? ids.map(id => pool.find(x => x[0] === id)!).filter(Boolean) : all;
   const radius = stationRadius(list.length);
   return list.map(([id, label, hint], i) => {
     const a = (i / list.length) * Math.PI * 2;

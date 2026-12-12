@@ -21,6 +21,8 @@ export interface Shelf { counts: { announcement: number; report: number; mention
 export interface Dossier { ready: boolean; name: string; niche: string | null }
 /** 政策馆：政策相关资料和报道各有几篇，最近几篇政策标题。 */
 export interface Tablet { policy: number; report: number; latest: string[] }
+/** 持仓馆：ETF 最近一期季报前十大，占净值比例（%）。 */
+export interface Holdings { quarter: string; items: { name: string; weight: number }[] }
 /** 点中某根 K 线、某天资金或某栋楼时，在页面卡片里显示的内容。 */
 export interface Pick { title: string; lines: [string, string][] }
 /** 盘中战场：今天的分钟价格 + 昨收（日期对不上时为 null，不画昨收平面）。 */
@@ -30,7 +32,7 @@ export interface Battle { points: MinutePoint[]; ref: number | null; asOf: strin
 export interface StockSceneProps {
   quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
   /** 资料馆、公司档案；ETF 这类不摆这两个展台的场景可以不给。 */
-  archive?: Load<Shelf>; dossier?: Load<Dossier>; tablet?: Load<Tablet>;
+  archive?: Load<Shelf>; dossier?: Load<Dossier>; tablet?: Load<Tablet>; holdings?: Load<Holdings>;
   focus: StationId | null; onFocus: (id: StationId | null) => void; onPick: (p: Pick | null) => void; reducedMotion: boolean;
   /** 资金水库摆最近多少天的柱子（默认 20）。 */
   flowDays?: number;
@@ -56,6 +58,7 @@ export function StockScene(props: StockSceneProps) {
       {st.id === "trust" && <Gate load={props.trust}>{t => <TrustArena reports={t} onPick={onPick} />}</Gate>}
       {st.id === "archive" && props.archive && <Gate load={props.archive}>{shelf => <Archive shelf={shelf} />}</Gate>}
       {st.id === "policy" && props.tablet && <Gate load={props.tablet}>{t => <PolicySteles tablet={t} reducedMotion={props.reducedMotion} />}</Gate>}
+      {st.id === "holdings" && props.holdings && <Gate load={props.holdings}>{h => <HoldingPillars holdings={h} />}</Gate>}
       {st.id === "company" && props.dossier && <Gate load={props.dossier}>{d => <DossierChain dossier={d} reducedMotion={props.reducedMotion} />}</Gate>}
     </StationBase>)}
     <Rig focus={focus} list={list} reducedMotion={props.reducedMotion} />
@@ -285,6 +288,29 @@ function TrustArena({ reports, onPick }: { reports: TrustLike[]; onPick: (p: Pic
         <div className="whitespace-nowrap text-center text-[11px] leading-tight text-white"><p className="text-white/80">{p.report.agent_name}</p><p style={{ color: p.color }}>{(p.report.win_rate * 100).toFixed(0)}%</p></div>
       </Html>
     </group>)}
+  </group>;
+}
+
+/** 持仓馆：前十大股票排成半圈光柱，高度按占净值比例（最高 3.2），头顶写名称和比例。 */
+function HoldingPillars({ holdings }: { holdings: Holdings }) {
+  const top = Math.max(...holdings.items.map(i => i.weight), 1);
+  return <group>
+    {holdings.items.map((item, i) => {
+      const a = Math.PI * (0.15 + 0.7 * (holdings.items.length === 1 ? 0.5 : i / (holdings.items.length - 1)));
+      const x = -Math.cos(a) * 2.4, z = -Math.sin(a) * 1.4 + 0.6;
+      const h = 0.2 + (item.weight / top) * 3;
+      const color = i < 3 ? "#f6c945" : "#7aa2f7";
+      return <group key={item.name} position={[x, 0, z]}>
+        <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.18, 0.22, h, 20]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={i < 3 ? 1.2 : 0.45} toneMapped={i >= 3} metalness={0.4} roughness={0.3} /></mesh>
+        <Html position={[0, h + 0.35, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
+          <div className="whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-center text-[10px] leading-tight text-white"><p>{item.name}</p><p style={{ color }}>{item.weight.toFixed(2)}%</p></div>
+        </Html>
+      </group>;
+    })}
+    <Html position={[0, 4.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px] text-white/80">{holdings.quarter} 季报前十大</div>
+    </Html>
   </group>;
 }
 

@@ -6,7 +6,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
+import { api, ApiError } from "@/lib/api/client";
 import { fetchNewsDisplay, NewsDisplayError } from "@/lib/api/news-display";
 import { newsPage, publicationLabel, type NewsKind } from "@/lib/news-display";
 import { parseCompanyResearch, type CitedInsight, type CompanyResearch } from "@/lib/company-research";
@@ -17,7 +17,8 @@ import { debateInstrumentMatches, debateRequest } from "@/lib/debate-instrument"
 import { debateErrorMessage } from "@/lib/debate-error";
 import { DEBATE_FAILURE_MESSAGE, DEBATE_TIMEOUT_MESSAGE } from "@/lib/debate-session";
 import { selectDebateView } from "@/lib/debate-history";
-import { FUNDAMENTAL_ROWS, checkedResearch, displayMetric, publicationDate } from "@/lib/sector-fundamentals";
+import { FUNDAMENTAL_ROWS, checkedResearch, displayMetric, publicationDate, type Metric } from "@/lib/sector-fundamentals";
+import { estimatePe, type EpsRow } from "@/lib/three/pe-estimate";
 
 export const NEWS_LABELS: Record<NewsKind, string> = { report: "相关新闻", announcement: "公司公告", mention: "提及该股" };
 export const NEWS_COLORS: Record<NewsKind, string> = { report: "#7aa2f7", announcement: "#f6c945", mention: "#b49cf0" };
@@ -263,7 +264,14 @@ export function DebateRunner({ code, name, kind = "stock" }: { code: string; nam
  * 财务城市的「合并报表金额」：营业收入、归母净利润（本年累计和 TTM）、同比、经营现金流，来自新浪合并报表（现有接口）。
  * 和板块页的基本面对比共用缓存键。PE/PB/PS 按接口给的原因如实说明，不自己估算。
  */
-export function FinanceStatements({ code }: { code: string }) {
+/** 单季指标是新接口字段（PR #11）；后端未更新时不存在，按「暂未提供」显示，不报错。 */
+function extraMetric(metrics: Record<string, unknown>, key: string): Metric | undefined {
+  const m = metrics[key] as Metric | undefined;
+  if (!m || typeof m !== "object" || typeof m.unit !== "string") return undefined;
+  return m.value === null || (typeof m.value === "number" && Number.isFinite(m.value)) ? m : undefined;
+}
+
+export function FinanceStatements({ code, price, eps }: { code: string; price: number | null; eps: EpsRow[] | null }) {
   const q = useQuery({ queryKey: ["sector-research", code, "statements-v1"], retry: false, staleTime: 60000,
     queryFn: async ({ signal }) => checkedResearch(await api.getRaw(`/stocks/${code}/fundamental-research`, undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }), code) });
   const d = q.data;
@@ -278,8 +286,74 @@ export function FinanceStatements({ code }: { code: string }) {
         <dt className="text-white/55">{label.replace(/^[^·]+· /, "")}</dt>
         <dd className={`text-right ${m?.value == null ? "text-white/40" : "text-white"}`}>{m?.value == null ? (m?.reason ? "暂不计算" : "—") : displayMetric(m)}</dd>
       </div>; })}</dl>
-      {(["pe", "pb", "ps"] as const).some(k => d.metrics[k]?.value == null) && <p className="text-[11px] text-white/45">PE / PB / PS：{d.metrics.pe?.reason ?? "暂不计算"}</p>}
+      <p className="pt-1 font-medium text-white">最近单季（{d.report_date}）</p>
+      <dl className="space-y-0.5">{([["revenue_quarter", "单季营业收入"], ["parent_profit_quarter", "单季归母净利润"]] as const).map(([key, label]) => { const m = extraMetric(d.metrics, key); return <div key={key} className="flex justify-between gap-3" title={m?.basis}>
+        <dt className="text-white/55">{label}</dt>
+        <dd className={`text-right ${m?.value == null ? "text-white/40" : "text-white"}`}>{!m ? "后端待更新" : m.value === null ? "缺上一季，暂不计算" : displayMetric(m)}</dd>
+      </div>; })}</dl>
+      <PeLine price={price} eps={eps} />
+      {(["pb", "ps"] as const).some(k => d.metrics[k]?.value == null) && <p className="text-[11px] text-white/45">PB / PS：{d.metrics.pb?.reason ?? "暂不计算"}</p>}
       {d.warnings.map(w => <p key={w} className="text-[11px] text-white/45">{w}</p>)}
+    </>}
+  </div>;
+}
+
+function PeLine({ price, eps }: { price: number | null; eps: EpsRow[] | null }) {
+  if (!eps) return <p className="text-[11px] text-white/45">估算市盈率：财报每股收益还没读到</p>;
+  const pe = estimatePe(price, eps);
+  return <div className="rounded-lg bg-white/5 p-2">
+    <div className="flex justify-between gap-3"><span className="text-white/55">估算市盈率（TTM）</span>
+      <span className="text-white">{pe.kind === "ok" ? `${pe.pe.toFixed(1)} 倍` : pe.kind === "loss" ? "近四季亏损，不适用" : "—"}</span></div>
+    <p className="mt-1 text-[11px] leading-relaxed text-white/45">
+      {pe.kind === "ok" ? `＝最新价 ${pe.price} ÷ 近四季每股收益 ${pe.epsTtm.toFixed(3)}（${pe.periods.join("、")}）。` : pe.kind === "loss" ? `近四季每股收益 ${pe.epsTtm.toFixed(3)}。` : `${pe.reason}。`}
+      估算值：各期每股收益按当期股本算，股本变动时和其他网站的市盈率会有差别。</p>
+  </div>;
+}
+
+type EtfHoldings = {
+  schema_version: 1; code: string; status: "available" | "empty" | "unavailable"; source: string; source_url: string;
+  quarter: string | null; as_of: string | null; disclosed_count: number; fetched_at: string; limitations: string[]; retryable: boolean;
+  holdings: { rank: number; symbol: string; name: string; nav_weight_pct: number; shares_10k: number | null; market_value_10k_cny: number | null }[];
+};
+
+/** ETF 持仓（PR #11 新接口）。后端还没更新时是 404，卡片说明原因而不是报错。 */
+export function useEtfHoldings(code: string, enabled = true) {
+  return useQuery({
+    queryKey: ["etf", code, "holdings"], enabled, retry: false, staleTime: 600_000,
+    queryFn: async ({ signal }): Promise<EtfHoldings | "not-deployed"> => {
+      try {
+        const d = await api.getRaw<EtfHoldings>(`/etfs/${code}/holdings`, undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
+        if (!d || d.schema_version !== 1 || d.code !== code || !Array.isArray(d.holdings) ||
+            d.holdings.some(h => !/^\d{6}$/.test(h.symbol) || !Number.isFinite(h.nav_weight_pct))) throw new Error("持仓接口格式不兼容");
+        return d;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return "not-deployed";
+        throw e;
+      }
+    },
+  });
+}
+
+export function HoldingsCard({ code }: { code: string }) {
+  const q = useEtfHoldings(code);
+  const d = q.data;
+  return <div className="space-y-2 text-xs">
+    <p className="text-sm font-semibold text-white">持仓馆 <span className="text-xs font-normal text-white/45">东方财富基金持仓 · 单一来源</span></p>
+    {q.isPending && <p role="status" className="text-white/60">正在读取最近一期季报持仓…</p>}
+    {q.isError && <p role="alert" className="text-[#ffb4ae]">持仓读取失败。<button className="underline" onClick={() => void q.refetch()}>重试</button></p>}
+    {d === "not-deployed" && <p className="text-white/60">后端还没有持仓接口（PR #11 合并并重启后端后就有）。</p>}
+    {d && d !== "not-deployed" && d.status !== "available" && <p className="text-white/60">{d.status === "empty" ? "这只 ETF 没有披露股票持仓（可能是债券、货币或跨境 ETF）。" : "持仓暂未取得，可稍后重试。"}
+      {d.retryable && <button className="ml-1 underline" onClick={() => void q.refetch()}>重试</button>}</p>}
+    {d && d !== "not-deployed" && d.status === "available" && <>
+      <p className="text-white/50">{d.quarter} · 截至 {d.as_of} · 该季披露 {d.disclosed_count} 只，显示前 {d.holdings.length} 只</p>
+      <ol className="space-y-1">{d.holdings.map(h => <li key={h.symbol} className="flex items-center gap-2">
+        <span className="w-4 text-right text-white/40">{h.rank}</span>
+        <a href={`/stock/${h.symbol}`} className="w-20 truncate text-white hover:underline">{h.name}</a>
+        <span className="h-1.5 flex-1 rounded bg-white/10"><span className="block h-1.5 rounded bg-[#7aa2f7]" style={{ width: `${Math.min(100, h.nav_weight_pct / Math.max(...d.holdings.map(x => x.nav_weight_pct)) * 100)}%` }} /></span>
+        <span className="w-12 text-right text-white">{h.nav_weight_pct.toFixed(2)}%</span>
+      </li>)}</ol>
+      {d.limitations.map(t => <p key={t} className="text-[11px] text-white/45">{t}</p>)}
+      <a href={d.source_url} target="_blank" rel="noreferrer" className="text-[11px] text-[#7aa2f7] underline">东方财富持仓明细原页</a>
     </>}
   </div>;
 }

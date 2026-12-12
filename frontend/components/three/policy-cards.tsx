@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchRelatedResearch, relatedResearchKey, relatedResearchQueryPolicy, relatedResearchRequest, type RelatedDocument, type RelatedKeywordOrigin, type RelatedResearchResult } from "@/lib/related-research";
 import { generateRelatedInterpretation, INTERPRETATION_DIMENSIONS, INTERPRETATION_DIRECTION, readRelatedInterpretation, relatedInterpretationKey, relatedInterpretationQueryPolicy, relatedSnapshotChanged, SYNTHESIS_DIMENSIONS, type RelatedInterpretationResult } from "@/lib/related-interpretation";
 import { packageId, parsePackage, researchFetch, ResearchApiError, VERIFIED_SAMPLE_SUBJECTS, type EvidencePackage, type Subject } from "@/lib/policy-capital";
+import { api, ApiError } from "@/lib/api/client";
 
 const chip = "rounded-full px-2.5 py-0.5 text-xs disabled:opacity-40";
 const on = "bg-white/25 text-white";
@@ -34,7 +35,7 @@ export function useRelatedResearch(subject: Subject & { name: string }, q: strin
   return { request, query };
 }
 
-type Tab = "docs" | "ai" | "verified";
+type Tab = "docs" | "originals" | "ai" | "verified";
 
 export function PolicyCard({ subject, q, onQuery }: { subject: Subject & { name: string }; q: string; onQuery: (q: string) => void }) {
   const [tab, setTab] = useState<Tab>("docs");
@@ -44,7 +45,7 @@ export function PolicyCard({ subject, q, onQuery }: { subject: Subject & { name:
   const search = (v: string) => { const t = v.trim(); setDraft(t); if (t === q) void query.refetch(); else onQuery(t); };
   return <div className="mt-3 space-y-3 text-xs">
     <div className="flex flex-wrap gap-1">
-      {([["docs", "政策与报道"], ["ai", "AI 通俗解读"], ["verified", sample ? "已核验证据 ✓" : "已核验证据"]] as const).map(([t, label]) =>
+      {([["docs", "政策与报道"], ["originals", "政策原文"], ["ai", "AI 通俗解读"], ["verified", sample ? "已核验证据 ✓" : "已核验证据"]] as const).map(([t, label]) =>
         <button key={t} onClick={() => setTab(t)} className={`${chip} ${tab === t ? on : off}`}>{label}</button>)}
     </div>
     {tab !== "verified" && <form onSubmit={e => { e.preventDefault(); search(draft); }} className="flex gap-1.5">
@@ -54,6 +55,7 @@ export function PolicyCard({ subject, q, onQuery }: { subject: Subject & { name:
       {q && <button type="button" onClick={() => search("")} className={`${btn} bg-white/10 text-white/80`}>自动提词</button>}
     </form>}
     {tab === "docs" && <Docs data={query.data} pending={query.isPending} failed={query.isError} paused={query.isPaused} error={query.error?.message} onKeyword={search} />}
+    {tab === "originals" && <Originals terms={q ? q : (query.data?.keywords ?? []).filter(k => k.origin !== "code" && k.origin !== "name" && !/^\d+$/.test(k.term)).slice(0, 3).map(k => k.term).join(" ")} waiting={!q && query.isPending} />}
     {tab === "ai" && <Interpretation key={JSON.stringify(relatedInterpretationKey(request))} request={request} current={query.data} />}
     {tab === "verified" && <Verified subject={subject} />}
   </div>;
@@ -200,5 +202,46 @@ function Verified({ subject }: { subject: Subject }) {
         <p className="text-[11px] text-white/45">定位：{e.locator}</p><p className="text-white/70">{e.summary}</p>
       </li>)}</ul></details>
     </>}
+  </div>;
+}
+
+type PolicyLibrary = {
+  schema_version: 1; query: string; terms: string[]; status: "ready" | "empty" | "partial" | "unavailable"; fetched_at: string; limitations: string[];
+  documents: { id: string; title: string; document_number: string | null; issuer: string | null; category: string; topic: string | null;
+    written_at: string | null; published_at: string | null; url: string; summary: string; matched: string[] }[];
+};
+
+/** 政策原文：中国政府网国务院政策文件库（PR #11 新接口）。只列文件本身，不做 AI 判断。 */
+function Originals({ terms, waiting }: { terms: string; waiting: boolean }) {
+  const q = useQuery({
+    queryKey: ["policy-library", terms], enabled: terms.trim().length >= 2, retry: false, staleTime: 600_000,
+    queryFn: async ({ signal }): Promise<PolicyLibrary | "not-deployed"> => {
+      try {
+        const d = await api.getRaw<PolicyLibrary>("/research/policy-library", { q: terms }, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) });
+        if (!d || d.schema_version !== 1 || !Array.isArray(d.documents) || d.documents.some(x => !x.url.startsWith("https://www.gov.cn/"))) throw new Error("政策文件库接口格式不兼容");
+        return d;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return "not-deployed";
+        throw e;
+      }
+    },
+  });
+  if (waiting) return <p role="status" className="text-white/60">正在自动提取关键词…</p>;
+  if (terms.trim().length < 2) return <p className="text-white/60">在上面输入关键词（如 集成电路、人工智能），检索国务院和部委发布的政策原文。</p>;
+  if (q.isPending) return <p role="status" className="text-white/60">正在检索中国政府网政策文件库：{terms}</p>;
+  if (q.isError) return <p role="alert" className="text-[#ffb4ae]">政策文件库检索失败。<button className="underline" onClick={() => void q.refetch()}>重试</button></p>;
+  const d = q.data;
+  if (d === "not-deployed") return <p className="text-white/60">后端还没有政策文件库接口（PR #11 合并并重启后端后就有）。</p>;
+  return <div className="space-y-2">
+    <p className="text-white/50">中国政府网 · 国务院政策文件库 · 关键词 {d.terms.map(t => `「${t}」`).join("")}</p>
+    {d.status === "unavailable" && <p role="alert" className="text-[#ffb4ae]">政策文件库暂时连不上。<button className="underline" onClick={() => void q.refetch()}>重试</button></p>}
+    {d.status === "empty" && <p className="text-white/60">没找到标题含这些词的国务院或部委文件，换个更通用的词试试。</p>}
+    <ul className="space-y-2">{d.documents.map(doc => <li key={doc.id} className={box}>
+      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-sm leading-snug text-[#9fb7ff] hover:underline">{doc.title} ↗</a>
+      <p className="mt-0.5 text-[11px] text-white/50">{[doc.document_number, doc.issuer, doc.published_at && `发布 ${doc.published_at}`, doc.written_at && doc.written_at !== doc.published_at && `成文 ${doc.written_at}`].filter(Boolean).join(" · ")}</p>
+      <p className="text-[11px] text-white/40">{doc.category}{doc.topic ? ` · ${doc.topic}` : ""} · 命中 {doc.matched.join("、")}</p>
+      {doc.summary && <p className="mt-1 line-clamp-3 leading-relaxed text-white/70">{doc.summary}</p>}
+    </li>)}</ul>
+    {d.limitations.map(t => <p key={t} className="text-[11px] text-white/45">{t}</p>)}
   </div>;
 }

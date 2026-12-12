@@ -11,18 +11,18 @@ import { readDebate, readDebateRecords, type DebateTable } from "@/lib/three/sce
 import { stations, type StationId } from "@/lib/three/stock-world";
 import { directionColor, directionLabel } from "@/lib/three/world";
 import { PolicyCard, useRelatedResearch } from "@/components/three/policy-cards";
-import { DebateRunner, NewsCard, useNewsDisplay } from "@/components/three/stock-research-cards";
+import { DebateRunner, HoldingsCard, NewsCard, useEtfHoldings, useNewsDisplay } from "@/components/three/stock-research-cards";
 import { useFiveDayDisplay } from "@/lib/hooks/use-five-day-display";
 import { latestMinuteSession } from "@/lib/intraday-recovery";
 import { useTrustLeaderboard } from "@/lib/hooks/use-debate";
 import { biasText, type TrustLike } from "@/lib/three/more-scenes";
 import { Glass, SceneMessage, useReducedMotion } from "@/components/three/scene-kit";
-import type { Battle, Load, Pick, Shelf, Tablet } from "@/components/three/stock-scene";
+import type { Battle, Holdings, Load, Pick, Shelf, Tablet } from "@/components/three/stock-scene";
 
 const StockScene = dynamic(() => import("@/components/three/stock-scene").then(m => m.StockScene), {
   ssr: false, loading: () => <SceneMessage title="正在搭展台…" />,
 });
-const ONLY: StationId[] = ["kline", "battle", "debate", "trust", "archive", "policy"];
+const ONLY: StationId[] = ["kline", "battle", "holdings", "debate", "trust", "archive", "policy"];
 const NONE = { state: "empty", message: "ETF 不适用" } as const;
 const why = (e: unknown, f: string) => (e instanceof Error && e.message ? e.message : f);
 const time = (v: string) => new Date(v).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
@@ -47,6 +47,7 @@ function EtfWorld() {
   const newsQ = useNewsDisplay(code, newsDays);
   const etfName = detail.data?.identity.name ?? code;
   const { query: relatedQ } = useRelatedResearch({ kind: "etf", code, name: etfName }, policyQ);
+  const holdingsQ = useEtfHoldings(code, valid);
   if (!valid) return <SceneMessage title="ETF 代码格式无效"><Link href="/3d/search" className="rounded-full bg-white/15 px-4 py-1.5 text-white hover:bg-white/25">去搜索</Link></SceneMessage>;
 
   const d = detail.data, q = d?.quote;
@@ -67,12 +68,17 @@ function EtfWorld() {
   const docs = relatedQ.data?.data ?? [];
   const tablet: Load<Tablet> = relatedQ.data ? { state: "ok", data: { policy: docs.filter(x => x.category === "policy").length, report: docs.filter(x => x.category === "report").length, latest: docs.filter(x => x.category === "policy").slice(0, 3).map(x => x.title) } }
     : relatedQ.isError ? { state: "error", message: "政策资料检索失败" } : { state: "loading" };
+  const hd = holdingsQ.data;
+  const holdings: Load<Holdings> = holdingsQ.isPending ? { state: "loading" } : holdingsQ.isError ? { state: "error", message: "持仓读取失败" }
+    : hd === "not-deployed" || !hd ? { state: "empty", message: "后端还没有持仓接口" }
+    : hd.status === "available" ? { state: "ok", data: { quarter: hd.quarter ?? "", items: hd.holdings.map(h => ({ name: h.name, weight: h.nav_weight_pct })) } }
+    : { state: hd.status === "empty" ? "empty" : "error", message: hd.status === "empty" ? "没有披露股票持仓" : "持仓暂未取得" };
   const station = stations(ONLY).find(s => s.id === focus);
-  const wide = focus === "debate" || focus === "archive" || focus === "policy";
+  const wide = focus === "debate" || focus === "archive" || focus === "policy" || focus === "holdings";
   const k = kline.data;
 
   return <div className="relative h-full w-full">
-    <div className="absolute inset-0"><StockScene only={ONLY} quote={quote} bars={bars} flows={NONE} reports={NONE} debate={debate} battle={battle} trust={trust} archive={archive} tablet={tablet}
+    <div className="absolute inset-0"><StockScene only={ONLY} quote={quote} bars={bars} flows={NONE} reports={NONE} debate={debate} battle={battle} trust={trust} archive={archive} tablet={tablet} holdings={holdings}
       focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} /></div>
     <Glass className="absolute left-4 top-20 z-10 w-80 max-h-[calc(100%-7rem)] overflow-y-auto">
       <p className="text-xs text-[#9fb4ff]">场内 ETF</p>
@@ -82,7 +88,7 @@ function EtfWorld() {
       {detail.isError && <p className="mt-1 text-xs text-[#ffb4ae]">{why(detail.error, "ETF 读取失败")}</p>}
       {d?.limitations.map(t => <p key={t} className="mt-1 text-[11px] text-white/45">{t}</p>)}
       <div className="mt-3 grid grid-cols-2 gap-1 text-xs">{stations(ONLY).map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}>{s.label}</button>)}</div>
-      <p className="mt-2 text-[11px] text-white/45">ETF 没有财报，资金流数据源也不覆盖 ETF，所以不摆这两个展台。持仓在「政策馆 → 已核验证据」（目前只有人工核验过的 ETF 有）。</p>
+      <p className="mt-2 text-[11px] text-white/45">ETF 没有财报，资金流数据源也不覆盖 ETF，所以不摆这两个展台。最近一期季报的前十大持仓在「持仓馆」。</p>
     </Glass>
     {station && <Glass className={`absolute right-4 top-20 z-10 max-h-[calc(100%-7rem)] overflow-y-auto ${wide && !pick ? "w-[28rem] max-w-[calc(100vw-2rem)]" : "w-80"}`}>
       <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white">{pick ? pick.title : station.label}</p>{pick && <button onClick={() => setPick(null)} aria-label="返回" className="text-white/60 hover:text-white">✕</button>}</div>
@@ -100,6 +106,7 @@ function EtfWorld() {
           <ul className="mt-3 space-y-0.5 text-xs">{[...trust.data].sort((a, b) => b.win_rate - a.win_rate).map(r => <li key={r.agent_name} className="flex justify-between gap-2"><span className="text-white/80">{r.agent_name}</span><span className="text-white">{(r.win_rate * 100).toFixed(0)}% · {biasText(r.confidence_bias)}</span></li>)}</ul>
           <p className="mt-2 text-[11px] text-white/45">每位分析师在全部股票和 ETF 上的整体战绩，样本少时参考价值有限。</p>
         </> : <p className="mt-2 text-sm text-white/70">{trust.state === "loading" ? "读取中…" : trust.message}</p>)
+        : station.id === "holdings" ? <HoldingsCard code={code} />
         : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
         : station.id === "policy" ? <PolicyCard subject={{ kind: "etf", code, name: etfName }} q={policyQ} onQuery={setPolicyQ} />
         : debate.state === "ok" ? <>
