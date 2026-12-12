@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSectorDetail } from "@/lib/hooks/use-market";
 import { MarketDataNotice } from "@/components/macro/market-data-notice";
-import { ResearchContext } from "@/components/research/research-context";
+import { PolicyCard } from "@/components/three/policy-cards";
 import { Glass, SceneMessage, useReducedMotion } from "@/components/three/scene-kit";
 import type { SectorStock } from "@/lib/types/market";
 
@@ -22,6 +22,7 @@ export default function SectorWorldPage() { return <Suspense fallback={<SceneMes
 function Sector() {
   const reducedMotion = useReducedMotion();
   const id = useSearchParams().get("id") ?? "";
+  const [policyQ, setPolicyQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState<"ai" | "related" | null>(null);
   const q = useSectorDetail(id);
@@ -55,7 +56,7 @@ function Sector() {
       <p className="mt-2 whitespace-pre-line text-sm leading-6 text-white/85">{sector.ai_analysis || "暂无 AI 分析。"}</p>
       <p className="mt-2 text-[11px] text-white/40">AI 生成，仅供研究参考，不构成投资建议。</p>
     </Glass>}
-    {panel === "related" && <Glass className="space-theme absolute bottom-24 left-4 z-20 w-[34rem] max-w-[calc(100%-2rem)] max-h-[50%] overflow-y-auto"><ResearchContext kind="sector" code={sector.id} name={sector.name} /></Glass>}
+    {panel === "related" && <Glass className="absolute bottom-24 left-4 z-20 w-[30rem] max-w-[calc(100%-2rem)] max-h-[50%] overflow-y-auto"><p className="text-base font-semibold text-white">政策馆</p><PolicyCard subject={{ kind: "sector", code: sector.id, name: sector.name }} q={policyQ} onQuery={setPolicyQ} /></Glass>}
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
       <div className="flex items-start justify-between"><p className="text-base font-semibold text-white">{pick.name} <span className="text-xs text-white/50">{pick.code}</span></p><button onClick={() => setSelected(null)} aria-label="关闭" className="text-white/60 hover:text-white">✕</button></div>
       <p className="mt-1 text-2xl font-semibold" style={{ color: tone(pick.change_pct) }}>{pick.price.toFixed(2)} <span className="text-base">{pct(pick.change_pct)}</span></p>

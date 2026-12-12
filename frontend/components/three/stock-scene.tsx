@@ -19,6 +19,8 @@ export interface Quote { name: string; price: number; change_pct: number; /** �
 export interface Shelf { counts: { announcement: number; report: number; mention: number }; latest: { title: string; kind: "announcement" | "report" | "mention" }[] }
 /** 公司档案：有没有已保存的 AI 解读；有就显示公司名和一句生态位。 */
 export interface Dossier { ready: boolean; name: string; niche: string | null }
+/** 政策馆：政策相关资料和报道各有几篇，最近几篇政策标题。 */
+export interface Tablet { policy: number; report: number; latest: string[] }
 /** 点中某根 K 线、某天资金或某栋楼时，在页面卡片里显示的内容。 */
 export interface Pick { title: string; lines: [string, string][] }
 /** 盘中战场：今天的分钟价格 + 昨收（日期对不上时为 null，不画昨收平面）。 */
@@ -28,7 +30,7 @@ export interface Battle { points: MinutePoint[]; ref: number | null; asOf: strin
 export interface StockSceneProps {
   quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
   /** 资料馆、公司档案；ETF 这类不摆这两个展台的场景可以不给。 */
-  archive?: Load<Shelf>; dossier?: Load<Dossier>;
+  archive?: Load<Shelf>; dossier?: Load<Dossier>; tablet?: Load<Tablet>;
   focus: StationId | null; onFocus: (id: StationId | null) => void; onPick: (p: Pick | null) => void; reducedMotion: boolean;
   /** 资金水库摆最近多少天的柱子（默认 20）。 */
   flowDays?: number;
@@ -53,6 +55,7 @@ export function StockScene(props: StockSceneProps) {
       {st.id === "battle" && <Gate load={props.battle}>{b => <Battlefield battle={b} onPick={onPick} reducedMotion={props.reducedMotion} />}</Gate>}
       {st.id === "trust" && <Gate load={props.trust}>{t => <TrustArena reports={t} onPick={onPick} />}</Gate>}
       {st.id === "archive" && props.archive && <Gate load={props.archive}>{shelf => <Archive shelf={shelf} />}</Gate>}
+      {st.id === "policy" && props.tablet && <Gate load={props.tablet}>{t => <PolicySteles tablet={t} reducedMotion={props.reducedMotion} />}</Gate>}
       {st.id === "company" && props.dossier && <Gate load={props.dossier}>{d => <DossierChain dossier={d} reducedMotion={props.reducedMotion} />}</Gate>}
     </StationBase>)}
     <Rig focus={focus} list={list} reducedMotion={props.reducedMotion} />
@@ -349,5 +352,29 @@ function DossierChain({ dossier, reducedMotion }: { dossier: Dossier; reducedMot
         {lit ? <span className="line-clamp-2">{dossier.niche ?? "已有 AI 解读，点展台查看"}</span> : "还没有公司解读：点展台，在右边卡片里一键生成"}
       </div>
     </Html>
+  </group>;
+}
+
+/** 政策馆：一块金色政策石碑（高度随政策资料篇数）+ 一块蓝色报道石碑，碑前悬着最近的政策标题，顶上一枚缓缓转的国徽式金环。 */
+function PolicySteles({ tablet, reducedMotion }: { tablet: Tablet; reducedMotion: boolean }) {
+  const ring = useRef<Mesh>(null);
+  useFrame((_, dt) => { if (!reducedMotion && ring.current) ring.current.rotation.y += dt * 0.5; });
+  const h = (n: number) => 0.6 + Math.min(n, 20) * 0.11;
+  const slabs: [number, number, string, string][] = [[-0.9, tablet.policy, "#f6c945", "政策"], [0.9, tablet.report, "#7aa2f7", "报道"]];
+  return <group>
+    {slabs.map(([x, n, color, label]) => <group key={label} position={[x, 0, 0]}>
+      <mesh position={[0, 0.08, 0]}><boxGeometry args={[1.3, 0.16, 0.7]} /><meshStandardMaterial color="#2a3248" metalness={0.6} roughness={0.35} /></mesh>
+      <mesh position={[0, 0.16 + h(n) / 2, 0]}><boxGeometry args={[1, h(n), 0.22]} /><meshPhysicalMaterial color={color} metalness={0.3} roughness={0.3} clearcoat={1} emissive={color} emissiveIntensity={n ? 0.35 : 0.05} /></mesh>
+      {Array.from({ length: Math.min(n, 8) }, (_, i) => <mesh key={i} position={[0, 0.4 + i * 0.22, 0.12]}><boxGeometry args={[0.7, 0.03, 0.01]} /><meshBasicMaterial color="#ffffff" toneMapped={false} transparent opacity={0.85} /></mesh>)}
+      <Html position={[0, 0.16 + h(n) + 0.3, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
+        <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color }}>{label} {n} 篇</div>
+      </Html>
+    </group>)}
+    <mesh ref={ring} position={[0, 3.3, 0]}><torusGeometry args={[0.35, 0.05, 12, 48]} /><meshStandardMaterial color="#f6c945" emissive="#f6c945" emissiveIntensity={2.2} toneMapped={false} /></mesh>
+    {tablet.latest.length > 0 && <Html position={[0, 4.0, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="w-[260px] space-y-0.5 rounded-lg bg-black/60 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur">
+        {tablet.latest.map((t, i) => <p key={i} className="truncate"><span className="text-[#f6c945]">📜 </span>{t}</p>)}
+      </div>
+    </Html>}
   </group>;
 }

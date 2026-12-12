@@ -10,7 +10,7 @@ import { requireEtfKline } from "@/lib/etf-kline";
 import { readDebate, readDebateRecords, type DebateTable } from "@/lib/three/scene-data";
 import { stations, type StationId } from "@/lib/three/stock-world";
 import { directionColor, directionLabel } from "@/lib/three/world";
-import { ResearchContext } from "@/components/research/research-context";
+import { PolicyCard } from "@/components/three/policy-cards";
 import { Glass, SceneMessage, useReducedMotion } from "@/components/three/scene-kit";
 import type { Load, Pick } from "@/components/three/stock-scene";
 
@@ -29,6 +29,7 @@ function EtfWorld() {
   const reducedMotion = useReducedMotion();
   const code = useSearchParams().get("code") ?? "";
   const valid = /^\d{6}$/.test(code);
+  const [policyQ, setPolicyQ] = useState("");
   const [focus, setFocus] = useState<StationId | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [related, setRelated] = useState(false);
@@ -58,9 +59,9 @@ function EtfWorld() {
       {detail.isError && <p className="mt-1 text-xs text-[#ffb4ae]">{why(detail.error, "ETF 读取失败")}</p>}
       {d?.limitations.map(t => <p key={t} className="mt-1 text-[11px] text-white/45">{t}</p>)}
       <div className="mt-3 grid grid-cols-2 gap-1 text-xs">{stations(ONLY).map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}>{s.label}</button>)}</div>
-      <button onClick={() => setRelated(r => !r)} className="mt-2 text-xs text-white/60 underline">{related ? "收起政策与相关资料" : "政策与相关资料"}</button>
+      <button onClick={() => setRelated(r => !r)} className="mt-2 rounded-full bg-[#f6c945]/20 px-3 py-1 text-xs text-[#f6c945] hover:bg-[#f6c945]/30">{related ? "收起政策馆" : "📜 政策馆：相关政策、AI 解读、核验证据与历史持仓"}</button>
     </Glass>
-    {related && <Glass className="space-theme absolute bottom-24 left-4 z-20 w-[34rem] max-w-[calc(100%-2rem)] max-h-[50%] overflow-y-auto"><ResearchContext kind="etf" code={code} name={d?.identity.name ?? code} /></Glass>}
+    {related && <Glass className="absolute bottom-24 left-4 z-20 w-[30rem] max-w-[calc(100%-2rem)] max-h-[50%] overflow-y-auto"><p className="text-base font-semibold text-white">政策馆</p><PolicyCard subject={{ kind: "etf", code: code, name: d?.identity.name ?? code }} q={policyQ} onQuery={setPolicyQ} /></Glass>}
     {station && <Glass className="absolute right-4 top-20 z-10 w-80 max-h-[calc(100%-7rem)] overflow-y-auto">
       <div className="flex items-start justify-between gap-2"><p className="text-base font-semibold text-white">{pick ? pick.title : station.label}</p>{pick && <button onClick={() => setPick(null)} aria-label="返回" className="text-white/60 hover:text-white">✕</button>}</div>
       {pick ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-white/55">{a}</dt><dd className="text-right text-white">{b}</dd></div>)}</dl>

@@ -14,7 +14,8 @@ import { readDebate, readDebateRecords, type DebateTable } from "@/lib/three/sce
 import { flowColumns, reportLabel, stations, yuan, type StationId } from "@/lib/three/stock-world";
 import { directionColor, directionLabel } from "@/lib/three/world";
 import { Glass, SceneMessage } from "./scene-kit";
-import type { Battle, Dossier, Load, Pick, Shelf } from "./stock-scene";
+import type { Battle, Dossier, Load, Pick, Shelf, Tablet } from "./stock-scene";
+import { PolicyCard, useRelatedResearch } from "./policy-cards";
 import { CompanyCard, DebateRunner, NewsCard, useCompanyResearch, useNewsDisplay, WatchToggle } from "./stock-research-cards";
 
 const StockScene = dynamic(() => import("./stock-scene").then(m => m.StockScene), {
@@ -37,6 +38,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   const [pick, setPick] = useState<Pick | null>(null);
   const [flowDays, setFlowDays] = useState(20);
   const [newsDays, setNewsDays] = useState(30);
+  const [policyQ, setPolicyQ] = useState("");
   const quoteQ = useStockQuote(code);
   const barsQ = useRawDaily(code, 120);
   const flowQ = useCapitalFlow(code);
@@ -85,12 +87,18 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   const dossier = toLoad<Dossier>({ ...companyQ, data: companyQ.isSuccess ? {
     ready: !!companyQ.data, name: companyQ.data?.company_name ?? (quote.state === "ok" ? quote.data.name : code), niche: companyQ.data?.interpretation.niche.text ?? null,
   } : undefined }, () => false, "", "公司档案读取失败");
+  const stockName = quote.state === "ok" ? quote.data.name : code;
+  const { query: relatedQ } = useRelatedResearch({ kind: "stock", code, name: stockName }, policyQ);
+  const tablet = toLoad<Tablet>({ ...relatedQ, data: relatedQ.data ? {
+    policy: relatedQ.data.data.filter(d => d.category === "policy").length, report: relatedQ.data.data.filter(d => d.category === "report").length,
+    latest: relatedQ.data.data.filter(d => d.category === "policy").slice(0, 3).map(d => d.title),
+  } : undefined }, () => false, "", "政策资料检索失败");
   const station = stations().find(s => s.id === focus);
-  const wide = focus === "archive" || focus === "company" || focus === "debate";
+  const wide = focus === "archive" || focus === "company" || focus === "debate" || focus === "policy";
 
   return <div className="absolute inset-0">
     <StockScene quote={quote.state === "ok" ? { state: "ok", data: { name: quote.data.name, price: quote.data.price, change_pct: quote.data.change_pct } } : quote}
-      bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} archive={archive} dossier={dossier}
+      bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} archive={archive} dossier={dossier} tablet={tablet}
       flowDays={flowDays} focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} />
 
     <Glass className="absolute left-4 top-20 z-10 w-72">
@@ -113,6 +121,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
         ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
         : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
         : station.id === "company" ? <CompanyCard code={code} />
+        : station.id === "policy" ? <PolicyCard subject={{ kind: "stock", code, name: stockName }} q={policyQ} onQuery={setPolicyQ} />
         : station.id === "debate" ? <>
           <DebateRunner code={code} name={quote.state === "ok" ? quote.data.name : code} />
           <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} /></>

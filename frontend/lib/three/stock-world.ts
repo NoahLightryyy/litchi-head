@@ -10,7 +10,7 @@ export type Vec3 = [number, number, number];
  * 展台围着中央报价台排一圈：K 线山脉、盘中战场、财务城市、大师圆桌、信任擂台、资金水库，
  * 再加上从二维个股页搬过来的资料馆（新闻、公告）和公司档案（业务、竞争、风险）。
  */
-export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow" | "archive" | "company";
+export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow" | "archive" | "company" | "policy";
 export interface Station { id: StationId; label: string; hint: string; position: Vec3 }
 export const STATION_RADIUS = 9;
 /** 展台台面半径 3.6：相邻两个圆心至少隔 7.6，展台多了就把圈放大，免得台面叠在一起。 */
@@ -29,6 +29,7 @@ export function stations(ids?: StationId[]): Station[] {
     ["flow", "资金水库", "主力资金每天流进流出多少"],
     ["archive", "资料馆", "公司新闻、官方公告和提及这只股票的报道，每条带出处和日期"],
     ["company", "公司档案", "做什么业务、在产业链哪一环、优势和竞争压力、要盯的风险（AI 整理，附出处）"],
+    ["policy", "政策馆", "和这只股票相关的国家政策与报道（每篇带发布方、日期和原文），AI 通俗解读，以及人工核验的证据"],
   ];
   const list = ids ? ids.map(id => all.find(x => x[0] === id)!).filter(Boolean) : all;
   const radius = stationRadius(list.length);
