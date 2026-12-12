@@ -32,9 +32,9 @@ export function SceneFX() {
       <Lightformer form="ring" intensity={1.5} color="#c49bff" position={[-8, 5, 5]} rotation-y={Math.PI / 2} scale={4} />
     </Environment>
     <EffectComposer multisampling={4}>
-      <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.85} radius={0.7} />
+      <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.15} intensity={0.4} radius={0.55} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette offset={0.32} darkness={0.55} />
+      <Vignette offset={0.3} darkness={0.62} />
     </EffectComposer>
   </>;
 }
@@ -61,8 +61,8 @@ function skyTexture(): CanvasTexture {
   c.width = 4; c.height = 512;
   const g = c.getContext("2d")!;
   const grad = g.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, "#1a2160");
-  grad.addColorStop(0.35, "#121842");
+  grad.addColorStop(0, "#111a3d");
+  grad.addColorStop(0.35, "#0c1330");
   grad.addColorStop(0.5, "#0e1333");
   grad.addColorStop(0.62, "#080b1e");
   grad.addColorStop(1, "#020308");
@@ -77,14 +77,14 @@ function skyTexture(): CanvasTexture {
 const NEBULA_COLORS: [string, string][] = [
   ["rgba(150,90,255,0.95)", "rgba(80,40,180,0.4)"],
   ["rgba(60,200,255,0.9)", "rgba(20,90,170,0.35)"],
-  ["rgba(255,150,90,0.8)", "rgba(160,60,90,0.3)"],
-  ["rgba(255,90,170,0.8)", "rgba(120,30,110,0.3)"],
+  ["rgba(80,170,230,0.7)", "rgba(30,70,130,0.3)"],
+  ["rgba(120,110,255,0.7)", "rgba(50,40,140,0.3)"],
   ["rgba(90,255,200,0.7)", "rgba(20,120,110,0.28)"],
   ["rgba(110,140,255,0.9)", "rgba(40,60,170,0.35)"],
 ];
 const NEBULAE = NEBULA_COLORS.map(([inner, outer], i) => {
   const a = (i / NEBULA_COLORS.length) * Math.PI * 2 + 0.4;
-  return { pos: [Math.cos(a) * 105, 8 + (i % 3) * 12, Math.sin(a) * 105] as [number, number, number], size: 75 + (i % 2) * 35, inner, outer, opacity: 0.5 };
+  return { pos: [Math.cos(a) * 105, 8 + (i % 3) * 12, Math.sin(a) * 105] as [number, number, number], size: 75 + (i % 2) * 35, inner, outer, opacity: 0.2 };
 });
 
 /**
@@ -114,7 +114,7 @@ export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }
       </group>
     </group>
     <Stars radius={60} depth={25} count={Math.round(2000 * k)} factor={4.5} saturation={0.8} fade speed={reducedMotion ? 0 : 0.8} />
-    {!reducedMotion && <Sparkles count={120} scale={[60, 24, 60]} size={1.6} speed={0.15} opacity={0.5} color="#9fb7ff" />}
+    {!reducedMotion && <Sparkles count={50} scale={[60, 24, 60]} size={1.2} speed={0.12} opacity={0.3} color="#9fb7ff" />}
   </group>;
 }
 

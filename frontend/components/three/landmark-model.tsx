@@ -11,12 +11,14 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.9 : hovered ? 0.6 : 0.15);
   });
-  // 主体是带清漆的金属（反射环境灯箱，有明暗层次），只有点缀部件真正发光、在后期里晕开。
-  const body = active ? 0.35 : hovered ? 0.22 : 0.1;
-  const glow = active ? 3.2 : hovered ? 2.2 : 1.1;
-  const mat = <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={body} roughness={0.28} metalness={0.55} clearcoat={1} clearcoatRoughness={0.15} />;
-  const soft = <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={body * 1.5} transparent opacity={0.5} roughness={0.08} metalness={0.1} transmission={0} clearcoat={1} depthWrite={false} />;
-  const lit = <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow} toneMapped={false} />;
+  // 科幻但克制：平时是偏冷的钢灰金属，只带一点自己的颜色；鼠标停留或选中时才亮出本色。
+  // 发光部件的强度压低，只有选中的那个在后期里稍微晕开，避免满屏光污染。
+  const tone = active || hovered ? color : muted(color);
+  const body = active ? 0.16 : hovered ? 0.08 : 0.02;
+  const glow = active ? 1.5 : hovered ? 0.9 : 0.35;
+  const mat = <meshPhysicalMaterial color={tone} emissive={color} emissiveIntensity={body} roughness={0.32} metalness={0.75} clearcoat={1} clearcoatRoughness={0.2} />;
+  const soft = <meshPhysicalMaterial color={tone} emissive={color} emissiveIntensity={body * 1.5} transparent opacity={0.4} roughness={0.1} metalness={0.2} transmission={0} clearcoat={1} depthWrite={false} />;
+  const lit = <meshStandardMaterial color={tone} emissive={color} emissiveIntensity={glow} toneMapped={active} />;
 
   return <group ref={spin} scale={active ? 1.25 : hovered ? 1.12 : 1}>
     {shape === "tower" && <>
@@ -72,4 +74,13 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
       {Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2; return <mesh key={i} position={[Math.cos(a) * 0.98, 1.1 + Math.sin(a) * 0.98, 0]} rotation={[0, 0, a]}><boxGeometry args={[0.3, 0.22, 0.4]} />{mat}</mesh>; })}
     </>}
   </group>;
+}
+
+/** 把颜色往冷钢灰（#8796b0）拉七成：平时各地标只留一点自己的色调，不再五颜六色。 */
+function muted(hex: string): string {
+  const to = [0x87, 0x96, 0xb0];
+  const v = parseInt(hex.slice(1), 16);
+  const from = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const mix = from.map((c, i) => Math.round(c * 0.3 + to[i] * 0.7));
+  return `#${mix.map(c => c.toString(16).padStart(2, "0")).join("")}`;
 }

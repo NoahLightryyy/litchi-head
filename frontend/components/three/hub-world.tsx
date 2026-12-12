@@ -36,8 +36,8 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     </SkyTurn>
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
-    <pointLight position={[0, 6, 0]} intensity={30} color="#e8a33d" distance={30} />
-    {!reducedMotion && <Sparkles count={60} scale={[WORLD_RADIUS * 2.4, 6, WORLD_RADIUS * 2.4]} size={2} speed={0.3} color="#e8a33d" />}
+    <pointLight position={[0, 6, 0]} intensity={14} color="#f0c48a" distance={26} />
+    {!reducedMotion && <Sparkles count={24} scale={[WORLD_RADIUS * 2.4, 6, WORLD_RADIUS * 2.4]} size={1.4} speed={0.2} opacity={0.5} color="#9fc4ff" />}
     <Island reducedMotion={reducedMotion} />
     <SpinDriver spin={spin} drag={drag} aim={bandBase(Math.max(0, list.findIndex(l => l.route === active.route)), list.length)} reducedMotion={reducedMotion} />
     {list.map((l, i) => <LandmarkSpot key={l.route} landmark={l} base={bandBase(i, list.length)} spin={spin} active={l.route === active.route} current={l.route === currentRoute}
@@ -54,9 +54,10 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
     <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[WORLD_RADIUS - 0.4, WORLD_RADIUS + 0.4, 96]} /><meshBasicMaterial color="#e8a33d" transparent opacity={0.06} /></mesh>
     {/* 岛面：一张从中心往外渐隐的细网格，边上一圈发光的金边，岛就不再是一块平的黑饼。 */}
     <Grid position={[0, 0.015, 0]} args={[(WORLD_RADIUS + 3) * 2, (WORLD_RADIUS + 3) * 2]} cellSize={0.6} cellThickness={0.6} cellColor="#2a3550" sectionSize={3} sectionThickness={1} sectionColor="#6b5428" fadeDistance={WORLD_RADIUS + 2.6} fadeStrength={2.2} fadeFrom={0} />
-    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.06, 8, 160]} /><meshStandardMaterial color="#e8a33d" emissive="#e8a33d" emissiveIntensity={2.4} toneMapped={false} /></mesh>
-    <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} color="#e8a33d" speed={0.05} beads={36} opacity={0.55} reducedMotion={reducedMotion} />
-    <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} color="#7aa2ff" speed={0.03} beads={28} opacity={0.22} reducedMotion={reducedMotion} />
+    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#6fa8dc" transparent opacity={0.55} toneMapped={false} /></mesh>
+    <ScanRing radius={WORLD_RADIUS + 2.2} reducedMotion={reducedMotion} />
+    <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} color="#e8a33d" speed={0.05} beads={36} opacity={0.32} reducedMotion={reducedMotion} />
+    <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} color="#7aa2ff" speed={0.03} beads={28} opacity={0.14} reducedMotion={reducedMotion} />
     <CoreOrb reducedMotion={reducedMotion} />
     <Html position={[0, 3.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none select-none">
       <div className="whitespace-nowrap text-center text-lg font-semibold text-[#e8a33d] drop-shadow">🍒 litchi-head</div>
@@ -183,8 +184,8 @@ function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { lan
   }, [hovered]);
   const showName = hovered || active;
   return <group ref={group} position={landmark.position}>
-    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[1.5, 40]} /><meshStandardMaterial color={landmark.color} transparent opacity={active ? 0.45 : 0.22} side={DoubleSide} /></mesh>
-    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.5, 1.2, 1, 24, 1, true]} /><meshBasicMaterial color={landmark.color} transparent opacity={active ? 0.12 : 0.05} depthWrite={false} side={DoubleSide} /></mesh>
+    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[1.5, 40]} /><meshStandardMaterial color={active ? landmark.color : "#5b6b86"} transparent opacity={active ? 0.16 : 0.1} side={DoubleSide} /></mesh>
+    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.5, 1.2, 1, 24, 1, true]} /><meshBasicMaterial color={active ? landmark.color : "#5b6b86"} transparent opacity={active ? 0.07 : 0.02} depthWrite={false} side={DoubleSide} /></mesh>
     <group
       onClick={e => { e.stopPropagation(); onSelect(); }}
       onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
@@ -227,7 +228,7 @@ function nameBandTexture(label: string, color: string): CanvasTexture {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.shadowColor = color;
-  g.shadowBlur = 22;
+  g.shadowBlur = 8;
   g.fillStyle = "#ffffff";
   for (const x of [c.width / 4, c.width * 3 / 4]) g.fillText(label, x, mid);
   g.shadowBlur = 0;
@@ -256,10 +257,10 @@ function NameRing({ label: raw, color, bright }: { label: string; color: string;
   return <group position={[0, RING_Y, 0]}>
     <mesh rotation={[0, -Math.PI / 2, 0]}>
       <cylinderGeometry args={[RING_RADIUS, RING_RADIUS, RING_H, 96, 1, true]} />
-      <meshBasicMaterial map={tex} transparent opacity={bright ? 1 : 0.7} depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={tex} transparent opacity={bright ? 0.95 : 0.38} depthWrite={false} toneMapped={false} />
     </mesh>
-    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -rim, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.95 : 0.45} toneMapped={false} /></mesh>
-    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, rim, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.95 : 0.45} toneMapped={false} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -rim, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.7 : 0.18} toneMapped={false} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, rim, 0]}><torusGeometry args={[RING_RADIUS, 0.014, 6, 96]} /><meshBasicMaterial color={color} transparent opacity={bright ? 0.7 : 0.18} toneMapped={false} /></mesh>
   </group>;
 }
 
@@ -272,6 +273,22 @@ function CameraRig() {
   }, []);
   return <CameraControls ref={ref} minDistance={5} maxDistance={40} maxPolarAngle={Math.PI / 2.1}
     minAzimuthAngle={0} maxAzimuthAngle={0} truckSpeed={0} />;
+}
+
+/** 科幻感的细节：贴地的一圈虚线刻度环，缓慢转动，像雷达扫描。很淡，不发光。 */
+function ScanRing({ radius, reducedMotion }: { radius: number; reducedMotion: boolean }) {
+  const ring = useRef<Group>(null);
+  useFrame((_, dt) => { if (ring.current && !reducedMotion) ring.current.rotation.y -= dt * 0.03; });
+  const ticks = 120;
+  return <group ref={ring} position={[0, 0.03, 0]} raycast={() => null}>
+    {Array.from({ length: ticks }, (_, i) => {
+      const a = (i / ticks) * Math.PI * 2;
+      const major = i % 10 === 0;
+      return <mesh key={i} position={[Math.cos(a) * radius, 0, Math.sin(a) * radius]} rotation={[-Math.PI / 2, 0, -a]} raycast={() => null}>
+        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#8ab4e8" transparent opacity={major ? 0.5 : 0.22} depthWrite={false} />
+      </mesh>;
+    })}
+  </group>;
 }
 
 /** 三条带子：各自倾斜，带子上的光珠沿着带子流动，速度和方向不同。 */
@@ -292,14 +309,14 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
     const t = clock.elapsedTime;
     const breathe = 1 + Math.sin(t * 1.6) * 0.14;
     if (shell.current) { shell.current.rotation.y += dt * 0.5; shell.current.rotation.x += dt * 0.18; shell.current.scale.setScalar(1 + Math.sin(t * 1.6 + 0.6) * 0.08); }
-    if (core.current) { core.current.scale.setScalar(breathe); (core.current.material as MeshStandardMaterial).emissiveIntensity = 0.9 + Math.sin(t * 1.6) * 0.5; }
-    if (halo.current) { halo.current.scale.setScalar(1.15 + Math.sin(t * 1.6) * 0.2); (halo.current.material as MeshBasicMaterial).opacity = 0.12 + (Math.sin(t * 1.6) + 1) * 0.05; }
+    if (core.current) { core.current.scale.setScalar(breathe); (core.current.material as MeshStandardMaterial).emissiveIntensity = 0.55 + Math.sin(t * 1.6) * 0.2; }
+    if (halo.current) { halo.current.scale.setScalar(1.15 + Math.sin(t * 1.6) * 0.2); (halo.current.material as MeshBasicMaterial).opacity = 0.05 + (Math.sin(t * 1.6) + 1) * 0.025; }
     beads.current.forEach((b, i) => { if (b) b.rotation.z += dt * BANDS[i].speed; });
   });
   return <group position={[0, 1.4, 0]}>
-    <mesh ref={halo}><sphereGeometry args={[1.05, 32, 32]} /><meshBasicMaterial color="#e8a33d" transparent opacity={0.15} depthWrite={false} /></mesh>
+    <mesh ref={halo}><sphereGeometry args={[1.05, 32, 32]} /><meshBasicMaterial color="#e8a33d" transparent opacity={0.08} depthWrite={false} /></mesh>
     <mesh ref={core}><sphereGeometry args={[0.62, 48, 48]} /><meshStandardMaterial color="#ffcf7a" emissive="#e8a33d" emissiveIntensity={1} roughness={0.3} /></mesh>
-    <group ref={shell}><mesh><icosahedronGeometry args={[1.05, 1]} /><meshStandardMaterial color="#e8a33d" emissive="#e8a33d" emissiveIntensity={0.7} wireframe /></mesh></group>
+    <group ref={shell}><mesh><icosahedronGeometry args={[1.05, 1]} /><meshStandardMaterial color="#c9a46a" emissive="#e8a33d" emissiveIntensity={0.25} wireframe transparent opacity={0.6} /></mesh></group>
     {BANDS.map((band, i) => <group key={i} rotation={band.tilt}>
       <mesh><torusGeometry args={[band.radius, 0.018, 8, 128]} /><meshBasicMaterial color={band.color} transparent opacity={0.45} /></mesh>
       <group ref={el => { beads.current[i] = el; }}>
