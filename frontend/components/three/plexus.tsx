@@ -9,19 +9,24 @@ function seeded(seed: number): () => number {
   return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; };
 }
 
-const MIN_EL = 0.08, MAX_EL = 0.5; // 仰角范围：地平线往上到画面上方（"凸"字区域里的会被隐身，见 screenMask）
+const MIN_EL = -0.4, MAX_EL = 0.5; // 仰角范围：地平线往上到画面上方（"凸"字区域里的会被隐身，见 screenMask）
 const MIN_R = 34, MAX_R = 70;
 /**
  * 屏幕上的"隐身区"（标准化坐标，-1..1）：一个"凸"字形——上面一竖是中心球和标题（|x| < GAP_X），
  * 下面一大块是圆盘和模块（y < FLOOR_Y）。小图案飘进去或被转进去时渐渐变淡消失，出来再显现。
  */
 const SCREEN = { GAP_X: 0.26, FLOOR_Y: 0.3, SOFT: 0.12 };
-/** 小图案在屏幕上这个位置该有多亮（0 = 完全隐身，1 = 正常）。 */
-function screenMask(ndc: Vector3): number {
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/**
+ * 小图案在屏幕上这个位置该有多亮（0 = 完全隐身，1 = 正常）。
+ * discX：圆盘在屏幕上的半宽（随窗口宽高比变化）；宽屏时圆盘两边空出来的地方照常显示。
+ */
+function screenMask(ndc: Vector3, discX: number): number {
   if (ndc.z > 1) return 0; // 在镜头背后
-  const sx = Math.min(1, Math.max(0, (Math.abs(ndc.x) - SCREEN.GAP_X) / SCREEN.SOFT));
-  const sy = Math.min(1, Math.max(0, (ndc.y - SCREEN.FLOOR_Y) / SCREEN.SOFT));
-  return sx * sy;
+  const outColumn = clamp01((Math.abs(ndc.x) - SCREEN.GAP_X) / SCREEN.SOFT);
+  const aboveDisc = clamp01((ndc.y - SCREEN.FLOOR_Y) / SCREEN.SOFT);
+  const besideDisc = clamp01((Math.abs(ndc.x) - discX) / SCREEN.SOFT);
+  return outColumn * Math.max(aboveDisc, besideDisc);
 }
 
 /** 一个小碎片：几颗点连成的开放折线（偶尔带一个分叉），整体在天空里游走、自转，点各自轻微晃动，亮度慢慢呼吸。 */
@@ -54,6 +59,11 @@ class DriftSim {
   private center = new Vector3();
   private p = new Vector3();
   private ndc = new Vector3();
+  private discX = 1;
+  /** 圆盘最宽处（世界坐标里 x = ±floorRadius 的点）投到屏幕上的半宽，加一点余量。 */
+  private measureDisc(camera: Camera, floorRadius: number) {
+    this.discX = Math.abs(this.ndc.set(floorRadius, 0.5, 0).project(camera).x) + 0.05;
+  }
 
   constructor(count: number) {
     const rand = this.rand;
@@ -127,7 +137,8 @@ class DriftSim {
   }
 
   /** turn：这一帧转盘带着天空转过的角度（弧度），小图案跟着一起转。 */
-  step(dt: number, turn: number, camera?: Camera) {
+  step(dt: number, turn: number, camera?: Camera, floorRadius = 12) {
+    if (camera) this.measureDisc(camera, floorRadius);
     this.t += dt;
     const rand = this.rand;
     let pi = 0, li = 0;
@@ -144,7 +155,7 @@ class DriftSim {
       if (c.r < MIN_R || c.r > MAX_R) { c.vR = -c.vR; c.r = Math.min(MAX_R, Math.max(MIN_R, c.r)); }
       c.rot.addScaledVector(c.spin, dt);
       this.place(c.az, c.el, c.r, this.center);
-      const mask = camera ? screenMask(this.ndc.copy(this.center).project(camera)) : 1;
+      const mask = camera ? screenMask(this.ndc.copy(this.center).project(camera), this.discX) : 1;
       const glow = (0.45 + 0.25 * Math.sin(this.t * c.pulse + c.phase)) * mask;
       const start = pi;
       for (const node of c.nodes) {
@@ -169,7 +180,7 @@ class DriftSim {
       g.az += turn;
       if (g.el < MIN_EL || g.el > MAX_EL) g.vEl = -g.vEl;
       this.place(g.az, g.el, g.r, g.obj.position);
-      (g.obj.material as LineBasicMaterial).opacity = 0.5 * (camera ? screenMask(this.ndc.copy(g.obj.position).project(camera)) : 1);
+      (g.obj.material as LineBasicMaterial).opacity = 0.5 * (camera ? screenMask(this.ndc.copy(g.obj.position).project(camera), this.discX) : 1);
       g.obj.rotation.x += g.spin.x * dt;
       g.obj.rotation.y += g.spin.y * dt;
       g.obj.rotation.z += g.spin.z * dt;
@@ -194,7 +205,7 @@ const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Y = new Vector3(0, 1, 0);
 
 /** turn：返回转盘当前转角的函数；小图案按它跟天空一样转（系数和天空一致）。 */
-export function Plexus({ count = 70, reducedMotion, turn }: { count?: number; reducedMotion: boolean; turn?: () => number }) {
+export function Plexus({ count = 85, reducedMotion, turn, floorRadius }: { count?: number; reducedMotion: boolean; turn?: () => number; floorRadius?: number }) {
   const [sim] = useState(() => new DriftSim(count));
   useEffect(() => () => sim.dispose(), [sim]);
   const last = useRef<number | null>(null);
@@ -202,7 +213,7 @@ export function Plexus({ count = 70, reducedMotion, turn }: { count?: number; re
     const now = turn?.() ?? 0;
     const d = last.current === null ? 0 : (now - last.current) * SKY_TURN;
     last.current = now;
-    sim.step(reducedMotion ? 0 : Math.min(dt, 0.1) * SPEED, d, camera);
+    sim.step(reducedMotion ? 0 : Math.min(dt, 0.1) * SPEED, d, camera, floorRadius);
   });
   return <primitive object={sim.group} />;
 }

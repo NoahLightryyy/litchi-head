@@ -16,10 +16,10 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
   });
   // 没选中：只有白色框架（棱线），外壳几乎透明；选中：亮出自己的颜色——半透明磨砂外壳 + 实一些的点缀部件，棱线仍是白色。
   const body = useMemo(() => active
-    ? new MeshStandardMaterial({ color: saturate(color, 1.15, 0.95), roughness: 0.92, metalness: 0, transparent: true, opacity: 0.45, depthWrite: false, emissive: color, emissiveIntensity: 0.15 })
+    ? new MeshStandardMaterial({ color: saturate(color, 1.2, 0.78), roughness: 0.92, metalness: 0, transparent: true, opacity: 0.58, depthWrite: false, emissive: color, emissiveIntensity: 0.08 })
     : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.1 : 0.05, depthWrite: false }), [color, active, hovered]);
   const accent = useMemo(() => active
-    ? new MeshStandardMaterial({ color: saturate(color, 1.1, 1.12), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.9, emissive: color, emissiveIntensity: 0.3 })
+    ? new MeshStandardMaterial({ color: saturate(color, 1.15, 0.92), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.92, emissive: color, emissiveIntensity: 0.18 })
     : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.12 : 0.06, depthWrite: false }), [color, active, hovered]);
   const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 1 : hovered ? 1 : 0.88, depthWrite: false, toneMapped: false }), [active, hovered]);
   const grid = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.5 : hovered ? 0.45 : 0.32, depthWrite: false, toneMapped: false }), [active, hovered]);
