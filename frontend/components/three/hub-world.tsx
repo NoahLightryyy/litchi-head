@@ -206,8 +206,8 @@ function edgeSegments(radius: number, detail: number): [number, number, number][
 }
 
 /**
- * 中央的核心：一颗明亮的白色水晶内核（带切面，微微自发光，会呼吸），外面两层加粗的线框反向转，
- * 三道粗一些的环带着标记点绕行，同时在横、竖两个方向轮流拉长压扁（正圆和椭圆之间变化），
+ * 中央的核心：一颗明亮的白色水晶内核（带切面，微微自发光，会呼吸），外面两层细线框反向转，
+ * 三道细环带着标记点绕行，同时在横、竖两个方向轮流拉长压扁（正圆和椭圆之间变化），
  * 还有一道水平扫描环沿球面上下移动。黑白，一直在动。
  */
 const GIMBALS: { radius: number; tilt: [number, number, number]; speed: number; pulse: number; phase: number }[] = [
@@ -244,11 +244,11 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
   });
   return <group position={[0, 6, 0]} scale={1.35}>
     <mesh ref={core}><icosahedronGeometry args={[0.42, 0]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.85} roughness={0.3} metalness={0} flatShading toneMapped={false} /></mesh>
-    <group ref={inner}><Line points={innerEdges} segments lineWidth={2} color="#ffffff" transparent opacity={1} toneMapped={false} /></group>
-    <group ref={outer}><Line points={outerEdges} segments lineWidth={1.4} color="#ffffff" transparent opacity={0.6} toneMapped={false} /></group>
-    <mesh ref={scan} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.016, 8, 128]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.95} depthWrite={false} toneMapped={false} /></mesh>
+    <group ref={inner}><Line points={innerEdges} segments lineWidth={1.1} color="#ffffff" transparent opacity={0.95} toneMapped={false} /></group>
+    <group ref={outer}><Line points={outerEdges} segments lineWidth={0.8} color="#ffffff" transparent opacity={0.55} toneMapped={false} /></group>
+    <mesh ref={scan} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.008, 6, 128]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.95} depthWrite={false} toneMapped={false} /></mesh>
     {GIMBALS.map((g, i) => <group key={i} rotation={g.tilt}><group ref={el => { shapes.current[i] = el; }}><group ref={el => { spins.current[i] = el; }}>
-      <mesh><torusGeometry args={[g.radius, 0.018, 8, 180]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthWrite={false} toneMapped={false} /></mesh>
+      <mesh><torusGeometry args={[g.radius, 0.009, 6, 180]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthWrite={false} toneMapped={false} /></mesh>
       <mesh position={[g.radius, 0, 0]}><sphereGeometry args={[0.07, 16, 16]} /><meshBasicMaterial color="#ffffff" /></mesh>
       <mesh position={[-g.radius, 0, 0]}><sphereGeometry args={[0.04, 10, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.7} /></mesh>
     </group></group></group>)}

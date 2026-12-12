@@ -9,8 +9,20 @@ function seeded(seed: number): () => number {
   return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; };
 }
 
-const MIN_EL = -0.4, MAX_EL = 0.5; // 仰角范围：地平线往上到画面上方（"凸"字区域里的会被隐身，见 screenMask）
+const MIN_EL = -0.55, MAX_EL = 0.5; // 仰角范围：地平线往上到画面上方（"凸"字区域里的会被隐身，见 screenMask）
 const MIN_R = 34, MAX_R = 70;
+/**
+ * 小图案只在镜头视野附近的一段方位角里活动（AZ0 是镜头正对的方向，±WINDOW 比屏幕略宽）。
+ * 被转盘转出一边时从另一边绕回来，像传送带：看起来整片天空在转，但所有小图案都留在画面里，
+ * 宽屏时圆盘两侧也分得到足够的小图案。
+ */
+const AZ0 = -Math.PI / 2, WINDOW = 1.05;
+function wrapAz(az: number): number {
+  const d = Math.atan2(Math.sin(az - AZ0), Math.cos(az - AZ0));
+  if (d > WINDOW) return az - 2 * WINDOW;
+  if (d < -WINDOW) return az + 2 * WINDOW;
+  return az;
+}
 /**
  * 屏幕上的"隐身区"（标准化坐标，-1..1）：一个"凸"字形——上面一竖是中心球和标题（|x| < GAP_X），
  * 下面一大块是圆盘和模块（y < FLOOR_Y）。小图案飘进去或被转进去时渐渐变淡消失，出来再显现。
@@ -25,7 +37,7 @@ function screenMask(ndc: Vector3, discX: number): number {
   if (ndc.z > 1) return 0; // 在镜头背后
   const outColumn = clamp01((Math.abs(ndc.x) - SCREEN.GAP_X) / SCREEN.SOFT);
   const aboveDisc = clamp01((ndc.y - SCREEN.FLOOR_Y) / SCREEN.SOFT);
-  const besideDisc = clamp01((Math.abs(ndc.x) - discX) / SCREEN.SOFT);
+  const besideDisc = clamp01((Math.abs(ndc.x) - discX) / 0.05);
   return outColumn * Math.max(aboveDisc, besideDisc);
 }
 
@@ -37,10 +49,15 @@ type Cluster = {
   nodes: { base: Vector3; wobble: number; phase: number }[];
   links: [number, number][];
   pulse: number; phase: number;
+  /** 固定在圆盘两侧的小图案：位置用屏幕坐标（x, y）+ 离镜头的距离表示，只在那块区域里游走。 */
+  screen?: SidePos;
 };
+type SidePos = { x: number; y: number; vx: number; vy: number; depth: number; side: number };
+/** 两侧区域的上下范围（屏幕标准化坐标）和转盘转动时在屏幕上平移的速度（每弧度）。 */
+const SIDE = { BOTTOM: -0.7, TOP: 0.3, EDGE: 0.97, PER_TURN: 1.1, PER_SIDE: 9, GLYPHS: 5 };
 
 /**
- * 背景里会动的小碎片：许多由 3~6 个小圆点连成的短折线（不封闭），大小不一，铺满一圈天空、各自无序游走并跟着转盘转；进入中心球那一竖和圆盘模块那一大块组成的"凸"字形区域时渐隐；
+ * 背景里会动的小碎片：许多由 3~6 个小圆点连成的短折线（不封闭），大小不一，在镜头视野附近的天空里各自无序游走，并跟着转盘转（转出一边就从另一边绕回来）；进入中心球那一竖和圆盘模块那一大块组成的"凸"字形区域时渐隐；
  * 再加一些更小的线条图案（开口的弧、折角、短十字、小三角）。全是白色、很淡，叠加混合。
  * 用一个类管理每帧的计算（React 组件里不直接改 hook 返回的对象）。
  */
@@ -54,21 +71,28 @@ class DriftSim {
   private lineCol: Float32Array;
   private points: Points;
   private lines: LineSegments;
-  private glyphs: { obj: LineSegments; az: number; el: number; r: number; vAz: number; vEl: number; spin: Vector3 }[] = [];
+  private glyphs: { obj: LineSegments; az: number; el: number; r: number; vAz: number; vEl: number; spin: Vector3; screen?: SidePos }[] = [];
   private t = 0;
   private center = new Vector3();
   private p = new Vector3();
   private ndc = new Vector3();
   private discX = 1;
-  /** 圆盘最宽处（世界坐标里 x = ±floorRadius 的点）投到屏幕上的半宽，加一点余量。 */
+  /** 圆盘在屏幕上的实际半宽：沿圆盘边一圈取点投到屏幕上，取最宽的那个（前半圈离镜头近，会比正侧面更宽）。 */
   private measureDisc(camera: Camera, floorRadius: number) {
-    this.discX = Math.abs(this.ndc.set(floorRadius, 0.5, 0).project(camera).x) + 0.05;
+    let w = 0;
+    for (let k = 0; k <= 16; k++) {
+      const a = (k / 16) * Math.PI; // 只看朝向镜头的前半圈（z ≥ 0）
+      const x = Math.abs(this.ndc.set(Math.cos(a) * floorRadius, 0.5, Math.sin(a) * floorRadius).project(camera).x);
+      if (x > w) w = x;
+    }
+    this.discX = w + 0.02;
   }
 
   constructor(count: number) {
     const rand = this.rand;
     let nodeTotal = 0, linkTotal = 0;
-    for (let c = 0; c < count; c++) {
+    const sideTotal = SIDE.PER_SIDE * 2;
+    for (let c = 0; c < count + sideTotal; c++) {
       const n = 3 + Math.floor(rand() * 4);
       const size = 1.2 + rand() * 3.2;
       const nodes: Cluster["nodes"] = [];
@@ -82,10 +106,11 @@ class DriftSim {
       for (let i = 0; i < n - 1; i++) links.push([i, i + 1]);
       if (n >= 4 && rand() < 0.4) links.push([Math.floor(rand() * (n - 2)), n - 1 - Math.floor(rand() * 1)]); // 偶尔一个分叉
       this.clusters.push({
-        az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R),
+        az: AZ0 + (rand() * 2 - 1) * WINDOW, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R),
         vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.01, vR: (rand() - 0.5) * 0.6,
         spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.25), rot: new Vector3(rand() * 6, rand() * 6, rand() * 6),
         nodes, links, pulse: 0.2 + rand() * 0.5, phase: rand() * Math.PI * 2,
+        screen: c >= count ? this.sidePos(rand, c % 2 ? 1 : -1) : undefined,
       });
       nodeTotal += n; linkTotal += links.length;
     }
@@ -107,7 +132,7 @@ class DriftSim {
 
     // 更小的线条图案：开口的弧、折角、短十字、小三角
     const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 45 + SIDE.GLYPHS * 2; i++) {
       const s = 0.25 + rand() * 0.45;
       const pts: number[] = [];
       const kind = i % 4;
@@ -125,11 +150,32 @@ class DriftSim {
       g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
       const obj = new LineSegments(g, glyphMat.clone());
       obj.raycast = () => null;
-      this.glyphs.push({ obj, az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R) * 0.8, vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.008, spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5) });
+      this.glyphs.push({ obj, az: AZ0 + (rand() * 2 - 1) * WINDOW, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R) * 0.8, vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.008, spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5), screen: i >= 45 ? this.sidePos(rand, i % 2 ? 1 : -1) : undefined });
       this.group.add(obj);
     }
     glyphMat.dispose();
     this.step(0, 0);
+  }
+
+  private sidePos(rand: () => number, side: number): SidePos {
+    return { x: side * (0.8 + rand() * 0.17), y: SIDE.BOTTOM + rand() * (SIDE.TOP - SIDE.BOTTOM), vx: (rand() - 0.5) * 0.03, vy: (rand() - 0.5) * 0.03, depth: 40 + rand() * 30, side };
+  }
+
+  /** 两侧小图案的游走：在"圆盘外侧到屏幕边"这一竖条里随机移动；转盘转动时跟着平移，出一边从另一边进来。 */
+  private moveSide(p: SidePos, dt: number, turn: number, camera: Camera, out: Vector3) {
+    const rand = this.rand;
+    p.vx = (p.vx + (rand() - 0.5) * 0.01 * dt) * (1 - 0.08 * dt);
+    p.vy = (p.vy + (rand() - 0.5) * 0.01 * dt) * (1 - 0.08 * dt);
+    p.x += p.vx * dt - turn * SIDE.PER_TURN;
+    p.y += p.vy * dt;
+    const lo = Math.min(SIDE.EDGE - 0.08, this.discX + 0.04), hi = SIDE.EDGE;
+    const ax = Math.abs(p.x);
+    if (Math.sign(p.x) !== p.side || ax < lo) p.x = p.side * (hi - (lo - Math.min(ax, lo)) % (hi - lo));
+    else if (ax > hi) p.x = p.side * (lo + (ax - hi) % (hi - lo));
+    if (p.y < SIDE.BOTTOM || p.y > SIDE.TOP) { p.vy = -p.vy; p.y = Math.min(SIDE.TOP, Math.max(SIDE.BOTTOM, p.y)); }
+    // 屏幕坐标 → 镜头前 depth 远处的世界坐标
+    out.set(p.x, p.y, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(p.depth).add(camera.position);
+    return out;
   }
 
   private place(az: number, el: number, r: number, out: Vector3) {
@@ -143,6 +189,27 @@ class DriftSim {
     const rand = this.rand;
     let pi = 0, li = 0;
     for (const c of this.clusters) {
+      if (c.screen) {
+        if (!camera) continue;
+        this.moveSide(c.screen, dt, turn, camera, this.center);
+        c.rot.addScaledVector(c.spin, dt);
+        const glow = 0.45 + 0.25 * Math.sin(this.t * c.pulse + c.phase);
+        const start = pi;
+        for (const node of c.nodes) {
+          const w = Math.sin(this.t * 0.8 + node.phase) * node.wobble;
+          this.p.copy(node.base).multiplyScalar(0.8).addScalar(w).applyAxisAngle(AXIS_X, c.rot.x).applyAxisAngle(AXIS_Y, c.rot.y).add(this.center);
+          this.pointPos.set([this.p.x, this.p.y, this.p.z], pi * 3);
+          this.pointCol.set([glow * 1.6, glow * 1.6, glow * 1.6], pi * 3);
+          pi++;
+        }
+        for (const [a, b] of c.links) {
+          this.linePos.set(this.pointPos.subarray((start + a) * 3, (start + a) * 3 + 3), li * 6);
+          this.linePos.set(this.pointPos.subarray((start + b) * 3, (start + b) * 3 + 3), li * 6 + 3);
+          this.lineCol.set([glow, glow, glow, glow, glow, glow], li * 6);
+          li++;
+        }
+        continue;
+      }
       // 无序游走：速度每帧随机扰动一点，并慢慢回到小速度
       c.vAz = (c.vAz + (rand() - 0.5) * 0.004 * dt) * (1 - 0.05 * dt);
       c.vEl = (c.vEl + (rand() - 0.5) * 0.003 * dt) * (1 - 0.05 * dt);
@@ -150,7 +217,7 @@ class DriftSim {
       c.az += c.vAz * dt;
       c.el += c.vEl * dt;
       c.r += c.vR * dt;
-      c.az += turn;
+      c.az = wrapAz(c.az + turn);
       if (c.el < MIN_EL || c.el > MAX_EL) { c.vEl = -c.vEl; c.el = Math.min(MAX_EL, Math.max(MIN_EL, c.el)); }
       if (c.r < MIN_R || c.r > MAX_R) { c.vR = -c.vR; c.r = Math.min(MAX_R, Math.max(MIN_R, c.r)); }
       c.rot.addScaledVector(c.spin, dt);
@@ -175,9 +242,18 @@ class DriftSim {
     }
     for (const attr of [this.points.geometry.getAttribute("position"), this.points.geometry.getAttribute("color"), this.lines.geometry.getAttribute("position"), this.lines.geometry.getAttribute("color")]) attr.needsUpdate = true;
     for (const g of this.glyphs) {
+      if (g.screen) {
+        if (!camera) continue;
+        this.moveSide(g.screen, dt, turn, camera, g.obj.position);
+        (g.obj.material as LineBasicMaterial).opacity = 0.5;
+        g.obj.rotation.x += g.spin.x * dt;
+        g.obj.rotation.y += g.spin.y * dt;
+        g.obj.rotation.z += g.spin.z * dt;
+        continue;
+      }
       g.az += g.vAz * dt;
       g.el += g.vEl * dt;
-      g.az += turn;
+      g.az = wrapAz(g.az + turn);
       if (g.el < MIN_EL || g.el > MAX_EL) g.vEl = -g.vEl;
       this.place(g.az, g.el, g.r, g.obj.position);
       (g.obj.material as LineBasicMaterial).opacity = 0.5 * (camera ? screenMask(this.ndc.copy(g.obj.position).project(camera), this.discX) : 1);
@@ -205,7 +281,7 @@ const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Y = new Vector3(0, 1, 0);
 
 /** turn：返回转盘当前转角的函数；小图案按它跟天空一样转（系数和天空一致）。 */
-export function Plexus({ count = 85, reducedMotion, turn, floorRadius }: { count?: number; reducedMotion: boolean; turn?: () => number; floorRadius?: number }) {
+export function Plexus({ count = 75, reducedMotion, turn, floorRadius }: { count?: number; reducedMotion: boolean; turn?: () => number; floorRadius?: number }) {
   const [sim] = useState(() => new DriftSim(count));
   useEffect(() => () => sim.dispose(), [sim]);
   const last = useRef<number | null>(null);
