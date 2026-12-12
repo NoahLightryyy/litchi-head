@@ -3,7 +3,7 @@ import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, DoubleSide, EdgesGeometry, IcosahedronGeometry, Plane, Vector3, type Group, type Mesh } from "three";
+import { BufferAttribute, BufferGeometry, DoubleSide, EdgesGeometry, IcosahedronGeometry, type Group, type Mesh } from "three";
 import { CameraControls, Line } from "@react-three/drei";
 import { DeepSpace, DragTracker, Html, SceneFX } from "./scene-kit";
 import { BAND_LIFT, BAND_TILT, bandBase, CAMERA_DISTANCE, CAMERA_HEIGHT, carouselTarget, FRONT_ANGLE, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
@@ -25,7 +25,7 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     if (list[i].route !== active.route) onSelect(list[i].route);
     else spin.aim(bandBase(i, list.length));
   };
-  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 14, 22], fov: 45 }} gl={{ antialias: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
+  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 14, 22], fov: 45 }} gl={{ antialias: true }}
     onPointerDown={e => drag.start(e.clientX)}
     onPointerMove={e => drag.move(e.clientX)}
     onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
@@ -49,11 +49,11 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
 
 function Island({ reducedMotion }: { reducedMotion: boolean }) {
   return <group>
-    {/* 岛只显示朝向镜头的前半圈（后半圈被 FRONT_CLIP 裁掉，只看得到背景）：薄薄的半透明边、深色半透明岛面、极坐标细网格、边上一圈细线 */}
-    <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><circleGeometry args={[WORLD_RADIUS + 3, 96]} /><meshStandardMaterial color="#0e0f12" roughness={0.6} metalness={0.3} transparent opacity={0.6} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    {/* 岛只显示朝向镜头的前半圈（后半圈由 fadeBack 渐隐掉，只看得到背景）：薄薄的半透明边、深色半透明岛面、极坐标细网格、边上一圈细线 */}
+    <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} onBeforeCompile={fadeBack} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><circleGeometry args={[WORLD_RADIUS + 3, 96]} /><meshStandardMaterial color="#0e0f12" roughness={0.6} metalness={0.3} transparent opacity={0.6} depthWrite={false} onBeforeCompile={fadeBack} /></mesh>
     <PolarGrid radius={WORLD_RADIUS + 3} />
-    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.8} toneMapped={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.8} toneMapped={false} onBeforeCompile={fadeBack} /></mesh>
     <ScanRing radius={WORLD_RADIUS + 2.2} reducedMotion={reducedMotion} />
     <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.6} />
     <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.25} />
@@ -188,7 +188,7 @@ function ScanRing({ radius, reducedMotion }: { radius: number; reducedMotion: bo
       const a = (i / ticks) * Math.PI * 2;
       const major = i % 10 === 0;
       return <mesh key={i} position={[Math.cos(a) * radius, 0, Math.sin(a) * radius]} rotation={[-Math.PI / 2, 0, -a]} raycast={() => null}>
-        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#ffffff" transparent opacity={major ? 0.75 : 0.38} depthWrite={false} toneMapped={false} clippingPlanes={FRONT_CLIP} />
+        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#ffffff" transparent opacity={major ? 0.75 : 0.38} depthWrite={false} toneMapped={false} onBeforeCompile={fadeBack} />
       </mesh>;
     })}
   </group>;
@@ -257,14 +257,20 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
 /** 围着中心、穿过各个地标的倾斜轨道：一根很细的线。只是装饰，不接收点击。 */
 function OrbitBand({ radius, tilt, lift, opacity }: { radius: number; tilt: [number, number, number]; lift: number; opacity: number }) {
   return <group position={[0, lift, 0]} rotation={tilt} raycast={() => null}>
-    <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[radius, 0.012, 6, 256]} /><meshBasicMaterial color="#ffffff" transparent opacity={opacity} depthWrite={false} toneMapped={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[radius, 0.012, 6, 256]} /><meshBasicMaterial color="#ffffff" transparent opacity={opacity} depthWrite={false} toneMapped={false} onBeforeCompile={fadeBack} /></mesh>
   </group>;
 }
 
-/** 只保留 z > 0（朝向镜头那一侧）的部分：岛面、网格、刻度和轨道线的后半圈都被裁掉。 */
-const FRONT_CLIP = [new Plane(new Vector3(0, 0, 1), 0)];
+/**
+ * 半隐身的渐隐：给材质的着色器补一句，按世界坐标 z（朝镜头为正）把透明度慢慢降到 0——
+ * 后半圈完全看不见，靠近分界线的地方逐渐虚化，不是一刀切开的直线。
+ */
+function fadeBack(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = "varying float vFadeZ;\n" + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vFadeZ = (modelMatrix * vec4(transformed, 1.0)).z;");
+  shader.fragmentShader = "varying float vFadeZ;\n" + shader.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n  gl_FragColor.a *= smoothstep(-1.0, 6.0, vFadeZ);");
+}
 
-/** 岛面上的极坐标网格：几圈同心圆 + 一圈放射线，细而淡；同样只显示前半圈。 */
+/** 岛面上的极坐标网格：几圈同心圆 + 一圈放射线，细而淡；同样只显示前半圈（往后渐隐）。 */
 function PolarGrid({ radius }: { radius: number }) {
   const geo = useMemo(() => {
     const pts: number[] = [];
@@ -285,6 +291,6 @@ function PolarGrid({ radius }: { radius: number }) {
   }, [radius]);
   useEffect(() => () => geo.dispose(), [geo]);
   return <lineSegments geometry={geo} position={[0, 0.015, 0]} raycast={() => null}>
-    <lineBasicMaterial color="#6a6d76" transparent opacity={0.7} depthWrite={false} toneMapped={false} clippingPlanes={FRONT_CLIP} />
+    <lineBasicMaterial color="#6a6d76" transparent opacity={0.7} depthWrite={false} toneMapped={false} onBeforeCompile={fadeBack} />
   </lineSegments>;
 }
