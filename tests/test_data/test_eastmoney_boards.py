@@ -252,14 +252,21 @@ def test_single_board_identity_and_quote_are_verified(failure) -> None:
             rows = [identity] * (2 if failure == "duplicate" else 1)
             return httpx.Response(200, json={"bklist": rows})
         assert request.url.params["fltt"] == "2"
+        if request.url.path.endswith("ulist.np/get"):
+            assert request.url.params["secids"] == "90.BK0596"
+            return httpx.Response(200, json={"rc": 0, "data": {"total": 1, "diff": [{
+                "f12": "BK0596", "f13": 90, "f14": "融资融券", "f3": -2.43,
+                "f62": 250000000.0, "f124": 1788507572,
+            }]}})
         assert request.url.params["secid"] == "90.BK0596"
+        assert "f62" not in request.url.params["fields"]
         if failure == "http":
             return httpx.Response(502)
         return httpx.Response(200, json={"rc": 0, "data": {
             "f57": "BK0001" if failure == "code" else "BK0596",
             "f58": "wrong" if failure == "name" else "融资融券",
             "f86": None if failure == "time" else 1788507572,
-            "f170": -2.43, "f62": 250000000,
+            "f170": -2.43, "f62": 0,
         }})
     service = EastmoneyBoardSnapshots(transport=httpx.MockTransport(transport))
     if failure in {"category", "duplicate"}:
@@ -276,6 +283,31 @@ def test_single_board_identity_and_quote_are_verified(failure) -> None:
             assert result.quote.change_pct == -2.43
             assert result.quote.fund_flow == 250000000
             assert result.quote.as_of.isoformat() == "2026-09-04T15:39:32+08:00"
+
+
+@pytest.mark.parametrize("flow", ["http", "time", "name", "empty"])
+def test_single_board_flow_failure_is_unknown_not_zero(flow) -> None:
+    """TD-103：stock/get 的 f62=0 不能当资金流；ulist 拿不到或对不上时，资金流为 None。"""
+    def transport(request):
+        if request.url.path.endswith("sidemenu_new.json"):
+            return httpx.Response(200, json={"bklist": [
+                {"code": "BK1036", "name": "半导体", "market": 90, "type": 2}]})
+        if request.url.path.endswith("stock/get"):
+            return httpx.Response(200, json={"rc": 0, "data": {
+                "f57": "BK1036", "f58": "半导体", "f86": 1796974797, "f170": -2.41, "f62": 0}})
+        if flow == "http":
+            return httpx.Response(502)
+        rows = [] if flow == "empty" else [{
+            "f12": "BK1036", "f13": 90, "f14": "别的板块" if flow == "name" else "半导体",
+            "f3": -2.41, "f62": -506725120.0,
+            "f124": 1796974000 if flow == "time" else 1796974797,
+        }]
+        return httpx.Response(200, json={"rc": 0, "data": {"total": len(rows), "diff": rows}})
+    service = EastmoneyBoardSnapshots(transport=httpx.MockTransport(transport))
+    result = service.fetch_detail("BK1036")
+    assert result is not None and result.quote is not None
+    assert result.quote.change_pct == -2.41
+    assert result.quote.fund_flow is None
 
 
 def test_single_unknown_board_does_not_fetch_quote() -> None:
