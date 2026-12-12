@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments, PointsMaterial, Points, Group, Vector3 } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments, Points, PointsMaterial, Vector3 } from "three";
 
 /** 固定种子的伪随机数：每次打开画面都一样。 */
 function seeded(seed: number): () => number {
@@ -9,45 +9,71 @@ function seeded(seed: number): () => number {
   return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; };
 }
 
-/** 背景网络的一个点：在一层球壳上（方位角、仰角、半径）缓慢漂移。 */
-type Node = { az: number; el: number; r: number; vAz: number; vEl: number };
+const MIN_EL = -0.12, MAX_EL = 0.55; // 漂移的仰角范围：地平线略下到画面上方
+const MIN_R = 34, MAX_R = 70;
 
-const LINK = 13; // 两点距离小于它就连线，越近线越亮
-const MIN_EL = 0.02, MAX_EL = 0.32; // 只在画面里看得到的那段天空（地平线往上一点）里漂
+/** 一个小碎片：几颗点连成的开放折线（偶尔带一个分叉），整体在天空里游走、自转，点各自轻微晃动，亮度慢慢呼吸。 */
+type Cluster = {
+  az: number; el: number; r: number;
+  vAz: number; vEl: number; vR: number;
+  spin: Vector3; rot: Vector3;
+  nodes: { base: Vector3; wobble: number; phase: number }[];
+  links: [number, number][];
+  pulse: number; phase: number;
+};
 
 /**
- * 背景里会动的"星座网络"：一群小圆点在远处慢慢漂，靠近的点之间连上细线，
- * 连起来就成了一段段不断变化的折线；再加十几个缓慢转动的小几何图案。全是白色、很淡，叠加混合。
+ * 背景里会动的小碎片：许多由 3~6 个小圆点连成的短折线（不封闭），大小不一，散在整个背景里各自无序游走；
+ * 再加一些更小的线条图案（开口的弧、折角、短十字、小三角）。全是白色、很淡，叠加混合。
  * 用一个类管理每帧的计算（React 组件里不直接改 hook 返回的对象）。
  */
-class PlexusSim {
+class DriftSim {
   readonly group = new Group();
-  private nodes: Node[];
+  private clusters: Cluster[] = [];
+  private rand = seeded(57);
   private pointPos: Float32Array;
+  private pointCol: Float32Array;
   private linePos: Float32Array;
   private lineCol: Float32Array;
   private points: Points;
   private lines: LineSegments;
-  private glyphs: { obj: LineSegments; az: number; el: number; r: number; vAz: number; spin: Vector3 }[] = [];
-  private tmpA = new Vector3();
-  private tmpB = new Vector3();
+  private glyphs: { obj: LineSegments; az: number; el: number; r: number; vAz: number; vEl: number; spin: Vector3 }[] = [];
+  private t = 0;
+  private center = new Vector3();
+  private p = new Vector3();
 
   constructor(count: number) {
-    const rand = seeded(41);
-    this.nodes = Array.from({ length: count }, () => ({
-      az: rand() * Math.PI * 2,
-      el: MIN_EL + rand() * (MAX_EL - MIN_EL),
-      r: 38 + rand() * 20,
-      vAz: (rand() - 0.5) * 0.012,
-      vEl: (rand() - 0.5) * 0.006,
-    }));
-    this.pointPos = new Float32Array(count * 3);
+    const rand = this.rand;
+    let nodeTotal = 0, linkTotal = 0;
+    for (let c = 0; c < count; c++) {
+      const n = 3 + Math.floor(rand() * 4);
+      const size = 1.2 + rand() * 3.2;
+      const nodes: Cluster["nodes"] = [];
+      // 折线：从原点出发，每一步换个方向走一小段
+      const cur = new Vector3();
+      for (let i = 0; i < n; i++) {
+        if (i > 0) cur.add(new Vector3(rand() - 0.5, rand() - 0.5, (rand() - 0.5) * 0.4).normalize().multiplyScalar(size * (0.5 + rand() * 0.6)));
+        nodes.push({ base: cur.clone(), wobble: 0.08 + rand() * 0.2, phase: rand() * Math.PI * 2 });
+      }
+      const links: [number, number][] = [];
+      for (let i = 0; i < n - 1; i++) links.push([i, i + 1]);
+      if (n >= 4 && rand() < 0.4) links.push([Math.floor(rand() * (n - 2)), n - 1 - Math.floor(rand() * 1)]); // 偶尔一个分叉
+      this.clusters.push({
+        az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R),
+        vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.01, vR: (rand() - 0.5) * 0.6,
+        spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.25), rot: new Vector3(rand() * 6, rand() * 6, rand() * 6),
+        nodes, links, pulse: 0.2 + rand() * 0.5, phase: rand() * Math.PI * 2,
+      });
+      nodeTotal += n; linkTotal += links.length;
+    }
+    this.pointPos = new Float32Array(nodeTotal * 3);
+    this.pointCol = new Float32Array(nodeTotal * 3);
+    this.linePos = new Float32Array(linkTotal * 6);
+    this.lineCol = new Float32Array(linkTotal * 6);
     const pg = new BufferGeometry();
     pg.setAttribute("position", new BufferAttribute(this.pointPos, 3));
-    this.points = new Points(pg, new PointsMaterial({ color: "#ffffff", size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
-    const maxSeg = count * 6;
-    this.linePos = new Float32Array(maxSeg * 6);
-    this.lineCol = new Float32Array(maxSeg * 6);
+    pg.setAttribute("color", new BufferAttribute(this.pointCol, 3));
+    this.points = new Points(pg, new PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }));
     const lg = new BufferGeometry();
     lg.setAttribute("position", new BufferAttribute(this.linePos, 3));
     lg.setAttribute("color", new BufferAttribute(this.lineCol, 3));
@@ -56,23 +82,27 @@ class PlexusSim {
     this.lines.raycast = () => null;
     this.group.add(this.lines, this.points);
 
-    // 小图案：三角、方块、六边形、十字、小圆，都是线框
-    const shapes = [3, 4, 6, 0, 24];
-    const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
-    for (let i = 0; i < 16; i++) {
-      const sides = shapes[i % shapes.length];
-      const size = 0.7 + rand() * 0.9;
+    // 更小的线条图案：开口的弧、折角、短十字、小三角
+    const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.28, blending: AdditiveBlending, depthWrite: false, fog: false });
+    for (let i = 0; i < 36; i++) {
+      const s = 0.25 + rand() * 0.45;
       const pts: number[] = [];
-      if (sides === 0) pts.push(-size, 0, 0, size, 0, 0, 0, -size, 0, 0, size, 0);
-      else for (let k = 0; k < sides; k++) {
-        const a0 = (k / sides) * Math.PI * 2, a1 = ((k + 1) / sides) * Math.PI * 2;
-        pts.push(Math.cos(a0) * size, Math.sin(a0) * size, 0, Math.cos(a1) * size, Math.sin(a1) * size, 0);
+      const kind = i % 4;
+      if (kind === 0) { // 开口的弧
+        const span = Math.PI * (0.6 + rand() * 0.9);
+        for (let k = 0; k < 10; k++) { const a0 = (k / 10) * span, a1 = ((k + 1) / 10) * span; pts.push(Math.cos(a0) * s, Math.sin(a0) * s, 0, Math.cos(a1) * s, Math.sin(a1) * s, 0); }
+      } else if (kind === 1) { // 折角
+        pts.push(-s, 0, 0, 0, 0, 0, 0, 0, 0, 0, s * 0.8, 0);
+      } else if (kind === 2) { // 短十字
+        pts.push(-s * 0.6, 0, 0, s * 0.6, 0, 0, 0, -s * 0.6, 0, 0, s * 0.6, 0);
+      } else { // 小三角
+        for (let k = 0; k < 3; k++) { const a0 = (k / 3) * Math.PI * 2 + Math.PI / 2, a1 = ((k + 1) / 3) * Math.PI * 2 + Math.PI / 2; pts.push(Math.cos(a0) * s, Math.sin(a0) * s, 0, Math.cos(a1) * s, Math.sin(a1) * s, 0); }
       }
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
       const obj = new LineSegments(g, glyphMat);
       obj.raycast = () => null;
-      this.glyphs.push({ obj, az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: 34 + rand() * 18, vAz: (rand() - 0.5) * 0.01, spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.6) });
+      this.glyphs.push({ obj, az: rand() * Math.PI * 2, el: MIN_EL + rand() * (MAX_EL - MIN_EL), r: MIN_R + rand() * (MAX_R - MIN_R) * 0.8, vAz: (rand() - 0.5) * 0.02, vEl: (rand() - 0.5) * 0.008, spin: new Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5) });
       this.group.add(obj);
     }
     this.step(0);
@@ -83,36 +113,43 @@ class PlexusSim {
   }
 
   step(dt: number) {
-    const n = this.nodes.length;
-    for (let i = 0; i < n; i++) {
-      const p = this.nodes[i];
-      p.az += p.vAz * dt;
-      p.el += p.vEl * dt;
-      if (p.el < MIN_EL || p.el > MAX_EL) { p.vEl = -p.vEl; p.el = Math.min(MAX_EL, Math.max(MIN_EL, p.el)); }
-      this.place(p.az, p.el, p.r, this.tmpA);
-      this.pointPos.set([this.tmpA.x, this.tmpA.y, this.tmpA.z], i * 3);
-    }
-    let seg = 0;
-    const max = this.linePos.length / 6;
-    for (let i = 0; i < n && seg < max; i++) {
-      for (let j = i + 1; j < n && seg < max; j++) {
-        const ax = this.pointPos[i * 3], ay = this.pointPos[i * 3 + 1], az = this.pointPos[i * 3 + 2];
-        const bx = this.pointPos[j * 3], by = this.pointPos[j * 3 + 1], bz = this.pointPos[j * 3 + 2];
-        const d = Math.hypot(ax - bx, ay - by, az - bz);
-        if (d > LINK) continue;
-        const k = (1 - d / LINK) * 0.45;
-        this.linePos.set([ax, ay, az, bx, by, bz], seg * 6);
-        this.lineCol.set([k, k, k, k, k, k], seg * 6);
-        seg++;
+    this.t += dt;
+    const rand = this.rand;
+    let pi = 0, li = 0;
+    for (const c of this.clusters) {
+      // 无序游走：速度每帧随机扰动一点，并慢慢回到小速度
+      c.vAz = (c.vAz + (rand() - 0.5) * 0.004 * dt) * (1 - 0.05 * dt);
+      c.vEl = (c.vEl + (rand() - 0.5) * 0.003 * dt) * (1 - 0.05 * dt);
+      c.vR = (c.vR + (rand() - 0.5) * 0.4 * dt) * (1 - 0.05 * dt);
+      c.az += c.vAz * dt;
+      c.el += c.vEl * dt;
+      c.r += c.vR * dt;
+      if (c.el < MIN_EL || c.el > MAX_EL) { c.vEl = -c.vEl; c.el = Math.min(MAX_EL, Math.max(MIN_EL, c.el)); }
+      if (c.r < MIN_R || c.r > MAX_R) { c.vR = -c.vR; c.r = Math.min(MAX_R, Math.max(MIN_R, c.r)); }
+      c.rot.addScaledVector(c.spin, dt);
+      this.place(c.az, c.el, c.r, this.center);
+      const glow = 0.28 + 0.22 * Math.sin(this.t * c.pulse + c.phase);
+      const start = pi;
+      for (const node of c.nodes) {
+        const w = Math.sin(this.t * 0.8 + node.phase) * node.wobble;
+        this.p.copy(node.base).addScalar(w).applyAxisAngle(AXIS_X, c.rot.x).applyAxisAngle(AXIS_Y, c.rot.y).add(this.center);
+        this.pointPos.set([this.p.x, this.p.y, this.p.z], pi * 3);
+        const b = glow * 1.6;
+        this.pointCol.set([b, b, b], pi * 3);
+        pi++;
+      }
+      for (const [a, b] of c.links) {
+        this.linePos.set(this.pointPos.subarray((start + a) * 3, (start + a) * 3 + 3), li * 6);
+        this.linePos.set(this.pointPos.subarray((start + b) * 3, (start + b) * 3 + 3), li * 6 + 3);
+        this.lineCol.set([glow, glow, glow, glow, glow, glow], li * 6);
+        li++;
       }
     }
-    const lg = this.lines.geometry;
-    lg.setDrawRange(0, seg * 2);
-    lg.getAttribute("position").needsUpdate = true;
-    lg.getAttribute("color").needsUpdate = true;
-    this.points.geometry.getAttribute("position").needsUpdate = true;
+    for (const attr of [this.points.geometry.getAttribute("position"), this.points.geometry.getAttribute("color"), this.lines.geometry.getAttribute("position"), this.lines.geometry.getAttribute("color")]) attr.needsUpdate = true;
     for (const g of this.glyphs) {
       g.az += g.vAz * dt;
+      g.el += g.vEl * dt;
+      if (g.el < MIN_EL || g.el > MAX_EL) g.vEl = -g.vEl;
       this.place(g.az, g.el, g.r, g.obj.position);
       g.obj.rotation.x += g.spin.x * dt;
       g.obj.rotation.y += g.spin.y * dt;
@@ -130,9 +167,14 @@ class PlexusSim {
   }
 }
 
-export function Plexus({ count = 110, reducedMotion }: { count?: number; reducedMotion: boolean }) {
-  const [sim] = useState(() => new PlexusSim(count));
+/** 整体的运动速度倍数（漂移、自转、晃动、明暗呼吸一起加快）。 */
+const SPEED = 2.2;
+const AXIS_X = new Vector3(1, 0, 0);
+const AXIS_Y = new Vector3(0, 1, 0);
+
+export function Plexus({ count = 50, reducedMotion }: { count?: number; reducedMotion: boolean }) {
+  const [sim] = useState(() => new DriftSim(count));
   useEffect(() => () => sim.dispose(), [sim]);
-  useFrame((_, dt) => { if (!reducedMotion) sim.step(Math.min(dt, 0.1)); });
+  useFrame((_, dt) => { if (!reducedMotion) sim.step(Math.min(dt, 0.1) * SPEED); });
   return <primitive object={sim.group} />;
 }
