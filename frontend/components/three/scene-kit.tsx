@@ -58,9 +58,9 @@ function starColor(rand: () => number): string {
 /** 一条银河：沿天空的正弦带，phase/tilt 决定走向，strength 决定亮度，core 是银心所在的位置（0..1）。 */
 type Band = { phase: number; center: number; amp: number; width: number; strength: number; core: number };
 const BANDS: Band[] = [
-  { phase: 0.6, center: 0.37, amp: 0.12, width: 170, strength: 1, core: 0.62 },
-  { phase: 2.4, center: 0.3, amp: 0.2, width: 110, strength: 0.45, core: 0.2 },
-  { phase: 4.1, center: 0.55, amp: 0.08, width: 80, strength: 0.28, core: 0.85 },
+  { phase: 0.6, center: 0.42, amp: 0.07, width: 110, strength: 1, core: 0.62 },
+  { phase: 2.4, center: 0.36, amp: 0.1, width: 70, strength: 0.4, core: 0.2 },
+  { phase: 4.1, center: 0.46, amp: 0.04, width: 55, strength: 0.25, core: 0.85 },
 ];
 
 /**
@@ -74,9 +74,13 @@ function skyTexture(): CanvasTexture {
   c.width = W; c.height = H;
   const g = c.getContext("2d")!;
   const base = g.createLinearGradient(0, 0, 0, H);
-  base.addColorStop(0, "#030304");
-  base.addColorStop(0.5, "#060607");
-  base.addColorStop(1, "#020202");
+  // 头顶深、往地平线渐亮（像太空里的晨昏线），下方再收暗：有纵深、不压抑
+  base.addColorStop(0, "#07090f");
+  base.addColorStop(0.28, "#0d111b");
+  base.addColorStop(0.44, "#1a2030");
+  base.addColorStop(0.5, "#252c3d");
+  base.addColorStop(0.56, "#161b28");
+  base.addColorStop(1, "#06070b");
   g.fillStyle = base;
   g.fillRect(0, 0, W, H);
   const rand = seeded(23);
@@ -92,10 +96,11 @@ function skyTexture(): CanvasTexture {
   g.globalCompositeOperation = "lighter";
   // 银河光雾 + 银河里极暗极密的星尘
   for (const b of BANDS) {
-    for (let i = 0; i < 1500 * b.strength; i++) {
+    for (let i = 0; i < 700 * b.strength; i++) {
       const u = rand();
       const core = Math.exp(-(((u - b.core) * 3.2) ** 2));
-      blob(u * W, bandY(b, u) + gauss() * b.width, 50 + rand() * 140, core > 0.55 ? "214,210,204" : "176,178,184", (0.007 + core * 0.013) * (0.6 + b.strength * 0.4));
+      const rgb = core > 0.6 ? "236,222,200" : core > 0.25 ? "205,208,216" : "176,190,214";
+      blob(u * W, bandY(b, u) + gauss() * b.width, 40 + rand() * 100, rgb, (0.009 + core * 0.022) * (0.5 + b.strength * 0.5));
     }
     for (let i = 0; i < 36000 * b.strength; i++) {
       const u = rand();
@@ -106,7 +111,7 @@ function skyTexture(): CanvasTexture {
   // 几片很淡的星云
   for (let k = 0; k < 6; k++) {
     const cx = rand() * W, cy = H * (0.1 + rand() * 0.6);
-    for (let i = 0; i < 40; i++) blob(cx + gauss() * 180, cy + gauss() * 100, 40 + rand() * 110, "190,190,196", 0.008);
+    for (let i = 0; i < 18; i++) blob(cx + gauss() * 160, cy + gauss() * 90, 40 + rand() * 90, k % 2 ? "180,196,222" : "214,200,206", 0.007);
   }
   // 远处的小星系：拉扁、转一个角度的光斑，中间一个亮核，有正面的也有侧着的
   for (let k = 0; k < 9; k++) {
@@ -134,7 +139,7 @@ function skyTexture(): CanvasTexture {
     for (let i = 0; i < 2000 * b.strength; i++) {
       const u = rand();
       const wiggle = Math.sin(u * 40 + b.phase) * 14 + Math.sin(u * 97) * 6;
-      blob(u * W, bandY(b, u) + wiggle + gauss() * 20 + 8, 6 + rand() * 20, "2,2,3", 0.12);
+      blob(u * W, bandY(b, u) + wiggle + gauss() * 14 + 6, 5 + rand() * 14, "8,10,16", 0.14);
     }
   }
   const t = new CanvasTexture(c);
@@ -178,7 +183,7 @@ export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }
   useEffect(() => () => { sky.dispose(); farStars.dispose(); nearStars.dispose(); }, [sky, farStars, nearStars]);
   useFrame((_, dt) => { if (far.current && !reducedMotion) far.current.rotation.y += dt * 0.003; });
   return <group raycast={() => null}>
-    <color attach="background" args={["#030304"]} />
+    <color attach="background" args={["#0b0e16"]} />
     <group ref={far}>
       <mesh rotation={[0.2, 0, 0.08]} renderOrder={-1} raycast={() => null}><sphereGeometry args={[160, 64, 32]} /><meshBasicMaterial map={sky} side={BackSide} fog={false} depthWrite={false} /></mesh>
       <points geometry={farStars} raycast={() => null}><pointsMaterial size={1.3} sizeAttenuation={false} vertexColors transparent depthWrite={false} fog={false} /></points>

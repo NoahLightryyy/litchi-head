@@ -2,44 +2,24 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
-import { AdditiveBlending, Color, EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, ShaderMaterial, type Group } from "three";
+import { EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, type Group } from "three";
 import type { LandmarkShape } from "@/lib/three/world";
 
-/** 黑白为主：外壳平时是柔和的浅灰，选中的那个变成更亮的纯白；颜色只留给点缀部件（见 soften）。 */
+/** 岛上细线、刻度、轨道这些装饰统一用的浅灰。 */
 export const HOLO_IDLE = "#c9ccd2";
-const HOLO_ACTIVE = "#ffffff";
 
-/**
- * 全息材质：正对镜头的面几乎透明，越靠轮廓越亮（菲涅尔边缘光），像投影出来的影像，
- * 不再是实心的塑料块。level 越大轮廓越亮。
- */
-function holoMaterial(color: string, level: number): ShaderMaterial {
-  return new ShaderMaterial({
-    uniforms: { uColor: { value: new Color(color) }, uLevel: { value: level } },
-    vertexShader: `varying vec3 vN; varying vec3 vV;
-      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uColor; uniform float uLevel; varying vec3 vN; varying vec3 vV;
-      void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(uColor * (0.6 + f * uLevel), 0.05 + f * 0.55 * uLevel); }`,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-  });
-}
-
-/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是全息投影：透明外壳 + 清晰的棱线。 */
+/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是颜色饱满的哑光材质。 */
 export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
   });
-  const tone = active ? HOLO_ACTIVE : HOLO_IDLE;
-  const level = active ? 1.25 : hovered ? 1.0 : 0.7;
-  const shell = useMemo(() => holoMaterial(tone, level), [tone, level]);
-  // 外壳和棱线保持黑白；只有内核、灯带这些点缀部件带一点自己的颜色（调柔和、降饱和），选中时更饱满
-  const accent = useMemo(() => soften(color, active ? 0.15 : 0.4), [color, active]);
-  const core = useMemo(() => holoMaterial(accent, active ? 2.0 : hovered ? 1.4 : 1.0), [accent, active, hovered]);
-  const edges = useMemo(() => new LineBasicMaterial({ color: tone, transparent: true, opacity: active ? 0.9 : hovered ? 0.6 : 0.3, depthWrite: false }), [tone, active, hovered]);
-  useEffect(() => () => { shell.dispose(); core.dispose(); edges.dispose(); }, [shell, core, edges]);
+  // 消光质感：颜色饱满，但表面是磨砂的（高粗糙度、无金属感、不发光），像哑光陶瓷。
+  // 点缀部件用稍亮的同色系区分层次；选中的那个微微提亮，并加一圈白色细棱线。
+  const body = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.15, 0.92), roughness: 0.92, metalness: 0, emissive: color, emissiveIntensity: active ? 0.12 : hovered ? 0.06 : 0 }), [color, active, hovered]);
+  const accent = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.05, 1.15), roughness: 0.85, metalness: 0, emissive: color, emissiveIntensity: active ? 0.25 : 0.1 }), [color, active]);
+  const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.55 : hovered ? 0.3 : 0.08, depthWrite: false }), [active, hovered]);
+  useEffect(() => () => { body.dispose(); accent.dispose(); edges.dispose(); }, [body, accent, edges]);
   // 给每个实体加上棱线（只画折角大于 25° 的边，球和圆环这类光滑面不会多出线）
   useEffect(() => {
     const root = spin.current;
@@ -55,9 +35,9 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
     });
     return () => added.forEach(line => { line.removeFromParent(); line.geometry.dispose(); });
   }, [shape, edges]);
-  const mat = <primitive object={shell} attach="material" />;
+  const mat = <primitive object={body} attach="material" />;
   const soft = mat;
-  const lit = <primitive object={core} attach="material" />;
+  const lit = <primitive object={accent} attach="material" />;
 
   return <group ref={spin} scale={active ? 1.25 : hovered ? 1.12 : 1}>
     {shape === "tower" && <>
@@ -116,11 +96,11 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
 }
 
 
-/** 把颜色调得高级一些：往中性灰拉一部分（降饱和），再提一点亮度。amount 越大越灰。 */
-function soften(hex: string, amount: number): string {
+/** 调整颜色的饱和度（sat）和明度（light），用来做哑光材质的主色和点缀色。 */
+function saturate(hex: string, sat: number, light: number): string {
   const v = parseInt(hex.slice(1), 16);
   const rgb = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-  const grey = (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11);
-  const out = rgb.map(c => Math.min(255, Math.round((c * (1 - amount) + grey * amount) * 1.05 + 8)));
+  const grey = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11;
+  const out = rgb.map(c => Math.max(0, Math.min(255, Math.round((grey + (c - grey) * sat) * light))));
   return `#${out.map(c => c.toString(16).padStart(2, "0")).join("")}`;
 }

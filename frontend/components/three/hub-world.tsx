@@ -29,7 +29,7 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     onPointerMove={e => drag.move(e.clientX)}
     onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
     onPointerLeave={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}>
-    <fog attach="fog" args={["#050506", 34, 90]} />
+    <fog attach="fog" args={["#121725", 36, 95]} />
     <SkyTurn spin={spin}>
       <DeepSpace reducedMotion={reducedMotion} />
     </SkyTurn>
