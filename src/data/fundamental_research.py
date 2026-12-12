@@ -159,7 +159,11 @@ def build_research(
         current = fact("lrb", key)
         if period.month == 3:
             return current
-        previous_end = {6: date(period.year, 3, 31), 9: date(period.year, 6, 30), 12: date(period.year, 9, 30)}
+        previous_end = {
+            6: date(period.year, 3, 31),
+            9: date(period.year, 6, 30),
+            12: date(period.year, 9, 30),
+        }
         previous = fact("lrb", key, previous_end[period.month])
         if current is None or previous is None:
             return None
@@ -199,7 +203,11 @@ def build_research(
             "%",
             "同报告期合并负债合计/资产总计",
         ),
-        "revenue_quarter": (quarter("BIZINCO"), "元", "单季营业收入：本期累计−同年上一季度累计；一季报直接使用"),
+        "revenue_quarter": (
+            quarter("BIZINCO"),
+            "元",
+            "单季营业收入：本期累计−同年上一季度累计；一季报直接使用",
+        ),
         "parent_profit_quarter": (
             quarter("PARENETP"),
             "元",

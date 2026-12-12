@@ -175,7 +175,8 @@ def search_policy_library(query: str) -> PolicyLibraryResult:
         documents=docs[:20],
         fetched_at=now,
         limitations=[
-            "来源：中国政府网国务院政策文件库检索，只含国务院及其部门文件，不含地方政策和征求意见稿。",
+            "来源：中国政府网国务院政策文件库检索，只含国务院及其部门文件，"
+            "不含地方政策和征求意见稿。",
             "按关键词匹配标题，匹配不等于和这只股票直接相关；以原文为准。",
             *(["部分关键词检索失败，结果可能不全。"] if failed and failed < len(terms) else []),
         ],
