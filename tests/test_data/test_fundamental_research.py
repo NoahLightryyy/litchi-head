@@ -142,3 +142,25 @@ def test_reject_invalid_reporting_dates(period, published):
     reports[period] = report
     with pytest.raises(ValueError):
         research.parse_statements(raw, "lrb", research.URL)
+
+
+def test_single_quarter_is_ytd_minus_previous_quarter():
+    # 夹具只有 2026 半年报、2025 年报和半年报：
+    # 缺同年一季报时单季必须是 None（附原因），不能拿累计冒充单季
+    gone = research.build_research("300199", tables(), [])
+    assert gone.metrics["parent_profit_quarter"].value is None
+    assert gone.metrics["parent_profit_quarter"].reason
+    data = tables()
+    half = data["lrb"][0]
+    assert half.report_date.isoformat() == "2026-06-30"
+    q1 = half.model_copy(deep=True)
+    q1.report_date = half.report_date.replace(month=3, day=31)
+    q1.amounts = {**half.amounts, "BIZINCO": 400.0, "PARENETP": 50.0}
+    data["lrb"].append(q1)
+    result = research.build_research("300199", data, [])
+    assert result.metrics["revenue_quarter"].value == pytest.approx(half.amounts["BIZINCO"] - 400.0)
+    profit = result.metrics["parent_profit_quarter"].value
+    assert profit == pytest.approx(half.amounts["PARENETP"] - 50.0)
+    only_q1 = {**tables(), "lrb": [q1]}
+    only = research.build_research("300199", only_q1, [])
+    assert only.metrics["parent_profit_quarter"].value == 50.0
