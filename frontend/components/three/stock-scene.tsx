@@ -5,7 +5,7 @@ import { CameraControls, Line } from "@react-three/drei";
 import type { Mesh } from "three";
 import { changeColor, directionColor } from "@/lib/three/world";
 import {
-  candleLayout, financeGrid, flowColumns, movingAverage, reportLabel, stationCamera, stations, yuan,
+  candleLayout, financeGrid, flowColumns, movingAverage, reportLabel, stationCamera, stationRadius, stations, yuan,
   type Bar, type Flow, type Report, type Station, type StationId, type Vec3,
 } from "@/lib/three/stock-world";
 import type { DebateTable } from "@/lib/three/scene-data";
@@ -15,6 +15,10 @@ import { Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor, StageF
 /** 每个展台的数据状态：读取中 / 失败 / 没数据 / 有数据。没数据和失败都要在展台上直接说出来。 */
 export type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "empty"; message: string } | { state: "ok"; data: T };
 export interface Quote { name: string; price: number; change_pct: number; /** 价格小数位：个股 2 位，ETF 3 位 */ digits?: number }
+/** 资料馆：各类资料的条数和最近几条标题（书架上一本书＝一条资料）。 */
+export interface Shelf { counts: { announcement: number; report: number; mention: number }; latest: { title: string; kind: "announcement" | "report" | "mention" }[] }
+/** 公司档案：有没有已保存的 AI 解读；有就显示公司名和一句生态位。 */
+export interface Dossier { ready: boolean; name: string; niche: string | null }
 /** 点中某根 K 线、某天资金或某栋楼时，在页面卡片里显示的内容。 */
 export interface Pick { title: string; lines: [string, string][] }
 /** 盘中战场：今天的分钟价格 + 昨收（日期对不上时为 null，不画昨收平面）。 */
@@ -23,6 +27,8 @@ export interface Battle { points: MinutePoint[]; ref: number | null; asOf: strin
 
 export interface StockSceneProps {
   quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
+  /** 资料馆、公司档案；ETF 这类不摆这两个展台的场景可以不给。 */
+  archive?: Load<Shelf>; dossier?: Load<Dossier>;
   focus: StationId | null; onFocus: (id: StationId | null) => void; onPick: (p: Pick | null) => void; reducedMotion: boolean;
   /** 资金水库摆最近多少天的柱子（默认 20）。 */
   flowDays?: number;
@@ -37,7 +43,7 @@ export function StockScene(props: StockSceneProps) {
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 16, 25], fov: 45 }}
     onPointerMissed={e => { if (!onCanvas(e)) return; onPick(null); onFocus(null); }}>
     <SpaceBackdrop reducedMotion={props.reducedMotion} />
-    <Ground />
+    <Ground radius={stationRadius(list.length)} />
     <Pedestal quote={props.quote} reducedMotion={props.reducedMotion} />
     {list.map(st => <StationBase key={st.id} station={st} active={focus === st.id} onFocus={onFocus}>
       {st.id === "kline" && <Gate load={props.bars}>{bars => <KlineMountain bars={bars} onPick={onPick} />}</Gate>}
@@ -46,6 +52,8 @@ export function StockScene(props: StockSceneProps) {
       {st.id === "debate" && <Gate load={props.debate}>{table => <MiniTable table={table} />}</Gate>}
       {st.id === "battle" && <Gate load={props.battle}>{b => <Battlefield battle={b} onPick={onPick} reducedMotion={props.reducedMotion} />}</Gate>}
       {st.id === "trust" && <Gate load={props.trust}>{t => <TrustArena reports={t} onPick={onPick} />}</Gate>}
+      {st.id === "archive" && props.archive && <Gate load={props.archive}>{shelf => <Archive shelf={shelf} />}</Gate>}
+      {st.id === "company" && props.dossier && <Gate load={props.dossier}>{d => <DossierChain dossier={d} reducedMotion={props.reducedMotion} />}</Gate>}
     </StationBase>)}
     <Rig focus={focus} list={list} reducedMotion={props.reducedMotion} />
   </Canvas>;
@@ -62,10 +70,10 @@ function Rig({ focus, list, reducedMotion }: { focus: StationId | null; list: St
   return <CameraControls ref={ref} minDistance={4} maxDistance={38} maxPolarAngle={Math.PI / 2.1} />;
 }
 
-function Ground() {
+function Ground({ radius }: { radius: number }) {
   return <>
-    <StageFloor radius={15.5} color="#0d111a" y={-0.05} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[8.93, 9.07, 128]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.18} /></mesh>
+    <StageFloor radius={Math.max(15.5, radius + 5)} color="#0d111a" y={-0.05} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[radius - 0.07, radius + 0.07, 128]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.18} /></mesh>
   </>;
 }
 
@@ -274,5 +282,72 @@ function TrustArena({ reports, onPick }: { reports: TrustLike[]; onPick: (p: Pic
         <div className="whitespace-nowrap text-center text-[11px] leading-tight text-white"><p className="text-white/80">{p.report.agent_name}</p><p style={{ color: p.color }}>{(p.report.win_rate * 100).toFixed(0)}%</p></div>
       </Html>
     </group>)}
+  </group>;
+}
+
+/** 资料馆：三排书架（公告金色、新闻蓝色、提及紫色），一本书一条资料，最多摆 24 本；书架上方飘着最近的标题。 */
+const SHELF_COLORS = { announcement: "#f6c945", report: "#7aa2f7", mention: "#b49cf0" } as const;
+const SHELF_LABELS = { announcement: "公告", report: "新闻", mention: "提及" } as const;
+function Archive({ shelf }: { shelf: Shelf }) {
+  const kinds = ["announcement", "report", "mention"] as const;
+  return <group>
+    {kinds.map((k, col) => {
+      const x = (col - 1) * 2.1;
+      const n = shelf.counts[k];
+      const books = Math.min(n, 24);
+      return <group key={k} position={[x, 0, 0]}>
+        {/* 书架骨架：两块侧板 + 四层隔板 */}
+        {[-0.85, 0.85].map(sx => <mesh key={sx} position={[sx, 1.3, 0]}><boxGeometry args={[0.06, 2.6, 0.6]} /><meshStandardMaterial color="#2a3248" metalness={0.6} roughness={0.35} /></mesh>)}
+        {[0.12, 0.75, 1.38, 2.01, 2.6].map(y => <mesh key={y} position={[0, y, 0]}><boxGeometry args={[1.76, 0.05, 0.6]} /><meshStandardMaterial color="#2a3248" metalness={0.6} roughness={0.35} /></mesh>)}
+        {Array.from({ length: books }, (_, i) => {
+          const row = Math.floor(i / 6), slot = i % 6;
+          const h = 0.42 + ((i * 37) % 9) * 0.017;
+          return <mesh key={i} position={[-0.68 + slot * 0.27, 0.15 + row * 0.63 + h / 2, 0.02]} rotation={[0, 0, ((i * 13) % 5 - 2) * 0.02]}>
+            <boxGeometry args={[0.2, h, 0.42]} />
+            <meshStandardMaterial color={SHELF_COLORS[k]} emissive={SHELF_COLORS[k]} emissiveIntensity={i < 2 ? 1.6 : 0.35} toneMapped={i >= 2} roughness={0.5} />
+          </mesh>;
+        })}
+        <Html position={[0, 3, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
+          <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color: SHELF_COLORS[k] }}>{SHELF_LABELS[k]} {n} 条{n > 24 ? "（摆了 24 本）" : ""}</div>
+        </Html>
+      </group>;
+    })}
+    {shelf.latest.length > 0 && <Html position={[0, 3.75, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="w-[260px] space-y-0.5 rounded-lg bg-black/60 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur">
+        {shelf.latest.map((n, i) => <p key={i} className="truncate"><span style={{ color: SHELF_COLORS[n.kind] }}>■ </span>{n.title}</p>)}
+      </div>
+    </Html>}
+  </group>;
+}
+
+/** 公司档案：上游 → 本公司 → 下游三颗光球连成一条链，光点沿链流动；还没生成解读时是暗的线框。 */
+function DossierChain({ dossier, reducedMotion }: { dossier: Dossier; reducedMotion: boolean }) {
+  const runner = useRef<Mesh>(null);
+  const core = useRef<Mesh>(null);
+  const lit = dossier.ready;
+  useFrame(({ clock }, dt) => {
+    if (reducedMotion) return;
+    if (core.current) core.current.rotation.y += dt * 0.6;
+    if (runner.current && lit) { const t = (clock.elapsedTime * 0.35) % 1; runner.current.position.set(-2.4 + t * 4.8, 1.6, 0); }
+  });
+  const nodes: [number, string, number][] = [[-2.4, "上游", 0.32], [0, dossier.name, 0.6], [2.4, "下游", 0.32]];
+  return <group>
+    <Line points={[[-2.4, 1.6, 0], [2.4, 1.6, 0]]} color={lit ? "#7aa2f7" : "#3a4560"} lineWidth={2} dashed={!lit} dashSize={0.2} gapSize={0.15} />
+    {nodes.map(([x, label, r], i) => <group key={i} position={[x, 1.6, 0]}>
+      <mesh ref={i === 1 ? core : undefined}>
+        {i === 1 ? <octahedronGeometry args={[r]} /> : <sphereGeometry args={[r, 24, 24]} />}
+        <meshStandardMaterial color={lit ? "#9fb7ff" : "#3a4560"} emissive={lit ? "#7aa2f7" : "#000000"} emissiveIntensity={lit ? (i === 1 ? 2.2 : 1.2) : 0} wireframe={!lit} toneMapped={!lit} />
+      </mesh>
+      <mesh position={[0, -0.8, 0]}><cylinderGeometry args={[0.03, 0.03, 1.6, 6]} /><meshBasicMaterial color="#7aa2f7" transparent opacity={lit ? 0.35 : 0.12} /></mesh>
+      <Html position={[0, r + 0.45, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
+        <div className={`whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px] ${lit ? "text-white/90" : "text-white/50"}`}>{label}</div>
+      </Html>
+    </group>)}
+    {lit && <mesh ref={runner} position={[-2.4, 1.6, 0]}><sphereGeometry args={[0.08, 12, 12]} /><meshBasicMaterial color="#ffffff" toneMapped={false} /></mesh>}
+    <Html position={[0, 3.25, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
+      <div className="w-[240px] rounded-lg bg-black/60 px-2.5 py-1.5 text-center text-[11px] text-white/80 backdrop-blur">
+        {lit ? <span className="line-clamp-2">{dossier.niche ?? "已有 AI 解读，点展台查看"}</span> : "还没有公司解读：点展台，在右边卡片里一键生成"}
+      </div>
+    </Html>
   </group>;
 }

@@ -6,10 +6,18 @@ import { DOWN, FLAT, UP } from "./world.ts";
 
 export type Vec3 = [number, number, number];
 
-/** 六个展台围着中央报价台排成六边形：前 K 线山脉，顺时针是盘中战场、财务城市、大师圆桌（后）、信任擂台、资金水库。 */
-export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow";
+/**
+ * 展台围着中央报价台排一圈：K 线山脉、盘中战场、财务城市、大师圆桌、信任擂台、资金水库，
+ * 再加上从二维个股页搬过来的资料馆（新闻、公告）和公司档案（业务、竞争、风险）。
+ */
+export type StationId = "kline" | "battle" | "finance" | "debate" | "trust" | "flow" | "archive" | "company";
 export interface Station { id: StationId; label: string; hint: string; position: Vec3 }
 export const STATION_RADIUS = 9;
+/** 展台台面半径 3.6：相邻两个圆心至少隔 7.6，展台多了就把圈放大，免得台面叠在一起。 */
+export function stationRadius(count: number): number {
+  if (count <= 6) return STATION_RADIUS;
+  return round3(Math.max(STATION_RADIUS, 3.8 / Math.sin(Math.PI / count)));
+}
 /** ids 给了就只摆这几个展台（比如 ETF 只有 K 线和圆桌），按给的顺序均匀排一圈。 */
 export function stations(ids?: StationId[]): Station[] {
   const all: [StationId, string, string][] = [
@@ -19,11 +27,14 @@ export function stations(ids?: StationId[]): Station[] {
     ["debate", "大师圆桌", "AI 分析师们怎么看这只股票"],
     ["trust", "信任擂台", "每位分析师过去说得准不准（全部股票的整体战绩）"],
     ["flow", "资金水库", "主力资金每天流进流出多少"],
+    ["archive", "资料馆", "公司新闻、官方公告和提及这只股票的报道，每条带出处和日期"],
+    ["company", "公司档案", "做什么业务、在产业链哪一环、优势和竞争压力、要盯的风险（AI 整理，附出处）"],
   ];
   const list = ids ? ids.map(id => all.find(x => x[0] === id)!).filter(Boolean) : all;
+  const radius = stationRadius(list.length);
   return list.map(([id, label, hint], i) => {
     const a = (i / list.length) * Math.PI * 2;
-    return { id, label, hint, position: [round3(Math.sin(a) * STATION_RADIUS), 0, round3(Math.cos(a) * STATION_RADIUS)] as Vec3 };
+    return { id, label, hint, position: [round3(Math.sin(a) * radius), 0, round3(Math.cos(a) * radius)] as Vec3 };
   });
 }
 const round3 = (v: number) => Math.round(v * 1000) / 1000;

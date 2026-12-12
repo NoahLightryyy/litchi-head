@@ -7,10 +7,15 @@ const bar = (date: string, open: number, close: number, high = Math.max(open, cl
 
 const f = (date: string, v: number) => ({ date, main_net_inflow: v, retail_net_inflow: 0, institutional_net_inflow: 0 });
 
-test("展台：六个，围在中央四周，相机在展台外侧", () => {
+test("展台：八个，围在中央四周、台面不重叠，相机在展台外侧", () => {
   const list = s.stations();
-  assert.deepEqual(list.map(x => x.id), ["kline", "battle", "finance", "debate", "trust", "flow"]);
-  for (const st of list) assert.ok(Math.abs(Math.hypot(st.position[0], st.position[2]) - s.STATION_RADIUS) < 0.01);
+  assert.deepEqual(list.map(x => x.id), ["kline", "battle", "finance", "debate", "trust", "flow", "archive", "company"]);
+  const r = s.stationRadius(list.length);
+  assert.ok(r > s.STATION_RADIUS, "展台多了圈要放大");
+  for (const st of list) assert.ok(Math.abs(Math.hypot(st.position[0], st.position[2]) - r) < 0.01);
+  const gap = Math.hypot(list[0].position[0] - list[1].position[0], list[0].position[2] - list[1].position[2]);
+  assert.ok(gap >= 7.6 - 0.01, `相邻展台圆心距 ${gap}`);
+  assert.equal(s.stationRadius(6), s.STATION_RADIUS);
   const cam = s.stationCamera([0, 0, 8]);
   assert.ok(cam[2] > 8 && cam[1] > 0);
 });

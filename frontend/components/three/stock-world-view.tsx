@@ -14,7 +14,8 @@ import { readDebate, readDebateRecords, type DebateTable } from "@/lib/three/sce
 import { flowColumns, reportLabel, stations, yuan, type StationId } from "@/lib/three/stock-world";
 import { directionColor, directionLabel } from "@/lib/three/world";
 import { Glass, SceneMessage } from "./scene-kit";
-import type { Battle, Load, Pick } from "./stock-scene";
+import type { Battle, Dossier, Load, Pick, Shelf } from "./stock-scene";
+import { CompanyCard, NewsCard, useCompanyResearch, useNewsDisplay, WatchToggle } from "./stock-research-cards";
 
 const StockScene = dynamic(() => import("./stock-scene").then(m => m.StockScene), {
   ssr: false, loading: () => <SceneMessage title="正在搭展台…" />,
@@ -35,6 +36,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   const [focus, setFocus] = useState<StationId | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [flowDays, setFlowDays] = useState(20);
+  const [newsDays, setNewsDays] = useState(30);
   const quoteQ = useStockQuote(code);
   const barsQ = useRawDaily(code, 120);
   const flowQ = useCapitalFlow(code);
@@ -73,11 +75,22 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
     error: intradayMissing ? new Error("当日和最近交易日的分时都暂未取得") : battleQ.error,
   }, d => d.points.length === 0, "还没有分时数据", "分时读取失败");
   const trust = toLoad<TrustLike[]>(trustQ, d => d.length === 0, "暂无信任度数据（每位分析师至少要有 5 次辩论记录）", "信任度读取失败");
+  // 资料馆、公司档案：和卡片共用同一份查询，场景里的书架和光链直接反映卡片里的内容
+  const newsQ = useNewsDisplay(code, newsDays);
+  const archive = toLoad<Shelf>({ ...newsQ, data: newsQ.data ? {
+    counts: { announcement: newsQ.data.items.filter(n => n.kind === "announcement").length, report: newsQ.data.items.filter(n => n.kind === "report").length, mention: newsQ.data.items.filter(n => n.kind === "mention").length },
+    latest: newsQ.data.items.slice(0, 3).map(n => ({ title: n.title, kind: n.kind })),
+  } : undefined }, d => d.counts.announcement + d.counts.report + d.counts.mention === 0, `近 ${newsDays} 天没检索到新闻或公告`, "资料检索失败");
+  const { saved: companyQ } = useCompanyResearch(code);
+  const dossier = toLoad<Dossier>({ ...companyQ, data: companyQ.isSuccess ? {
+    ready: !!companyQ.data, name: companyQ.data?.company_name ?? (quote.state === "ok" ? quote.data.name : code), niche: companyQ.data?.interpretation.niche.text ?? null,
+  } : undefined }, () => false, "", "公司档案读取失败");
   const station = stations().find(s => s.id === focus);
+  const wide = focus === "archive" || focus === "company";
 
   return <div className="absolute inset-0">
     <StockScene quote={quote.state === "ok" ? { state: "ok", data: { name: quote.data.name, price: quote.data.price, change_pct: quote.data.change_pct } } : quote}
-      bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust}
+      bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} archive={archive} dossier={dossier}
       flowDays={flowDays} focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} />
 
     <Glass className="absolute left-4 top-20 z-10 w-72">
@@ -87,16 +100,19 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
       <div className="mt-3 grid grid-cols-2 gap-1 text-xs">
         {stations().map(s => <button key={s.id} onClick={() => { setFocus(s.id); setPick(null); }} className={`rounded px-2 py-1 text-left ${focus === s.id ? "bg-white/20 text-white" : "bg-white/5 text-white/75 hover:bg-white/10"}`}>{s.label}</button>)}
       </div>
+      {quote.state === "ok" && <WatchToggle code={code} name={quote.data.name} />}
       {focus && <button onClick={() => { setFocus(null); setPick(null); }} className="mt-2 text-xs text-white/60 underline">回到全景</button>}
     </Glass>
 
-    {station && <Glass className="absolute right-4 top-20 z-10 w-80 max-h-[calc(100%-6rem)] overflow-y-auto">
+    {station && <Glass className={`absolute right-4 top-20 z-10 max-h-[calc(100%-6rem)] overflow-y-auto ${wide ? "w-[26rem] max-w-[calc(100vw-2rem)]" : "w-80"}`}>
       <div className="flex items-start justify-between gap-2">
         <div><p className="text-base font-semibold text-white">{pick ? pick.title : station.label}</p>{!pick && <p className="text-xs text-white/55">{station.hint}</p>}</div>
         {pick && <button onClick={() => setPick(null)} aria-label="返回" className="text-white/60 hover:text-white">✕</button>}
       </div>
       {pick
         ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
+        : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
+        : station.id === "company" ? <CompanyCard code={code} />
         : <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
       {!pick && station.id === "kline" && <Link href={`/3d/kline?code=${code}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link>}
       <p className="mt-3 text-[11px] text-white/40">3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。</p>
