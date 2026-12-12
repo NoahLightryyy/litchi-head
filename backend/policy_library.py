@@ -145,7 +145,8 @@ def search_policy_library(query: str) -> PolicyLibraryResult:
     failed = 0
     for term in terms:
         try:
-            found = _search_term(term, "title") or _search_term(term, "")
+            # 只匹配标题：全文匹配实测会带出大量无关文件（例如「半导体」命中烟花爆竹监管）
+            found = _search_term(term, "title")
         except Exception:
             logger.exception("gov.cn policy library search failed: term=%s", term)
             failed += 1
@@ -175,7 +176,7 @@ def search_policy_library(query: str) -> PolicyLibraryResult:
         fetched_at=now,
         limitations=[
             "来源：中国政府网国务院政策文件库检索，只含国务院及其部门文件，不含地方政策和征求意见稿。",
-            "按关键词匹配标题（标题没有时再匹配全文），匹配不等于和这只股票直接相关；以原文为准。",
+            "按关键词匹配标题，匹配不等于和这只股票直接相关；以原文为准。",
             *(["部分关键词检索失败，结果可能不全。"] if failed and failed < len(terms) else []),
         ],
     )
