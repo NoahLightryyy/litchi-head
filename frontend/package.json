@@ -10,7 +10,7 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --require ./tests/i18n-shim.cjs --test tests/*.test.mts",
-    "test:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-test-coverage --test-coverage-include=lib/backend-health.ts --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80 --test tests/*.test.mts",
+    "test:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-test-coverage --test-coverage-include=lib/backend-health.ts --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80 --require ./tests/i18n-shim.cjs --test tests/*.test.mts",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
