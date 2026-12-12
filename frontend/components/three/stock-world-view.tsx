@@ -16,7 +16,7 @@ import { directionColor, directionLabel } from "@/lib/three/world";
 import { Glass, SceneMessage } from "./scene-kit";
 import type { Battle, Dossier, Load, Pick, Shelf, Tablet } from "./stock-scene";
 import { PolicyCard, useRelatedResearch } from "./policy-cards";
-import { CompanyCard, DebateRunner, NewsCard, useCompanyResearch, useNewsDisplay, WatchToggle } from "./stock-research-cards";
+import { CompanyCard, DebateRunner, FinanceStatements, NewsCard, useCompanyResearch, useNewsDisplay, WatchToggle } from "./stock-research-cards";
 
 const StockScene = dynamic(() => import("./stock-scene").then(m => m.StockScene), {
   ssr: false, loading: () => <SceneMessage title="正在搭展台…" />,
@@ -122,6 +122,9 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
         : station.id === "archive" ? <NewsCard code={code} days={newsDays} onDays={setNewsDays} />
         : station.id === "company" ? <CompanyCard code={code} />
         : station.id === "policy" ? <PolicyCard subject={{ kind: "stock", code, name: stockName }} q={policyQ} onQuery={setPolicyQ} />
+        : station.id === "finance" ? <>
+          <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />
+          <FinanceStatements code={code} /></>
         : station.id === "debate" ? <>
           <DebateRunner code={code} name={quote.state === "ok" ? quote.data.name : code} />
           <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} /></>

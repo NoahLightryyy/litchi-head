@@ -17,6 +17,7 @@ import { debateInstrumentMatches, debateRequest } from "@/lib/debate-instrument"
 import { debateErrorMessage } from "@/lib/debate-error";
 import { DEBATE_FAILURE_MESSAGE, DEBATE_TIMEOUT_MESSAGE } from "@/lib/debate-session";
 import { selectDebateView } from "@/lib/debate-history";
+import { FUNDAMENTAL_ROWS, checkedResearch, displayMetric, publicationDate } from "@/lib/sector-fundamentals";
 
 export const NEWS_LABELS: Record<NewsKind, string> = { report: "相关新闻", announcement: "公司公告", mention: "提及该股" };
 export const NEWS_COLORS: Record<NewsKind, string> = { report: "#7aa2f7", announcement: "#f6c945", mention: "#b49cf0" };
@@ -255,5 +256,30 @@ export function DebateRunner({ code, name, kind = "stock" }: { code: string; nam
           : r.status === "failed" ? <span className="truncate text-[#ffb4ae]">{r.error || "分析未完成"}</span> : <span className="text-white/45">完成后可看</span>}
       </li>)}</ul>}
     </div>}
+  </div>;
+}
+
+/**
+ * 财务城市的「合并报表金额」：营业收入、归母净利润（本年累计和 TTM）、同比、经营现金流，来自新浪合并报表（现有接口）。
+ * 和板块页的基本面对比共用缓存键。PE/PB/PS 按接口给的原因如实说明，不自己估算。
+ */
+export function FinanceStatements({ code }: { code: string }) {
+  const q = useQuery({ queryKey: ["sector-research", code, "statements-v1"], retry: false, staleTime: 60000,
+    queryFn: async ({ signal }) => checkedResearch(await api.getRaw(`/stocks/${code}/fundamental-research`, undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }), code) });
+  const d = q.data;
+  return <div className="mt-3 space-y-1.5 border-t border-white/10 pt-3 text-xs">
+    <p className="font-medium text-white">合并报表金额 <span className="font-normal text-white/45">新浪 · 单一来源</span></p>
+    {q.isPending && <p role="status" className="text-white/60">正在读取合并利润表…</p>}
+    {q.isError && <p role="alert" className="text-[#ffb4ae]">合并报表读取失败。<button className="underline" onClick={() => void q.refetch()}>重试</button></p>}
+    {d && d.status === "unavailable" && <p className="text-white/60">{d.warnings.join("；") || "暂未取得合并报表"}</p>}
+    {d && d.status !== "unavailable" && <>
+      <p className="text-white/50">报告期 {d.report_date} · 公告日 {publicationDate(d)}（金额为本年累计，TTM＝最近四个季度）</p>
+      <dl className="space-y-0.5">{FUNDAMENTAL_ROWS.map(({ key, label }) => { const m = d.metrics[key]; return <div key={key} className="flex justify-between gap-3" title={m?.basis}>
+        <dt className="text-white/55">{label.replace(/^[^·]+· /, "")}</dt>
+        <dd className={`text-right ${m?.value == null ? "text-white/40" : "text-white"}`}>{m?.value == null ? (m?.reason ? "暂不计算" : "—") : displayMetric(m)}</dd>
+      </div>; })}</dl>
+      {(["pe", "pb", "ps"] as const).some(k => d.metrics[k]?.value == null) && <p className="text-[11px] text-white/45">PE / PB / PS：{d.metrics.pe?.reason ?? "暂不计算"}</p>}
+      {d.warnings.map(w => <p key={w} className="text-[11px] text-white/45">{w}</p>)}
+    </>}
   </div>;
 }
