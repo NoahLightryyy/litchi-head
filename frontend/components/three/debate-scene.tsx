@@ -5,7 +5,7 @@ import { Line, OrbitControls } from "@react-three/drei";
 import type { Group, Mesh } from "three";
 import { directionColor, directionLabel, excerpt, gaugeArc, pillarHeight, seatPositions } from "@/lib/three/world";
 import type { DebateTable } from "@/lib/three/scene-data";
-import { Html, SpaceBackdrop, onCanvas, usePointerCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, usePointerCursor, StageFloor } from "./scene-kit";
 
 /** 大师圆桌：每位分析师坐一个位置，按顺序轮流亮起"发言"；身上的光代表他的方向，桌子中央是表决结果。 */
 export function DebateScene({ table, selected, onSelect, reducedMotion }: { table: DebateTable; selected: number | null; onSelect: (i: number | null) => void; reducedMotion: boolean }) {
@@ -34,7 +34,7 @@ export function DebateScene({ table, selected, onSelect, reducedMotion }: { tabl
 
 function Floor() {
   return <>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[7, 64]} /><meshStandardMaterial color="#10141d" roughness={0.9} /></mesh>
+    <StageFloor radius={7} color="#10141d" rim="#f6ad55" y={0} receiveShadow />
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}><ringGeometry args={[4.6, 4.7, 96]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.3} /></mesh>
   </>;
 }

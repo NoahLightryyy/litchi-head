@@ -5,7 +5,7 @@ import { OrbitControls } from "@react-three/drei";
 import type { Group, Mesh } from "three";
 import { corridor, radarSpots, sectorCity, tideColumns, type FlowSector, type RetroLike } from "@/lib/three/more-scenes";
 import { DOWN, UP } from "@/lib/three/world";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, useHoverCursor, StageFloor } from "./scene-kit";
 
 /** 一根可悬停、可点的发光柱，名字挂在顶上。几个场景共用。 */
 function Column({ at, h, color, label, sub, selected, onClick, width = 0.45 }: { at: [number, number]; h: number; color: string; label: string; sub?: string; selected: boolean; onClick: () => void; width?: number }) {
@@ -31,7 +31,7 @@ export function RadarScene({ items, selected, onSelect, reducedMotion }: { items
   const spots = useMemo(() => radarSpots(items.map(i => i.value)), [items]);
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 10, 14], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><circleGeometry args={[9, 96]} /><meshStandardMaterial color="#0b1a16" roughness={0.9} /></mesh>
+    <StageFloor radius={9} color="#0b1a16" rim="#4fd1c5" />
     {[2.5, 5, 7.5].map(r => <mesh key={r} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[r - 0.03, r + 0.03, 128]} /><meshBasicMaterial color="#4fd1c5" transparent opacity={0.25} /></mesh>)}
     <Sweep reducedMotion={reducedMotion} />
     {items.map((it, i) => <Column key={it.code} at={[spots[i].x, spots[i].z]} h={spots[i].h} color={it.value > 0 ? UP : it.value < 0 ? DOWN : "#8b949e"} label={it.name} sub={`${it.value > 0 ? "+" : ""}${it.value.toFixed(2)}%`} selected={selected === it.code} onClick={() => onSelect(it.code)} width={0.35} />)}
@@ -100,7 +100,7 @@ function Slab({ x, z, h, color, text, selected, onClick }: { x: number; z: numbe
 export function ConsoleScene({ watchCount, holdingCount, reducedMotion }: { watchCount: number; holdingCount: number; reducedMotion: boolean }) {
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 5, 10], fov: 45 }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><circleGeometry args={[6, 64]} /><meshStandardMaterial color="#141924" roughness={0.9} /></mesh>
+    <StageFloor radius={6} color="#141924" rim="#cbd5e0" />
     <mesh position={[0, 0.5, 0]}><cylinderGeometry args={[1.4, 1.8, 1, 32]} /><meshStandardMaterial color="#232a3a" metalness={0.6} roughness={0.35} /></mesh>
     <CrystalRing watchCount={watchCount} holdingCount={holdingCount} reducedMotion={reducedMotion} />
     <OrbitControls enablePan={false} minDistance={5} maxDistance={18} maxPolarAngle={Math.PI / 2.1} autoRotate={!reducedMotion} autoRotateSpeed={0.3} />

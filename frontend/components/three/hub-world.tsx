@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CanvasTexture, DoubleSide, SRGBColorSpace, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial } from "three";
-import { CameraControls, Sparkles } from "@react-three/drei";
-import { DeepSpace, Html } from "./scene-kit";
+import { CameraControls, Grid, Sparkles } from "@react-three/drei";
+import { DeepSpace, Html, SceneFX } from "./scene-kit";
 import { BAND_LIFT, BAND_TILT, CAMERA_DISTANCE, CAMERA_HEIGHT, cameraFor, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
 import { LandmarkModel } from "./landmark-model";
 
@@ -24,6 +24,7 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     <Island reducedMotion={reducedMotion} />
     {list.map(l => <LandmarkSpot key={l.route} landmark={l} active={l.route === active.route} current={l.route === currentRoute} onSelect={() => onSelect(l.route)} />)}
     <CameraRig target={active} reducedMotion={reducedMotion} />
+    <SceneFX />
   </Canvas>;
 }
 
@@ -32,6 +33,9 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
     <mesh position={[0, -0.6, 0]} receiveShadow><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 1.5, 1.2, 64]} /><meshStandardMaterial color="#141a26" roughness={0.9} /></mesh>
     <mesh position={[0, -2.4, 0]}><coneGeometry args={[WORLD_RADIUS + 1.4, 3.6, 64]} /><meshStandardMaterial color="#0c1018" roughness={1} /></mesh>
     <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[WORLD_RADIUS - 0.4, WORLD_RADIUS + 0.4, 96]} /><meshBasicMaterial color="#e8a33d" transparent opacity={0.06} /></mesh>
+    {/* 岛面：一张从中心往外渐隐的细网格，边上一圈发光的金边，岛就不再是一块平的黑饼。 */}
+    <Grid position={[0, 0.015, 0]} args={[(WORLD_RADIUS + 3) * 2, (WORLD_RADIUS + 3) * 2]} cellSize={0.6} cellThickness={0.6} cellColor="#2a3550" sectionSize={3} sectionThickness={1} sectionColor="#6b5428" fadeDistance={WORLD_RADIUS + 2.6} fadeStrength={2.2} fadeFrom={0} />
+    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.06, 8, 160]} /><meshStandardMaterial color="#e8a33d" emissive="#e8a33d" emissiveIntensity={2.4} toneMapped={false} /></mesh>
     <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} color="#e8a33d" speed={0.05} beads={36} opacity={0.55} reducedMotion={reducedMotion} />
     <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} color="#7aa2ff" speed={0.03} beads={28} opacity={0.22} reducedMotion={reducedMotion} />
     <CoreOrb reducedMotion={reducedMotion} />

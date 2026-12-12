@@ -6,7 +6,7 @@ import type { Mesh } from "three";
 import type { Holding } from "@/lib/portfolio";
 import { vaultLayout } from "@/lib/three/more-scenes";
 import { DOWN, FLAT, UP } from "@/lib/three/world";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, useHoverCursor, StageFloor } from "./scene-kit";
 
 /**
  * 持仓金库：每笔持仓是一摞金条，越高占比越大；同一自填行业挨在一起、同一颜色。
@@ -16,7 +16,7 @@ export function VaultScene({ holdings, selected, onSelect, reducedMotion }: { ho
   const v = useMemo(() => vaultLayout(holdings), [holdings]);
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 9, 14], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><circleGeometry args={[7.5, 96]} /><meshStandardMaterial color="#141822" metalness={0.4} roughness={0.7} /></mesh>
+    <StageFloor radius={7.5} color="#141822" rim="#fc8181" />
     <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[4.5, 4.7, 128]} /><meshBasicMaterial color="#f6c945" transparent opacity={0.15} /></mesh>
     <Door reducedMotion={reducedMotion} />
     {v.items.map(it => <Stack key={it.holding.id} item={it} selected={selected === it.holding.id} onSelect={onSelect} />)}

@@ -10,7 +10,7 @@ import {
 } from "@/lib/three/stock-world";
 import type { DebateTable } from "@/lib/three/scene-data";
 import { biasText, minuteRibbon, trustPodiums, type MinutePoint, type TrustLike } from "@/lib/three/more-scenes";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, useHoverCursor, usePointerCursor, StageFloor } from "./scene-kit";
 
 /** 每个展台的数据状态：读取中 / 失败 / 没数据 / 有数据。没数据和失败都要在展台上直接说出来。 */
 export type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "empty"; message: string } | { state: "ok"; data: T };
@@ -61,7 +61,7 @@ function Rig({ focus, list, reducedMotion }: { focus: StationId | null; list: St
 
 function Ground() {
   return <>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}><circleGeometry args={[15.5, 96]} /><meshStandardMaterial color="#0d111a" roughness={0.95} /></mesh>
+    <StageFloor radius={15.5} color="#0d111a" y={-0.05} />
     <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[8.93, 9.07, 128]} /><meshBasicMaterial color="#f6ad55" transparent opacity={0.18} /></mesh>
   </>;
 }

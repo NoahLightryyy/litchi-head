@@ -4,7 +4,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { Mesh } from "three";
 import { changeColor, sectorBeacons, towerHeight, type Beacon } from "@/lib/three/world";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, StageFloor, onCanvas, useHoverCursor } from "./scene-kit";
 
 export interface IndexLite { code: string; name: string; price: number; change_pct: number }
 export interface SectorPoint { id: string; name: string; change_pct: number | null }
@@ -15,7 +15,7 @@ export function MarketScene({ indices, sectors, onPickSector, reducedMotion }: {
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 11, 22], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onPickSector(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <pointLight position={[0, 8, 4]} intensity={40} color="#ffd9a0" distance={30} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><circleGeometry args={[12, 96]} /><meshStandardMaterial color="#0f1420" roughness={0.95} /></mesh>
+    <StageFloor radius={12} />
     <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[8.9, 9.05, 128]} /><meshBasicMaterial color="#9fb7ff" transparent opacity={0.15} /></mesh>
     {indices.map((ix, i) => <Tower key={ix.code} index={ix} x={(i - (indices.length - 1) / 2) * 2.6} reducedMotion={reducedMotion} />)}
     {[...beacons.up, ...beacons.down].map(b => <BeaconPost key={b.id} beacon={b} onPick={onPickSector} />)}
@@ -33,8 +33,8 @@ function Tower({ index, x, reducedMotion }: { index: IndexLite; x: number; reduc
   return <group position={[x, 0, 0]}>
     <mesh position={[0, 0.15, 0]}><cylinderGeometry args={[0.95, 1.05, 0.3, 32]} /><meshStandardMaterial color="#1d2433" metalness={0.5} roughness={0.4} /></mesh>
     <mesh position={[0, 0.3 + h / 2, 0]}><boxGeometry args={[1, h, 1]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.35} transparent opacity={0.85} metalness={0.3} roughness={0.25} /></mesh>
-    {[0.25, 0.5, 0.75].map(f => <mesh key={f} position={[0, 0.3 + h * f, 0]}><boxGeometry args={[1.04, 0.02, 1.04]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.25} /></mesh>)}
-    <mesh ref={top} position={[0, 0.3 + h + 0.45, 0]}><octahedronGeometry args={[0.32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} /></mesh>
+    {[0.25, 0.5, 0.75].map(f => <mesh key={f} position={[0, 0.3 + h * f, 0]}><boxGeometry args={[1.04, 0.02, 1.04]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={1.3} transparent opacity={0.55} toneMapped={false} /></mesh>)}
+    <mesh ref={top} position={[0, 0.3 + h + 0.45, 0]}><octahedronGeometry args={[0.32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.6} toneMapped={false} /></mesh>
     <Html position={[0, 0.3 + h + 1.25, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center backdrop-blur">
         <p className="text-xs text-white/75">{index.name}</p>
@@ -52,7 +52,7 @@ function BeaconPost({ beacon, onPick }: { beacon: Beacon; onPick: (id: string) =
     onClick={e => { e.stopPropagation(); onPick(beacon.id); }}
     onPointerOver={e => { e.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
     <mesh position={[0, beacon.height / 2, 0]}><cylinderGeometry args={[0.22, 0.3, beacon.height, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 1.3 : 0.5} /></mesh>
-    <mesh position={[0, beacon.height + 0.2, 0]}><sphereGeometry args={[0.2, 16, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={1.5} /></mesh>
+    <mesh position={[0, beacon.height + 0.2, 0]}><sphereGeometry args={[0.2, 16, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 3.2 : 2.2} toneMapped={false} /></mesh>
     <Html position={[0, beacon.height + 0.65, 0]} center distanceFactor={13} zIndexRange={[5, 0]}>
       <button onClick={() => onPick(beacon.id)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] backdrop-blur ${hovered ? "bg-white/25 text-white" : "bg-black/55 text-white/85"}`}>
         {beacon.name} <span style={{ color: beacon.color }}>{beacon.change_pct > 0 ? "+" : ""}{beacon.change_pct.toFixed(2)}%</span>

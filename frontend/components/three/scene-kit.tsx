@@ -1,15 +1,39 @@
 "use client";
-import { Html as DreiHtml, Sparkles, Stars } from "@react-three/drei";
+import { Html as DreiHtml, Environment, Grid, Lightformer, Sparkles, Stars } from "@react-three/drei";
+import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdditiveBlending, BackSide, CanvasTexture, DoubleSide, SRGBColorSpace, type Group } from "three";
 
-/** 场景共用：背景、灯光、悬停时的手型光标、毛玻璃卡片。 */
+/** 场景共用：背景、灯光、光晕后期、悬停时的手型光标、毛玻璃卡片。 */
 export function SpaceBackdrop({ reducedMotion = false }: { reducedMotion?: boolean }) {
   return <>
-    <ambientLight intensity={0.4} />
+    <ambientLight intensity={0.3} />
     <directionalLight position={[8, 14, 6]} intensity={1} />
+    <directionalLight position={[-10, 4, -8]} intensity={0.45} color="#6f8cff" />
     <DeepSpace reducedMotion={reducedMotion} />
+    <SceneFX />
+  </>;
+}
+
+/**
+ * 画面质感：一圈看不见的"灯箱"给金属和玻璃材质提供反光（本地生成，不下载贴图），
+ * 再加后期——亮过阈值的发光体（选中的地标、信号标记、星云）会晕开一圈光，四角压暗把视线收到中间。
+ * 阈值定在 1：普通的颜色不会糊，只有专门调亮的发光材质才有光晕。
+ */
+export function SceneFX() {
+  return <>
+    <Environment resolution={128} environmentIntensity={0.35}>
+      <Lightformer form="rect" intensity={2} color="#9fb4ff" position={[0, 6, -9]} scale={[14, 4, 1]} />
+      <Lightformer form="rect" intensity={1.2} color="#ffcf8a" position={[9, 3, 4]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} />
+      <Lightformer form="ring" intensity={1.5} color="#c49bff" position={[-8, 5, 5]} rotation-y={Math.PI / 2} scale={4} />
+    </Environment>
+    <EffectComposer multisampling={4}>
+      <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.85} radius={0.7} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <Vignette offset={0.32} darkness={0.55} />
+    </EffectComposer>
   </>;
 }
 
@@ -89,6 +113,18 @@ export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }
     </group>
     <Stars radius={60} depth={25} count={Math.round(2000 * k)} factor={4.5} saturation={0.8} fade speed={reducedMotion ? 0 : 0.8} />
     {!reducedMotion && <Sparkles count={120} scale={[60, 24, 60]} size={1.6} speed={0.15} opacity={0.5} color="#9fb7ff" />}
+  </group>;
+}
+
+/**
+ * 场景的地台：深色圆盘 + 一张从中心往外渐隐的细网格 + 边上一圈会发光的细边。
+ * 只是装饰，不接收点击（点空白取消选择照常工作）。
+ */
+export function StageFloor({ radius, color = "#0f1420", rim = "#9fb7ff", y = -0.02, receiveShadow = false }: { radius: number; color?: string; rim?: string; y?: number; receiveShadow?: boolean }) {
+  return <group position={[0, y, 0]}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShadow}><circleGeometry args={[radius, 96]} /><meshStandardMaterial color={color} roughness={0.55} metalness={0.35} /></mesh>
+    <Grid position={[0, 0.012, 0]} args={[radius * 2, radius * 2]} cellSize={0.5} cellThickness={0.55} cellColor="#25304a" sectionSize={2.5} sectionThickness={0.9} sectionColor="#3b4d78" fadeDistance={radius * 0.98} fadeStrength={2} fadeFrom={0} />
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} raycast={() => null}><torusGeometry args={[radius, 0.03, 6, 160]} /><meshStandardMaterial color={rim} emissive={rim} emissiveIntensity={1.15} toneMapped={false} /></mesh>
   </group>;
 }
 

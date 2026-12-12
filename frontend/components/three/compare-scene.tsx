@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { compareBars, SECTOR_COLORS, type CompareRow } from "@/lib/three/more-scenes";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, useHoverCursor, StageFloor } from "./scene-kit";
 
 export interface Metric { key: string; label: string; unit: string }
 export interface CompareHit { code: string; key: string; value: number | null; flag: "ok" | "zero" | "missing" }
@@ -26,7 +26,7 @@ export function CompareScene({ rows, metrics, onPick, reducedMotion }: { rows: C
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 7.5, 12], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onPick(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <mesh position={[0, FLOOR, 0]}><boxGeometry args={[width, 0.04, depth]} /><meshStandardMaterial color="#cfe0ff" transparent opacity={0.16} /></mesh>
-    <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[Math.max(width, depth) * 0.75, 64]} /><meshStandardMaterial color="#121725" roughness={0.9} /></mesh>
+    <StageFloor radius={Math.max(width, depth) * 0.75} color="#121725" rim="#f687b3" y={0.02} />
     {bars.map((b, i) => {
       const color = colorOf(b.code);
       const events = {

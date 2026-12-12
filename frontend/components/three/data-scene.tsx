@@ -5,14 +5,14 @@ import { OrbitControls } from "@react-three/drei";
 import type { Group, Mesh, MeshStandardMaterial } from "three";
 import { generatorSpots, sourceColor, sourceLabel } from "@/lib/three/world";
 import type { SourceStat } from "@/lib/three/scene-data";
-import { Html, SpaceBackdrop, onCanvas, useHoverCursor } from "./scene-kit";
+import { Html, SpaceBackdrop, onCanvas, useHoverCursor, StageFloor } from "./scene-kit";
 
 /** 数据发电站：每个数据源一台发电机。正常的转叶片发光，没数据的暗黄慢转，失败的变红停转并闪烁。 */
 export function DataScene({ overall, sources, selected, onSelect, reducedMotion }: { overall: string; sources: SourceStat[]; selected: string | null; onSelect: (name: string | null) => void; reducedMotion: boolean }) {
   const spots = useMemo(() => generatorSpots(sources.length), [sources.length]);
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 13, 21], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><circleGeometry args={[10, 96]} /><meshStandardMaterial color="#0f1420" roughness={0.95} /></mesh>
+    <StageFloor radius={10} />
     <Core overall={overall} reducedMotion={reducedMotion} />
     {sources.map((s, i) => <Generator key={s.name} source={s} position={spots[i]} selected={selected === s.name} onSelect={onSelect} reducedMotion={reducedMotion} />)}
     <OrbitControls enablePan={false} minDistance={6} maxDistance={26} maxPolarAngle={Math.PI / 2.1} autoRotate={!reducedMotion && selected === null} autoRotateSpeed={0.3} />

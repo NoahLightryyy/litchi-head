@@ -86,8 +86,11 @@ function subscribeMotion(cb: () => void) {
 
 /** 客户端外壳：默认 3D 世界；设备不支持 WebGL 或用户选了 2D 时，用原来的侧边栏布局。 */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const mode = useSyncExternalStore(subscribeMode, readMode, () => "2d" as ViewMode);
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => null);
   const webgl = useSyncExternalStore(noop, hasWebGL, () => false);
+  // 服务器不知道用户选的是 3D 还是 2D：先只画一块深色底，等浏览器读到设置再画外壳。
+  // 以前这里先画二维侧边栏，刷新或打开新页面时会闪一下旧界面。
+  if (mode === null) return <div className="h-screen bg-[#05070d]" aria-busy="true" />;
   if (mode === "3d" && webgl) return <WorldShell>{children}</WorldShell>;
   return <ClassicShell webglMissing={mode === "3d" && !webgl}>{children}</ClassicShell>;
 }
@@ -141,6 +144,9 @@ function WorldShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [panelOpen]);
+
+  // 要转去 3D 版本的二维详情页：转之前什么都不画，免得先闪一下岛和旧页面。
+  if (forward) return <div className="h-screen bg-[#05070d]" aria-busy="true" />;
 
   return (
     <div className="relative h-screen overflow-clip bg-[#05070d] text-text-primary">
