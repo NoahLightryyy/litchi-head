@@ -1,4 +1,6 @@
 "use client";
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import {useRef,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {ApiError} from "@/lib/api/client";
@@ -10,6 +12,7 @@ type Attempt={owner:string;payload:ActionCreate;draft:ActionDraft;clientId:strin
 const inputClass="mt-1 block w-full rounded border border-bg-tertiary bg-bg-primary p-2 disabled:opacity-60";
 
 export function UserActionBoard() {
+  const { t: tr } = useLocale();
   const [ownerInput,setOwnerInput]=useState(""); const [owner,setOwner]=useState("");
   const [draft,setDraft]=useState<ActionDraft>(EMPTY); const [offset,setOffset]=useState(0);
   const [pending,setPending]=useState<Attempt|null>(null); const [saving,setSaving]=useState(false);
@@ -55,34 +58,34 @@ export function UserActionBoard() {
     } catch(cause) {setError(cause instanceof Error ? cause.message : "草稿恢复失败");}
   }
   return <section className="rounded-lg border border-bg-tertiary bg-bg-secondary p-5 space-y-4">
-    <div><h1 className="text-xl font-semibold">我的实际操作</h1><p className="mt-2 text-sm text-text-muted">手动记录股票操作事实，保存到本机后端账本。这里只记录你填写的内容，暂不计算盈亏、费用或影子策略收益。</p></div>
+    <div><h1 className="text-xl font-semibold"><T s={"我的实际操作"} /></h1><p className="mt-2 text-sm text-text-muted"><T s={"手动记录股票操作事实，保存到本机后端账本。这里只记录你填写的内容，暂不计算盈亏、费用或影子策略收益。"} /></p></div>
     <form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();if(!validOwner(ownerInput.trim())){setError("归属标识请使用1–128位字母、数字、点、下划线、冒号或短横线");return;}setOwner(ownerInput.trim());setOffset(0);setMessage("");setError("");}}>
-      <label className="text-sm">记录归属标识<input aria-label="记录归属标识" value={ownerInput} onChange={e=>setOwnerInput(e.target.value)} disabled={!!pending||saving} required maxLength={128} placeholder="例如 family-noah" className={inputClass}/></label>
-      <button disabled={!!pending||saving} className="rounded bg-accent-blue px-4 py-2 text-white disabled:opacity-50">打开账本</button>
-      <button type="button" disabled={saving} onClick={restore} className="text-sm text-accent-blue underline">恢复未确认提交</button>
+      <label className="text-sm"><T s={"记录归属标识"} /><input aria-label={tr("记录归属标识")} value={ownerInput} onChange={e=>setOwnerInput(e.target.value)} disabled={!!pending||saving} required maxLength={128} placeholder={tr("例如 family-noah")} className={inputClass}/></label>
+      <button disabled={!!pending||saving} className="rounded bg-accent-blue px-4 py-2 text-white disabled:opacity-50"><T s={"打开账本"} /></button>
+      <button type="button" disabled={saving} onClick={restore} className="text-sm text-accent-blue underline"><T s={"恢复未确认提交"} /></button>
     </form>
-    <p className="text-xs text-text-muted">归属标识用于区分记录，当前尚未提供身份认证；请勿将服务开放给不可信网络。未确认提交暂存在当前标签页，刷新后可恢复；不会自动重发。</p>
+    <p className="text-xs text-text-muted"><T s={"归属标识用于区分记录，当前尚未提供身份认证；请勿将服务开放给不可信网络。未确认提交暂存在当前标签页，刷新后可恢复；不会自动重发。"} /></p>
     {owner && <>
       <form className="space-y-3 border-t border-bg-tertiary pt-4" onSubmit={e=>{e.preventDefault();void submit();}}>
         <fieldset disabled={saving||!!pending} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-sm">股票代码<input className={inputClass} required pattern="[0-9]{6}" maxLength={6} value={draft.stock_code} onChange={e=>change("stock_code",e.target.value)} /></label>
-          <label className="text-sm">记录批次<input className={inputClass} required maxLength={128} placeholder="研究会话ID或自定手动批次" value={draft.session_id} onChange={e=>change("session_id",e.target.value)} /></label>
-          <label className="text-sm">操作类型<select className={inputClass} required value={draft.action} onChange={e=>change("action",e.target.value)}><option value="">请选择</option>{Object.entries(ACTION_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="text-sm">发生时间<input className={inputClass} type="datetime-local" required step="1" value={draft.local_time} onChange={e=>change("local_time",e.target.value)}/></label>
-          <label className="text-sm">上述时间的时区<select className={inputClass} required value={draft.offset} onChange={e=>change("offset",e.target.value)}><option value="">明确选择时区</option><option value="+08:00">中国标准时间 UTC+08:00</option><option value="+02:00">法国夏令时间 UTC+02:00</option><option value="+01:00">法国冬令时间 UTC+01:00</option><option value="Z">UTC</option></select></label>
-          <label className="text-sm">成交数量（可选）<input className={inputClass} inputMode="decimal" value={draft.quantity} onChange={e=>change("quantity",e.target.value)} /></label>
-          <label className="text-sm">成交价格（可选）<input className={inputClass} inputMode="decimal" value={draft.execution_price} onChange={e=>change("execution_price",e.target.value)} /></label>
-          <label className="text-sm">价格币种<input className={inputClass} maxLength={3} pattern="[A-Z]{3}" placeholder="填价格时必填，如 CNY" value={draft.currency} onChange={e=>change("currency",e.target.value.toUpperCase())} /></label>
-          <label className="text-sm sm:col-span-2 lg:col-span-3">操作理由（可选）<textarea className={inputClass} rows={2} maxLength={1000} value={draft.stated_reason} onChange={e=>change("stated_reason",e.target.value)}/></label>
+          <label className="text-sm"><T s={"股票代码"} /><input className={inputClass} required pattern="[0-9]{6}" maxLength={6} value={draft.stock_code} onChange={e=>change("stock_code",e.target.value)} /></label>
+          <label className="text-sm"><T s={"记录批次"} /><input className={inputClass} required maxLength={128} placeholder={tr("研究会话ID或自定手动批次")} value={draft.session_id} onChange={e=>change("session_id",e.target.value)} /></label>
+          <label className="text-sm"><T s={"操作类型"} /><select className={inputClass} required value={draft.action} onChange={e=>change("action",e.target.value)}><option value="">{tr("请选择")}</option>{Object.entries(ACTION_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="text-sm"><T s={"发生时间"} /><input className={inputClass} type="datetime-local" required step="1" value={draft.local_time} onChange={e=>change("local_time",e.target.value)}/></label>
+          <label className="text-sm"><T s={"上述时间的时区"} /><select className={inputClass} required value={draft.offset} onChange={e=>change("offset",e.target.value)}><option value="">{tr("明确选择时区")}</option><option value="+08:00">{tr("中国标准时间 UTC+08:00")}</option><option value="+02:00">{tr("法国夏令时间 UTC+02:00")}</option><option value="+01:00">{tr("法国冬令时间 UTC+01:00")}</option><option value="Z">UTC</option></select></label>
+          <label className="text-sm"><T s={"成交数量（可选）"} /><input className={inputClass} inputMode="decimal" value={draft.quantity} onChange={e=>change("quantity",e.target.value)} /></label>
+          <label className="text-sm"><T s={"成交价格（可选）"} /><input className={inputClass} inputMode="decimal" value={draft.execution_price} onChange={e=>change("execution_price",e.target.value)} /></label>
+          <label className="text-sm"><T s={"价格币种"} /><input className={inputClass} maxLength={3} pattern="[A-Z]{3}" placeholder={tr("填价格时必填，如 CNY")} value={draft.currency} onChange={e=>change("currency",e.target.value.toUpperCase())} /></label>
+          <label className="text-sm sm:col-span-2 lg:col-span-3"><T s={"操作理由（可选）"} /><textarea className={inputClass} rows={2} maxLength={1000} value={draft.stated_reason} onChange={e=>change("stated_reason",e.target.value)}/></label>
         </fieldset>
-        <p className="text-xs text-text-muted">未知数量和价格请留空。记录提交后不可修改；研究批次引用尚未核验，不代表 AI 建议已验证。</p>
-        <button disabled={saving} className="rounded bg-accent-blue px-4 py-2 text-white disabled:opacity-50">{saving?"正在确认保存…":pending?"重试原提交":"保存操作事实"}</button>
+        <p className="text-xs text-text-muted"><T s={"未知数量和价格请留空。记录提交后不可修改；研究批次引用尚未核验，不代表 AI 建议已验证。"} /></p>
+        <button disabled={saving} className="rounded bg-accent-blue px-4 py-2 text-white disabled:opacity-50"><T s={saving?"正在确认保存…":pending?"重试原提交":"保存操作事实"} /></button>
       </form>
-      <div className="flex justify-between border-t border-bg-tertiary pt-4"><h2 className="font-semibold">已记录操作 · {owner}</h2><button disabled={query.isFetching} className="text-sm text-accent-blue" onClick={()=>void query.refetch()}>刷新记录</button></div>
-      {query.isPending ? <p role="status">正在读取账本…</p> : query.isError ? <p role="alert" className="text-accent-red">账本读取失败，无法确认是否存在记录。请重试。</p> : !query.data.events.length ? <p>此归属标识下暂无记录。</p> : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr>{["发生时间（原时区）","股票 / 操作","成交事实","批次 / 理由"].map(h=><th key={h} className="p-2 text-left">{h}</th>)}</tr></thead><tbody>{query.data.events.map(v=><tr key={v.event_id} className="border-t border-bg-tertiary"><td className="p-2 align-top">{v.occurred_at.replace("T"," ")}<p className="mt-1 text-xs text-text-muted">手动填报 · AI 引用未核验</p></td><td className="p-2 align-top">{v.stock_code}<p>{ACTION_LABELS[v.action]}</p></td><td className="p-2 align-top">数量：{v.quantity??"未填写"}<p>价格：{v.execution_price===null?"未填写":`${v.execution_price} ${v.currency}`}</p></td><td className="p-2 align-top max-w-xs break-words">{v.session_id}<p>{v.stated_reason??"未填写理由"}</p><details className="mt-1 text-xs text-text-muted"><summary>记录凭据</summary><p>{v.event_id}</p><p>入账 {v.recorded_at}</p></details></td></tr>)}</tbody></table></div>}
-      {query.data && !query.isError && <nav aria-label="操作记录分页" className="flex flex-wrap items-center gap-3 text-sm"><button disabled={offset===0||query.isFetching} onClick={()=>setOffset(0)}>首页</button><button disabled={offset===0||query.isFetching} onClick={()=>setOffset(v=>Math.max(0,v-10))}>上一页</button><span>共 {query.data.total} 条 · 第 {Math.floor(offset/10)+1} / {Math.max(1,Math.ceil(query.data.total/10))} 页</span><button disabled={offset+10>=query.data.total||query.isFetching} onClick={()=>setOffset(v=>v+10)}>下一页</button><button disabled={offset+10>=query.data.total||query.isFetching} onClick={()=>setOffset(Math.max(0,Math.ceil(query.data.total/10)-1)*10)}>尾页</button></nav>}
+      <div className="flex justify-between border-t border-bg-tertiary pt-4"><h2 className="font-semibold"><T s={"已记录操作 · {0}"} v={[owner]} /></h2><button disabled={query.isFetching} className="text-sm text-accent-blue" onClick={()=>void query.refetch()}><T s={"刷新记录"} /></button></div>
+      {query.isPending ? <p role="status"><T s={"正在读取账本…"} /></p> : query.isError ? <p role="alert" className="text-accent-red"><T s={"账本读取失败，无法确认是否存在记录。请重试。"} /></p> : !query.data.events.length ? <p><T s={"此归属标识下暂无记录。"} /></p> : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr>{["发生时间（原时区）","股票 / 操作","成交事实","批次 / 理由"].map(h=><th key={h} className="p-2 text-left"><T s={h} /></th>)}</tr></thead><tbody>{query.data.events.map(v=><tr key={v.event_id} className="border-t border-bg-tertiary"><td className="p-2 align-top"><T s={v.occurred_at.replace("T"," ")} /><p className="mt-1 text-xs text-text-muted"><T s={"手动填报 · AI 引用未核验"} /></p></td><td className="p-2 align-top"><T s={v.stock_code} /><p><T s={ACTION_LABELS[v.action]} /></p></td><td className="p-2 align-top"><T s={"数量："} /><T s={v.quantity??"未填写"} /><p><T s={"价格："} /><T s={v.execution_price===null?"未填写":`${v.execution_price} ${v.currency}`} /></p></td><td className="p-2 align-top max-w-xs break-words"><T s={v.session_id} /><p><T s={v.stated_reason??"未填写理由"} /></p><details className="mt-1 text-xs text-text-muted"><summary><T s={"记录凭据"} /></summary><p><T s={v.event_id} /></p><p><T s={"入账 {0}"} v={[v.recorded_at]} /></p></details></td></tr>)}</tbody></table></div>}
+      {query.data && !query.isError && <nav aria-label={tr("操作记录分页")} className="flex flex-wrap items-center gap-3 text-sm"><button disabled={offset===0||query.isFetching} onClick={()=>setOffset(0)}><T s={"首页"} /></button><button disabled={offset===0||query.isFetching} onClick={()=>setOffset(v=>Math.max(0,v-10))}><T s={"上一页"} /></button><span><T s={"共 {0} 条 · 第"} v={[query.data.total]} /><T s={" "} />{Math.floor(offset/10)+1} / {Math.max(1,Math.ceil(query.data.total/10))}<T s={" "} /><T s={"页"} /></span><button disabled={offset+10>=query.data.total||query.isFetching} onClick={()=>setOffset(v=>v+10)}><T s={"下一页"} /></button><button disabled={offset+10>=query.data.total||query.isFetching} onClick={()=>setOffset(Math.max(0,Math.ceil(query.data.total/10)-1)*10)}><T s={"尾页"} /></button></nav>}
     </>}
-    {error && <p role="alert" className="rounded border border-accent-red/30 p-3 text-sm text-accent-red">{error}</p>}
-    {message && <p role="status" className="text-sm text-accent-blue">{message}</p>}
+    {error && <p role="alert" className="rounded border border-accent-red/30 p-3 text-sm text-accent-red"><T s={error} /></p>}
+    {message && <p role="status" className="text-sm text-accent-blue"><T s={message} /></p>}
   </section>;
 }

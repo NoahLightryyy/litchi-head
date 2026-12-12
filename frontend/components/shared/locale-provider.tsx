@@ -4,7 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { LOCALE_COOKIE, translate, type Locale } from "@/lib/locale";
 
 const LocaleContext = createContext<{
-  locale: Locale; setLocale: (value: Locale) => void; t: (text: string) => string; saved: boolean;
+  locale: Locale; setLocale: (value: Locale) => void; t: (text: string, vars?: readonly unknown[]) => string; saved: boolean;
 } | null>(null);
 
 export function LocaleProvider({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
@@ -19,7 +19,13 @@ export function LocaleProvider({ initialLocale, children }: { initialLocale: Loc
       setSaved(document.cookie.split(";").some(item => item.trim() === `${LOCALE_COOKIE}=${value}`));
     } catch { setSaved(false); }
   };
-  return <LocaleContext.Provider value={{locale,setLocale,t: text => translate(locale,text),saved}}>{children}</LocaleContext.Provider>;
+  return <LocaleContext.Provider value={{locale,setLocale,t: (text, vars) => translate(locale,text,vars),saved}}>{children}</LocaleContext.Provider>;
+}
+
+/** 不要求外层有 Provider：没有时按中文显示（测试、独立渲染时不报错）。 */
+export function useOptionalLocale() {
+  const value = useContext(LocaleContext);
+  return value ?? { locale: "zh-CN" as Locale, t: (text: string, vars?: readonly unknown[]) => translate("zh-CN", text, vars) };
 }
 
 export function useLocale() {

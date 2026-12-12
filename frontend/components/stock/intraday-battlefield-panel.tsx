@@ -1,5 +1,7 @@
 "use client";
 
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { useMemo, useRef, useState } from "react";
 import { stepPriceWindow, type PriceWindow, type SemanticZoom, type ZoomControls, type ZoomDirection } from "@/lib/chart-zoom";
 import { FiveDayChart } from "./five-day-chart";
@@ -51,8 +53,8 @@ function SourceStatusBadge({ state }: { state: IntradaySourceState }) {
       className={`min-w-56 rounded-md border px-3 py-2 text-right ${TONE_STYLES[state.tone]}`}
       aria-live="polite"
     >
-      <div className="text-xs font-semibold">{state.label}</div>
-      <div className="mt-0.5 text-[11px] opacity-75">{state.detail}</div>
+      <div className="text-xs font-semibold"><T s={state.label} /></div>
+      <div className="mt-0.5 text-[11px] opacity-75"><T s={state.detail} /></div>
     </div>
   );
 }
@@ -69,13 +71,13 @@ function MetricRow({
   return (
     <div className="flex items-end justify-between gap-4 border-b border-bg-tertiary py-3 last:border-0">
       <div>
-        <div className="text-xs font-medium text-text-secondary">{label}</div>
+        <div className="text-xs font-medium text-text-secondary"><T s={label} /></div>
         <div className="mt-0.5 text-[10px] leading-4 text-text-muted">
-          {explanation}
+          <T s={explanation} />
         </div>
       </div>
       <div className="kpi shrink-0 text-base font-semibold text-text-primary">
-        {value}
+        <T s={value} />
       </div>
     </div>
   );
@@ -88,6 +90,7 @@ function SnapshotMetrics({
   snapshot: IntradayBattlefieldSnapshot | null;
   data: IntradayBattlefield;
 }) {
+  const { t: tr } = useLocale();
   const latestPoint = data.price_points.at(-1);
   const currentPrice = snapshot?.current_price ?? latestPoint?.close;
   const volume = snapshot?.cumulative_volume ?? latestPoint?.cumulative_volume;
@@ -96,7 +99,7 @@ function SnapshotMetrics({
     <aside className="rounded-md border border-bg-tertiary bg-bg-primary px-4">
       {currentPrice !== undefined && (
         <MetricRow
-          label="当前价格"
+          label={tr("当前价格")}
           explanation="最近一个已结束或进行中的分钟点"
           value={currentPrice.toFixed(2)}
         />
@@ -110,7 +113,7 @@ function SnapshotMetrics({
       )}
       {volume !== undefined && (
         <MetricRow
-          label="累计成交量"
+          label={tr("累计成交量")}
           explanation="截至当前分钟的累计成交股数"
           value={`${compactNumber.format(volume)} 股`}
         />
@@ -118,7 +121,7 @@ function SnapshotMetrics({
       {snapshot?.relative_volume !== null &&
         snapshot?.relative_volume !== undefined && (
           <MetricRow
-            label="同期量比"
+            label={tr("同期量比")}
             explanation={`对比同一分钟的历史中位数${snapshot.relative_volume_sample_days ? ` · ${snapshot.relative_volume_sample_days} 日样本` : ""}`}
             value={`${snapshot.relative_volume.toFixed(2)}×`}
           />
@@ -133,9 +136,7 @@ function SourceDisclosure({ data }: { data: IntradayBattlefield }) {
   return (
     <details className="group mt-4 border-t border-bg-tertiary pt-3">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary">
-        <Database className="h-3.5 w-3.5" />
-        查看数据来源
-        <span className="text-text-muted">{diagnostics.length} 路诊断</span>
+        <Database className="h-3.5 w-3.5" /><T s={"查看数据来源"} /><span className="text-text-muted"><T s={"{0} 路诊断"} v={[diagnostics.length]} /></span>
         <ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-open:rotate-180" />
       </summary>
       <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -146,19 +147,19 @@ function SourceDisclosure({ data }: { data: IntradayBattlefield }) {
           >
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold text-text-primary">
-                {diagnostic.sourceName}
+                <T s={diagnostic.sourceName} />
               </span>
               <span className="text-[11px] text-text-secondary">
-                {diagnostic.statusLabel}
+                <T s={diagnostic.statusLabel} />
               </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
-              <span>抓取 {diagnostic.fetchedTime}</span>
-              <span>检查点 {diagnostic.checkpointCount}</span>
+              <span><T s={"抓取 {0}"} v={[diagnostic.fetchedTime]} /></span>
+              <span><T s={"检查点 {0}"} v={[diagnostic.checkpointCount]} /></span>
             </div>
             {diagnostic.errorMessage && (
               <p className="mt-2 break-words text-xs leading-5 text-accent-red">
-                {diagnostic.errorMessage}
+                <T s={diagnostic.errorMessage} />
               </p>
             )}
           </div>
@@ -169,11 +170,12 @@ function SourceDisclosure({ data }: { data: IntradayBattlefield }) {
 }
 
 function LoadingState() {
+  const { t: tr } = useLocale();
   return (
     <div
       className="grid animate-pulse gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]"
       role="status"
-      aria-label="正在获取并核验分时数据"
+      aria-label={tr("正在获取并核验分时数据")}
     >
       <div className="h-72 rounded-md bg-bg-primary" />
       <div className="h-72 rounded-md bg-bg-primary" />
@@ -187,6 +189,7 @@ export function IntradayBattlefieldPanel({ code }: IntradayBattlefieldPanelProps
 }
 
 function PricePanel({ code }: IntradayBattlefieldPanelProps) {
+  const { t: tr } = useLocale();
   const [selectedWindow, setPriceWindow] = useState<PriceWindow | null>(null);
   const query = useIntradayBattlefield(code);
   const quote = useStockQuote(code);
@@ -232,23 +235,21 @@ function PricePanel({ code }: IntradayBattlefieldPanelProps) {
         <div>
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-accent-gold" />
-            <h2 className="text-sm font-semibold text-text-primary">价格走势</h2>
+            <h2 className="text-sm font-semibold text-text-primary"><T s={"价格走势"} /></h2>
             {query.isFetching && !query.isLoading && (
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-blue" />
             )}
           </div>
-          <p className="mt-1 text-xs text-text-muted">
-            用 ＋ / － 连续缩放视野，衔接当日 ↔ 五日 ↔ 日 K；滚轮用于滚动页面
-          </p>
+          <p className="mt-1 text-xs text-text-muted"><T s={"用 ＋ / － 连续缩放视野，衔接当日 ↔ 五日 ↔ 日 K；滚轮用于滚动页面"} /></p>
         </div>
         {priceWindow === "intraday" && <SourceStatusBadge state={sourceState} />}
       </header>
 
-      <nav aria-label="走势时间范围" className="mb-4 flex flex-wrap items-center gap-2">
+      <nav aria-label={tr("走势时间范围")} className="mb-4 flex flex-wrap items-center gap-2">
         {([["intraday", "当日分时"], ["five-day", "五日分时"], ["daily", "日 K"]] as const).map(([value, label]) =>
-          <button key={value} aria-pressed={priceWindow === value} onClick={() => { entry.current = null; setPriceWindow(value); }} className={`rounded px-3 py-2 text-sm ${priceWindow === value ? "bg-accent-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}>{label}</button>)}
-        <button aria-label="放大图表" disabled={!zoomReady} className="ml-auto rounded border border-bg-tertiary px-3 py-2 text-xs disabled:opacity-40" onClick={() => controls.current?.step("in")}>＋ 放大</button>
-        <button aria-label="缩小图表" disabled={!zoomReady} className="rounded border border-bg-tertiary px-3 py-2 text-xs disabled:opacity-40" onClick={() => controls.current?.step("out")}>－ 缩小</button>
+          <button key={value} aria-pressed={priceWindow === value} onClick={() => { entry.current = null; setPriceWindow(value); }} className={`rounded px-3 py-2 text-sm ${priceWindow === value ? "bg-accent-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}><T s={label} /></button>)}
+        <button aria-label={tr("放大图表")} disabled={!zoomReady} className="ml-auto rounded border border-bg-tertiary px-3 py-2 text-xs disabled:opacity-40" onClick={() => controls.current?.step("in")}><T s={"＋ 放大"} /></button>
+        <button aria-label={tr("缩小图表")} disabled={!zoomReady} className="rounded border border-bg-tertiary px-3 py-2 text-xs disabled:opacity-40" onClick={() => controls.current?.step("out")}><T s={"－ 缩小"} /></button>
       </nav>
       {priceWindow === "five-day" && <FiveDayChart code={code} zoom={zoom} />}
 
@@ -257,20 +258,16 @@ function PricePanel({ code }: IntradayBattlefieldPanelProps) {
       {unavailable && priceWindow !== "five-day" && (
         <>
           <div role="status" className="mb-3 rounded-md border border-bg-tertiary bg-bg-primary p-3 text-xs leading-5 text-text-secondary">
-            {session && priceWindow === "intraday" ? <>
-              当日接口暂未取得数据，已使用腾讯五日记录中的{session.isToday ? "当日" : "最近交易日"}分时。
-              <span className="block">{session.day} · 截至 {new Date(session.asOf).toLocaleTimeString("zh-CN", {timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit"})}（北京时间） · {session.points.length} 个分钟点 · 单源
-                {!session.isToday && " · 非今日实时行情"}{session.incomplete && " · 部分分钟缺失，只画已返回的点"}
+            {session && priceWindow === "intraday" ? <><T s={"当日接口暂未取得数据，已使用腾讯五日记录中的"} /><T s={session.isToday ? "当日" : "最近交易日"} /><T s={"分时。"} /><span className="block"><T s={"{0} · 截至"} v={[session.day]} /><T s={" "} /><T s={new Date(session.asOf).toLocaleTimeString("zh-CN", {timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit"})} /><T s={"（北京时间） · {0} 个分钟点 · 单源"} v={[session.points.length]} /><T s={!session.isToday && " · 非今日实时行情"} /><T s={session.incomplete && " · 部分分钟缺失，只画已返回的点"} />
               </span>
-              {backup.isError && <span className="block text-accent-gold">备用分时刷新未成功，保留上次记录。</span>}
+              {backup.isError && <span className="block text-accent-gold"><T s={"备用分时刷新未成功，保留上次记录。"} /></span>}
             </> : priceWindow === "daily" ? "分时暂未取得，先查看日 K；分钟接口恢复后可重新查看分时。"
               : backup.isPending ? "当日接口暂未取得数据，正在尝试备用分钟记录…"
               : "当前和备用分时都暂未取得数据，可切换日 K 查看历史走势。"}
             <button type="button" disabled={query.isFetching || backup.isFetching}
               onClick={retryMinutes} className="mt-2 flex items-center gap-2 text-accent-blue disabled:opacity-50">
-              <RefreshCw className="h-3.5 w-3.5" />重新获取分时
-            </button>
-            {mode === "network_error" && <details className="mt-2"><summary className="cursor-pointer">请求详情</summary>{requestError.title}：{requestError.detail}</details>}
+              <RefreshCw className="h-3.5 w-3.5" /><T s={"重新获取分时"} /></button>
+            {mode === "network_error" && <details className="mt-2"><summary className="cursor-pointer"><T s={"请求详情"} /></summary><T s={requestError.title} />：<T s={requestError.detail} /></details>}
           </div>
           {priceWindow === "intraday" && session && <IntradayLineChart
             points={session.points} zoom={zoom} reference={quote.data}
@@ -288,25 +285,21 @@ function PricePanel({ code }: IntradayBattlefieldPanelProps) {
               className="mb-4 flex flex-col justify-between gap-3 rounded-md border border-accent-red/40 bg-accent-red/10 p-3 text-xs text-accent-red sm:flex-row sm:items-center"
               role="alert"
             >
-              <span>
-                刷新失败，当前保留最后一次成功数据 · {sourceState.detail}
-              </span>
+              <span><T s={"刷新失败，当前保留最后一次成功数据 · {0}"} v={[sourceState.detail]} /></span>
               <button
                 type="button"
                 onClick={() => void query.refetch()}
                 className="flex w-fit items-center gap-2 rounded-md border border-accent-red/40 px-3 py-1.5 font-medium"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                立即重试
-              </button>
+                <RefreshCw className="h-3.5 w-3.5" /><T s={"立即重试"} /></button>
             </div>
           )}
           <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
             <div className="min-w-0">
               <IntradayLineChart points={query.data.price_points} zoom={zoom} reference={quote.data} referenceClose={referenceClose} />
               <div className="mt-2 flex items-center justify-between text-xs text-text-muted">
-                <span>折线仅表示分钟价格，不代表 K 线开高低收</span>
-                <span>{query.data.price_points.length} 个价格点</span>
+                <span><T s={"折线仅表示分钟价格，不代表 K 线开高低收"} /></span>
+                <span><T s={"{0} 个价格点"} v={[query.data.price_points.length]} /></span>
               </div>
             </div>
             <SnapshotMetrics snapshot={query.data.snapshot} data={query.data} />

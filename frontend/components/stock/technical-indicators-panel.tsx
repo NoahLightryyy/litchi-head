@@ -1,5 +1,7 @@
 "use client";
 
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { useRawDaily } from "@/lib/hooks/use-raw-daily";
 import { movingAverageOrder, rawTechnicalSummary } from "@/lib/technical-summary";
 import { useTechnicalIndicators } from "@/lib/hooks/use-stock";
@@ -11,6 +13,7 @@ interface TechnicalIndicatorsPanelProps {
 
 /** 技术指标面板：MA / RSI / MACD / 布林带 */
 export function TechnicalIndicatorsPanel({ code }: TechnicalIndicatorsPanelProps) {
+  const { t: tr } = useLocale();
   const primary = useTechnicalIndicators(code);
   const fallback = useRawDaily(code, 240, !primary.isPending && !primary.data);
   const data = primary.data ?? (fallback.data ? rawTechnicalSummary(fallback.data.bars) : null);
@@ -33,19 +36,19 @@ export function TechnicalIndicatorsPanel({ code }: TechnicalIndicatorsPanelProps
     return (
       <div className="text-center py-8">
         <div className="text-3xl mb-3">📊</div>
-        <p className="text-sm text-text-muted">暂时没有取得可计算的日线</p>
-        <p className="text-xs text-text-muted mt-1">{offline ? "当前离线，联网后可重试。" : "主来源和备用日线暂不可用，并非这只股票没有历史数据。"}</p>
-        <button className="mt-3 text-sm text-accent-blue" onClick={() => { void primary.refetch(); void fallback.refetch(); }}>重新读取日线</button>
+        <p className="text-sm text-text-muted"><T s={"暂时没有取得可计算的日线"} /></p>
+        <p className="text-xs text-text-muted mt-1"><T s={offline ? "当前离线，联网后可重试。" : "主来源和备用日线暂不可用，并非这只股票没有历史数据。"} /></p>
+        <button className="mt-3 text-sm text-accent-blue" onClick={() => { void primary.refetch(); void fallback.refetch(); }}><T s={"重新读取日线"} /></button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5" aria-label="技术指标详情">
+    <div className="space-y-5" aria-label={tr("技术指标详情")}>
       {!primary.data && fallback.data && <div className="text-sm text-text-secondary">
-        <p>已用图表的备用日线计算 · 腾讯 · 不复权 · {fallback.data.bars.length} 个交易日</p>
-        <p className="mt-1 text-xs">数据截至 {fallback.data.end}。除权除息可能造成价格跳空；样本不足的指标显示 —，不影响其他指标。</p>
-        {fallback.isError && <p role="status">更新未成功，保留上述日期的数据。</p>}
+        <p><T s={"已用图表的备用日线计算 · 腾讯 · 不复权 · {0} 个交易日"} v={[fallback.data.bars.length]} /></p>
+        <p className="mt-1 text-xs"><T s={"数据截至 {0}。除权除息可能造成价格跳空；样本不足的指标显示 —，不影响其他指标。"} v={[fallback.data.end]} /></p>
+        {fallback.isError && <p role="status"><T s={"更新未成功，保留上述日期的数据。"} /></p>}
       </div>}
       {/* 四宫格指标摘要 */}
       <div className="grid grid-cols-2 gap-3">
@@ -76,13 +79,13 @@ function MaCard({ ma }: { ma: TechnicalIndicators["ma"] }) {
 
   return (
     <div className="p-3 rounded-lg border border-bg-tertiary bg-bg-primary/50">
-      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">移动平均线</h4>
+      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider"><T s={"移动平均线"} /></h4>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1">
         {items.map((item) => (
           <div key={item.label} className="flex justify-between text-xs">
-            <span className="text-text-muted">{item.label}</span>
+            <span className="text-text-muted"><T s={item.label} /></span>
             <span className="font-number text-text-primary font-medium">
-              {item.value != null ? item.value.toFixed(2) : "--"}
+              <T s={item.value != null ? item.value.toFixed(2) : "--"} />
             </span>
           </div>
         ))}
@@ -117,9 +120,9 @@ function RsiCard({ rsi }: { rsi: number | null }) {
       <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">RSI (14)</h4>
       <div className="flex items-baseline gap-2">
         <span className={`text-2xl font-bold font-number ${color}`}>
-          {rsi != null ? rsi.toFixed(1) : "--"}
+          <T s={rsi != null ? rsi.toFixed(1) : "--"} />
         </span>
-        <span className={`text-xs ${color}`}>{label}</span>
+        <span className={`text-xs ${color}`}><T s={label} /></span>
       </div>
       {/* RSI 刻度条 */}
       <div className="mt-2 h-1.5 rounded-full bg-bg-tertiary overflow-hidden">
@@ -158,17 +161,17 @@ function MacdCard({ macd }: { macd: TechnicalIndicators["macd"] }) {
         <div className="flex justify-between text-xs">
           <span className="text-text-muted">DIF</span>
           <span className="font-number text-text-primary font-medium">
-            {macd.value != null ? macd.value.toFixed(4) : "--"}
+            <T s={macd.value != null ? macd.value.toFixed(4) : "--"} />
           </span>
         </div>
         <div className="flex justify-between text-xs">
           <span className="text-text-muted">DEA</span>
           <span className="font-number text-text-primary font-medium">
-            {macd.signal != null ? macd.signal.toFixed(4) : "--"}
+            <T s={macd.signal != null ? macd.signal.toFixed(4) : "--"} />
           </span>
         </div>
         <div className="flex justify-between text-xs">
-          <span className="text-text-muted">MACD 柱</span>
+          <span className="text-text-muted"><T s={"MACD 柱"} /></span>
           <span className={`font-number font-medium ${
             macd.histogram != null
               ? macd.histogram >= 0
@@ -176,7 +179,7 @@ function MacdCard({ macd }: { macd: TechnicalIndicators["macd"] }) {
                 : "text-accent-green"
               : "text-text-primary"
           }`}>
-            {macd.histogram != null ? (macd.histogram >= 0 ? "+" : "") + macd.histogram.toFixed(4) : "--"}
+            <T s={macd.histogram != null ? (macd.histogram >= 0 ? "+" : "") + macd.histogram.toFixed(4) : "--"} />
           </span>
         </div>
       </div>
@@ -193,24 +196,24 @@ function BollingerCard({
 }) {
   return (
     <div className="p-3 rounded-lg border border-bg-tertiary bg-bg-primary/50">
-      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">布林带</h4>
+      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider"><T s={"布林带"} /></h4>
       <div className="space-y-1">
         <div className="flex justify-between text-xs">
-          <span className="text-text-muted">上轨</span>
+          <span className="text-text-muted"><T s={"上轨"} /></span>
           <span className="font-number text-accent-red font-medium">
-            {bollinger.upper != null ? bollinger.upper.toFixed(2) : "--"}
+            <T s={bollinger.upper != null ? bollinger.upper.toFixed(2) : "--"} />
           </span>
         </div>
         <div className="flex justify-between text-xs">
-          <span className="text-text-muted">中轨</span>
+          <span className="text-text-muted"><T s={"中轨"} /></span>
           <span className="font-number text-accent-gold font-medium">
-            {bollinger.middle != null ? bollinger.middle.toFixed(2) : "--"}
+            <T s={bollinger.middle != null ? bollinger.middle.toFixed(2) : "--"} />
           </span>
         </div>
         <div className="flex justify-between text-xs">
-          <span className="text-text-muted">下轨</span>
+          <span className="text-text-muted"><T s={"下轨"} /></span>
           <span className="font-number text-accent-green font-medium">
-            {bollinger.lower != null ? bollinger.lower.toFixed(2) : "--"}
+            <T s={bollinger.lower != null ? bollinger.lower.toFixed(2) : "--"} />
           </span>
         </div>
         {bollinger.upper != null && bollinger.lower != null && bollinger.upper - bollinger.lower > 0 && (
@@ -220,9 +223,9 @@ function BollingerCard({
               <div className="absolute inset-y-0 left-0 bg-accent-blue/30 rounded-full transition-all" />
             </div>
             <div className="flex justify-between text-[10px] text-text-muted mt-0.5">
-              <span className="font-number">{bollinger.lower.toFixed(0)}</span>
-              <span className="font-number">{bollinger.middle?.toFixed(0)}</span>
-              <span className="font-number">{bollinger.upper.toFixed(0)}</span>
+              <span className="font-number"><T s={bollinger.lower.toFixed(0)} /></span>
+              <span className="font-number"><T s={bollinger.middle?.toFixed(0)} /></span>
+              <span className="font-number"><T s={bollinger.upper.toFixed(0)} /></span>
             </div>
           </div>
         )}
@@ -249,14 +252,14 @@ function MaDetail({ ma }: { ma: TechnicalIndicators["ma"] }) {
 
   return (
     <div className="p-3 rounded-lg border border-bg-tertiary bg-bg-primary/50">
-      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">均线排列</h4>
-      <div className={`text-sm font-medium ${statusColor}`}>{status}</div>
+      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider"><T s={"均线排列"} /></h4>
+      <div className={`text-sm font-medium ${statusColor}`}><T s={status} /></div>
       {valid.length >= 2 && (
         <div className="mt-2 space-y-0.5">
           {all.map((a) => (
             <div key={a.period} className="flex justify-between text-xs">
               <span className="text-text-muted">MA{a.period}</span>
-              <span className="font-number text-text-primary">{a.value != null ? a.value.toFixed(2) : "--"}</span>
+              <span className="font-number text-text-primary"><T s={a.value != null ? a.value.toFixed(2) : "--"} /></span>
             </div>
           ))}
         </div>
@@ -284,15 +287,15 @@ function MacdDetail({ macd }: { macd: TechnicalIndicators["macd"] }) {
 
   return (
     <div className="p-3 rounded-lg border border-bg-tertiary bg-bg-primary/50">
-      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">MACD 研判</h4>
+      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider"><T s={"MACD 研判"} /></h4>
       {signal && (
-        <div className={`text-xs ${signal.color} mb-1`}>{signal.text}</div>
+        <div className={`text-xs ${signal.color} mb-1`}><T s={signal.text} /></div>
       )}
       {histogramSignal && (
-        <div className={`text-xs ${histogramSignal.color} mb-1`}>{histogramSignal.text}</div>
+        <div className={`text-xs ${histogramSignal.color} mb-1`}><T s={histogramSignal.text} /></div>
       )}
       {(macd.value == null || macd.signal == null) && (
-        <div className="text-xs text-text-muted">数据不足以研判</div>
+        <div className="text-xs text-text-muted"><T s={"数据不足以研判"} /></div>
       )}
     </div>
   );
