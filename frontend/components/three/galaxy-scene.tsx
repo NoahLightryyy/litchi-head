@@ -20,7 +20,7 @@ export function GalaxyScene({ sectors, focusId, stocks, selectedStock, onFocus, 
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <pointLight position={[0, 0, 0]} intensity={80} color="#ffd27a" distance={40} />
     {/* 中心的太阳：调到超出正常亮度，后期里会晕出一圈日冕；外面再套一层淡淡的光壳。 */}
-    <mesh><sphereGeometry args={[1.2, 48, 48]} /><meshStandardMaterial color="#ffd27a" emissive="#ffb84a" emissiveIntensity={3} toneMapped={false} /></mesh>
+    <mesh><sphereGeometry args={[1.2, 48, 48]} /><meshStandardMaterial color="#ffd27a" emissive="#ffb84a" emissiveIntensity={1.8} toneMapped={false} /></mesh>
     <mesh raycast={() => null}><sphereGeometry args={[1.75, 32, 32]} /><meshBasicMaterial color="#ffb84a" transparent opacity={0.12} blending={AdditiveBlending} side={BackSide} depthWrite={false} /></mesh>
     <Html position={[0, 1.9, 0]} center distanceFactor={18} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap text-xs text-[#ffd27a]"><T s={"A 股行业"} /></div>
@@ -53,7 +53,7 @@ function PlanetBody({ planet, focused, dimmed, onFocus, reducedMotion }: { plane
       </mesh>
       {/* 大气层：一圈从背面画的薄光壳，星球边缘就有一道柔和的轮廓光。 */}
       {!dimmed && <mesh raycast={() => null} scale={hovered && !focused ? 1.15 : 1}><sphereGeometry args={[planet.size * 1.22, 32, 32]} /><meshBasicMaterial color={planet.color} transparent opacity={focused ? 0.22 : 0.13} blending={AdditiveBlending} side={BackSide} depthWrite={false} /></mesh>}
-      {focused && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[planet.size + 0.25, 0.03, 8, 64]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={2} toneMapped={false} /></mesh>}
+      {focused && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[planet.size + 0.25, 0.03, 8, 64]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={1.2} toneMapped={false} /></mesh>}
     </group>
     <Html position={[0, planet.size + 0.45, 0]} center distanceFactor={16} zIndexRange={[5, 0]}>
       <button onClick={() => onFocus(planet.id)} tabIndex={dimmed && !hovered ? -1 : 0} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs backdrop-blur transition-opacity ${dimmed && !hovered ? "pointer-events-none opacity-0" : "opacity-100"} ${focused ? "bg-white/25 text-white" : "bg-black/50 text-white/85"}`}>
@@ -85,7 +85,7 @@ function Satellite({ stock, orbit, selected, onSelect }: { stock: SectorStock; o
       scale={selected ? 1.6 : hovered ? 1.3 : 1}
     >
       <sphereGeometry args={[0.13, 16, 16]} />
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={changeIntensity(stock.change_pct) * 1.5} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={changeIntensity(stock.change_pct) * 0.9} />
     </mesh>
     <Html position={[0, 0.3, 0]} center distanceFactor={9} zIndexRange={[6, 0]} className="pointer-events-none">
       <div className={`whitespace-nowrap rounded bg-black/70 px-2 py-0.5 text-[11px] text-white transition-opacity ${hovered || selected ? "opacity-100" : "opacity-0"}`}><MachineText text={stock.name} /> <span style={{ color }}><T s={stock.change_pct == null ? "—" : `${stock.change_pct > 0 ? "+" : ""}${stock.change_pct.toFixed(2)}%`} /></span></div>

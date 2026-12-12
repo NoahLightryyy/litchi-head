@@ -56,7 +56,7 @@ function Station({ node, at, color, solid, selected, dim, onClick, reducedMotion
     <mesh position={[0, -at[1] / 2, 0]} raycast={() => null}><cylinderGeometry args={[0.02, 0.02, at[1], 6]} /><meshBasicMaterial color={color} transparent opacity={dim ? 0.05 : 0.25} /></mesh>
     <mesh ref={gem}>
       {isCompany ? <boxGeometry args={[0.7, 0.7, 0.7]} /> : <icosahedronGeometry args={[0.55, 0]} />}
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 1 : solid ? 0.45 : 0.25} wireframe={!solid} transparent opacity={dim ? 0.2 : solid ? 0.95 : 0.85} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 0.6 : solid ? 0.45 : 0.25} wireframe={!solid} transparent opacity={dim ? 0.2 : solid ? 0.95 : 0.85} />
     </mesh>
     <Html position={[0, -0.95, 0]} center distanceFactor={12} zIndexRange={[5, 0]}>
       <button onClick={onClick} className={`w-[150px] rounded-lg px-2 py-1 text-center text-[11px] leading-tight backdrop-blur transition ${dim ? "opacity-30" : ""} ${selected ? "bg-white text-black" : "bg-black/60 text-white/90"}`}>

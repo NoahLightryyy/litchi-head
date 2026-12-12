@@ -221,7 +221,7 @@ function FlowReservoir({ flows, days, onPick }: { flows: Flow[]; days: number; o
       onPointerOver={e => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover(v => (v === i ? null : v))}
       onClick={e => { e.stopPropagation(); onPick({ title: `${c.date} 主力资金`, lines: [["主力净流入", yuan(c.value)], ...detail(flows, c.date)] }); }}>
       <boxGeometry args={[bar, Math.max(Math.abs(c.h), 0.02), 0.24]} />
-      <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={hover === i ? 1 : 0.35} />
+      <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={hover === i ? 0.6 : 0.35} />
     </mesh>)}
     <Html position={[0, 0.8, 0.9]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-[11px] text-white/85"><T s={"近 {0} 天主力合计"} v={[columns.length]} /><T s={" "} /><span style={{ color: waterColor }}><T s={yuan(total)} /></span></div>
@@ -340,7 +340,7 @@ function HoldingPillars({ holdings }: { holdings: Holdings }) {
       const color = i < 3 ? "#f6c945" : "#7aa2f7";
       return <group key={item.name} position={[x, 0, z]}>
         <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.18, 0.22, h, 20]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={i < 3 ? 1.2 : 0.45} toneMapped={i >= 3} metalness={0.4} roughness={0.3} /></mesh>
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={i < 3 ? 0.72 : 0.45} toneMapped={i >= 3} metalness={0.4} roughness={0.3} /></mesh>
         <Html position={[0, h + 0.35, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
           <div className="whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-center text-[10px] leading-tight text-white"><p><MachineText text={item.name} /></p><p style={{ color }}><T s={item.weight.toFixed(2)} />%</p></div>
         </Html>
@@ -371,7 +371,7 @@ function Archive({ shelf }: { shelf: Shelf }) {
           const h = 0.42 + ((i * 37) % 9) * 0.017;
           return <mesh key={i} position={[-0.68 + slot * 0.27, 0.15 + row * 0.63 + h / 2, 0.02]} rotation={[0, 0, ((i * 13) % 5 - 2) * 0.02]}>
             <boxGeometry args={[0.2, h, 0.42]} />
-            <meshStandardMaterial color={SHELF_COLORS[k]} emissive={SHELF_COLORS[k]} emissiveIntensity={i < 2 ? 1.6 : 0.35} toneMapped={i >= 2} roughness={0.5} />
+            <meshStandardMaterial color={SHELF_COLORS[k]} emissive={SHELF_COLORS[k]} emissiveIntensity={i < 2 ? 0.96 : 0.35} toneMapped={i >= 2} roughness={0.5} />
           </mesh>;
         })}
         <Html position={[0, 3, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
@@ -403,7 +403,7 @@ function DossierChain({ dossier, reducedMotion }: { dossier: Dossier; reducedMot
     {nodes.map(([x, label, r], i) => <group key={i} position={[x, 1.6, 0]}>
       <mesh ref={i === 1 ? core : undefined}>
         {i === 1 ? <octahedronGeometry args={[r]} /> : <sphereGeometry args={[r, 24, 24]} />}
-        <meshStandardMaterial color={lit ? "#9fb7ff" : "#3a4560"} emissive={lit ? "#7aa2f7" : "#000000"} emissiveIntensity={lit ? (i === 1 ? 2.2 : 1.2) : 0} wireframe={!lit} toneMapped={!lit} />
+        <meshStandardMaterial color={lit ? "#9fb7ff" : "#3a4560"} emissive={lit ? "#7aa2f7" : "#000000"} emissiveIntensity={lit ? (i === 1 ? 1.32 : 0.72) : 0} wireframe={!lit} toneMapped={!lit} />
       </mesh>
       <mesh position={[0, -0.8, 0]}><cylinderGeometry args={[0.03, 0.03, 1.6, 6]} /><meshBasicMaterial color="#7aa2f7" transparent opacity={lit ? 0.35 : 0.12} /></mesh>
       <Html position={[0, r + 0.45, 0]} center distanceFactor={13} zIndexRange={[5, 0]} className="pointer-events-none">
@@ -434,7 +434,7 @@ function PolicySteles({ tablet, reducedMotion }: { tablet: Tablet; reducedMotion
         <div className="whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[11px]" style={{ color }}><T s={"{0} {1} 篇"} v={[label, n]} /></div>
       </Html>
     </group>)}
-    <mesh ref={ring} position={[0, 3.3, 0]}><torusGeometry args={[0.35, 0.05, 12, 48]} /><meshStandardMaterial color="#f6c945" emissive="#f6c945" emissiveIntensity={2.2} toneMapped={false} /></mesh>
+    <mesh ref={ring} position={[0, 3.3, 0]}><torusGeometry args={[0.35, 0.05, 12, 48]} /><meshStandardMaterial color="#f6c945" emissive="#f6c945" emissiveIntensity={1.32} toneMapped={false} /></mesh>
     {tablet.latest.length > 0 && <Html position={[0, 4.0, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="w-[260px] space-y-0.5 rounded-lg bg-black/60 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur">
         {tablet.latest.map((t, i) => <p key={i} className="truncate"><span className="text-[#f6c945]">📜 </span><T s={t} /></p>)}

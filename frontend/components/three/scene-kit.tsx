@@ -126,7 +126,7 @@ export function StageFloor({ radius, color = "#0f1420", rim = "#9fb7ff", y = -0.
   return <group position={[0, y, 0]}>
     <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShadow}><circleGeometry args={[radius, 96]} /><meshStandardMaterial color={color} roughness={0.55} metalness={0.35} /></mesh>
     <Grid position={[0, 0.012, 0]} args={[radius * 2, radius * 2]} cellSize={0.5} cellThickness={0.55} cellColor="#25304a" sectionSize={2.5} sectionThickness={0.9} sectionColor="#3b4d78" fadeDistance={radius * 0.98} fadeStrength={2} fadeFrom={0} />
-    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} raycast={() => null}><torusGeometry args={[radius, 0.03, 6, 160]} /><meshStandardMaterial color={rim} emissive={rim} emissiveIntensity={1.15} toneMapped={false} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} raycast={() => null}><torusGeometry args={[radius, 0.018, 6, 200]} /><meshBasicMaterial color={rim} transparent opacity={0.4} /></mesh>
   </group>;
 }
 

@@ -35,8 +35,8 @@ function Tower({ index, x, reducedMotion }: { index: IndexLite; x: number; reduc
   return <group position={[x, 0, 0]}>
     <mesh position={[0, 0.15, 0]}><cylinderGeometry args={[0.95, 1.05, 0.3, 32]} /><meshStandardMaterial color="#1d2433" metalness={0.5} roughness={0.4} /></mesh>
     <mesh position={[0, 0.3 + h / 2, 0]}><boxGeometry args={[1, h, 1]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.35} transparent opacity={0.85} metalness={0.3} roughness={0.25} /></mesh>
-    {[0.25, 0.5, 0.75].map(f => <mesh key={f} position={[0, 0.3 + h * f, 0]}><boxGeometry args={[1.04, 0.02, 1.04]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={1.3} transparent opacity={0.55} toneMapped={false} /></mesh>)}
-    <mesh ref={top} position={[0, 0.3 + h + 0.45, 0]}><octahedronGeometry args={[0.32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.6} toneMapped={false} /></mesh>
+    {[0.25, 0.5, 0.75].map(f => <mesh key={f} position={[0, 0.3 + h * f, 0]}><boxGeometry args={[1.04, 0.02, 1.04]} /><meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.78} transparent opacity={0.55} toneMapped={false} /></mesh>)}
+    <mesh ref={top} position={[0, 0.3 + h + 0.45, 0]}><octahedronGeometry args={[0.32]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.56} toneMapped={false} /></mesh>
     <Html position={[0, 0.3 + h + 1.25, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center backdrop-blur">
         <p className="text-xs text-white/75"><MachineText text={index.name} /></p>
@@ -53,8 +53,8 @@ function BeaconPost({ beacon, onPick }: { beacon: Beacon; onPick: (id: string) =
   return <group position={beacon.position}
     onClick={e => { e.stopPropagation(); onPick(beacon.id); }}
     onPointerOver={e => { e.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
-    <mesh position={[0, beacon.height / 2, 0]}><cylinderGeometry args={[0.22, 0.3, beacon.height, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 1.3 : 0.5} /></mesh>
-    <mesh position={[0, beacon.height + 0.2, 0]}><sphereGeometry args={[0.2, 16, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 3.2 : 2.2} toneMapped={false} /></mesh>
+    <mesh position={[0, beacon.height / 2, 0]}><cylinderGeometry args={[0.22, 0.3, beacon.height, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 0.78 : 0.5} /></mesh>
+    <mesh position={[0, beacon.height + 0.2, 0]}><sphereGeometry args={[0.2, 16, 16]} /><meshStandardMaterial color={beacon.color} emissive={beacon.color} emissiveIntensity={hovered ? 1.92 : 1.32} toneMapped={false} /></mesh>
     <Html position={[0, beacon.height + 0.65, 0]} center distanceFactor={13} zIndexRange={[5, 0]}>
       <button onClick={() => onPick(beacon.id)} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] backdrop-blur ${hovered ? "bg-white/25 text-white" : "bg-black/55 text-white/85"}`}>
         <MachineText text={beacon.name} /> <span style={{ color: beacon.color }}><T s={beacon.change_pct > 0 ? "+" : ""} /><T s={beacon.change_pct.toFixed(2)} />%</span>

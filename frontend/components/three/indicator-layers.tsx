@@ -113,7 +113,7 @@ function Marker({ signal, at, onPick }: { signal: Signal; at: Vec3; onPick: (p: 
   return <group position={[at[0], y, at[2] + 0.08]}
     onPointerOver={e => { e.stopPropagation(); setHover(true); }} onPointerOut={() => setHover(false)}
     onClick={e => { e.stopPropagation(); onPick(signalPick(signal)); }}>
-    <mesh rotation={[up ? 0 : Math.PI, 0, 0]}><coneGeometry args={[0.09, 0.22, 12]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={hover ? 1.2 : 0.6} /></mesh>
+    <mesh rotation={[up ? 0 : Math.PI, 0, 0]}><coneGeometry args={[0.09, 0.22, 12]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={hover ? 0.72 : 0.6} /></mesh>
     <mesh><sphereGeometry args={[0.2, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     <Html position={[0, up ? -0.22 : 0.22, 0]} center distanceFactor={14} zIndexRange={[6, 0]} className="pointer-events-none">
       <div className={`whitespace-nowrap rounded px-1 text-[9px] font-medium ${hover ? "bg-black/85" : "bg-black/50"} ${signal.distorted ? "opacity-50" : ""}`} style={{ color }}><T s={hover ? `${signal.date.slice(5)} ${signal.title}${signal.distorted ? "（可能失真）" : ""}` : `${signalWord(signal)}${signal.distorted ? "?" : ""}`} /></div>

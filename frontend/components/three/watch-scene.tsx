@@ -17,7 +17,7 @@ export function WatchScene({ stocks, selected, onSelect, reducedMotion }: { stoc
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 10, 14], fov: 45 }} onPointerMissed={e => { if (onCanvas(e)) onSelect(null); }}>
     <SpaceBackdrop reducedMotion={reducedMotion} />
     <pointLight position={[0, 0.5, 0]} intensity={40} color="#faf089" distance={25} />
-    <mesh><sphereGeometry args={[0.9, 32, 32]} /><meshStandardMaterial color="#faf089" emissive="#f6c945" emissiveIntensity={1.4} /></mesh>
+    <mesh><sphereGeometry args={[0.9, 32, 32]} /><meshStandardMaterial color="#faf089" emissive="#f6c945" emissiveIntensity={0.84} /></mesh>
     {rings.map(r => <mesh key={r} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[r - 0.02, r + 0.02, 128]} /><meshBasicMaterial color="#faf089" transparent opacity={0.18} /></mesh>)}
     {stocks.map((s, i) => <Planet key={s.code} stock={s} slot={slots[i]} paused={selected !== null || reducedMotion} selected={selected === s.code} onSelect={onSelect} />)}
     <OrbitControls enablePan={false} minDistance={6} maxDistance={30} maxPolarAngle={Math.PI / 2.1} />

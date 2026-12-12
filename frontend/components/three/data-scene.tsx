@@ -47,7 +47,7 @@ function Generator({ source, position, selected, onSelect, reducedMotion }: { so
   return <group position={position}
     onClick={e => { e.stopPropagation(); onSelect(source.name); }}
     onPointerOver={e => { e.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
-    <mesh ref={body} position={[0, h / 2, 0]}><cylinderGeometry args={[0.35, 0.45, h, 20]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={selected || hovered ? 1 : 0.4} metalness={0.4} roughness={0.35} /></mesh>
+    <mesh ref={body} position={[0, h / 2, 0]}><cylinderGeometry args={[0.35, 0.45, h, 20]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={selected || hovered ? 0.6 : 0.4} metalness={0.4} roughness={0.35} /></mesh>
     <group ref={blades} position={[0, h + 0.1, 0.3]}>
       {[0, 1, 2].map(k => <mesh key={k} rotation={[0, 0, (k * Math.PI * 2) / 3]} position={[0, 0, 0]}><boxGeometry args={[0.08, 0.9, 0.04]} /><meshStandardMaterial color="#dfe6f3" emissive={color} emissiveIntensity={0.3} /></mesh>)}
     </group>

@@ -48,7 +48,7 @@ function Table({ table, reducedMotion }: { table: DebateTable; reducedMotion: bo
   return <group>
     <mesh position={[0, 0.75, 0]} castShadow receiveShadow><cylinderGeometry args={[2.2, 2.2, 0.14, 64]} /><meshStandardMaterial color="#2a2f3a" metalness={0.6} roughness={0.35} /></mesh>
     <mesh position={[0, 0.38, 0]}><cylinderGeometry args={[0.25, 0.45, 0.75, 24]} /><meshStandardMaterial color="#1c212b" /></mesh>
-    <mesh ref={holo} position={[0, 1.55, 0]}><octahedronGeometry args={[0.38]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.6} wireframe /></mesh>
+    <mesh ref={holo} position={[0, 1.55, 0]}><octahedronGeometry args={[0.38]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.96} wireframe /></mesh>
     <Html position={[0, 2.35, 0]} center distanceFactor={9} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center backdrop-blur">
         <p className="text-sm font-semibold" style={{ color }}><T s={table.vote.consensus ?? "暂无共识"} /></p>
@@ -95,7 +95,7 @@ function Pillar({ seat, score, color, lit }: { seat: { position: [number, number
   const [x, , z] = seat.position;
   const k = 1.75 / 3.4; // 从座位往桌子中心收，落在桌面边缘
   return <group position={[x * k, 0.82, z * k]}>
-    <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.09, 0.09, h, 16]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 1.4 : 0.45} transparent opacity={0.9} /></mesh>
+    <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.09, 0.09, h, 16]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 0.84 : 0.45} transparent opacity={0.9} /></mesh>
     <Html position={[0, h + 0.18, 0]} center distanceFactor={8} zIndexRange={[5, 0]} className="pointer-events-none">
       <div className="whitespace-nowrap text-[10px] font-semibold" style={{ color }}>{score == null ? "—" : Math.round(score)}</div>
     </Html>
@@ -112,9 +112,9 @@ function Gauge({ score, confidence, reducedMotion }: { score: number | null | un
     <mesh><torusGeometry args={[1.05, 0.015, 8, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.12} /></mesh>
     <mesh><torusGeometry args={[0.8, 0.015, 8, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.12} /></mesh>
     <group ref={g}>
-      {outer > 0 && <mesh><torusGeometry args={[1.05, 0.05, 10, 96, outer]} /><meshStandardMaterial color="#f6ad55" emissive="#f6ad55" emissiveIntensity={1.1} /></mesh>}
+      {outer > 0 && <mesh><torusGeometry args={[1.05, 0.05, 10, 96, outer]} /><meshStandardMaterial color="#f6ad55" emissive="#f6ad55" emissiveIntensity={0.66} /></mesh>}
     </group>
-    {inner > 0 && <mesh><torusGeometry args={[0.8, 0.04, 10, 96, inner]} /><meshStandardMaterial color="#7aa2f7" emissive="#7aa2f7" emissiveIntensity={1.1} /></mesh>}
+    {inner > 0 && <mesh><torusGeometry args={[0.8, 0.04, 10, 96, inner]} /><meshStandardMaterial color="#7aa2f7" emissive="#7aa2f7" emissiveIntensity={0.66} /></mesh>}
   </group>;
 }
 
