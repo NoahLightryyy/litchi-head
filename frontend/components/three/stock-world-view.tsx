@@ -34,6 +34,7 @@ function toLoad<T>(q: { isPending: boolean; isError: boolean; error: unknown; da
 export function StockWorldView({ code, reducedMotion }: { code: string; reducedMotion: boolean }) {
   const [focus, setFocus] = useState<StationId | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
+  const [flowDays, setFlowDays] = useState(20);
   const quoteQ = useStockQuote(code);
   const barsQ = useRawDaily(code, 120);
   const flowQ = useCapitalFlow(code);
@@ -77,7 +78,7 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
   return <div className="absolute inset-0">
     <StockScene quote={quote.state === "ok" ? { state: "ok", data: { name: quote.data.name, price: quote.data.price, change_pct: quote.data.change_pct } } : quote}
       bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust}
-      focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} />
+      flowDays={flowDays} focus={focus} onFocus={id => { setFocus(id); setPick(null); }} onPick={setPick} reducedMotion={reducedMotion} />
 
     <Glass className="absolute left-4 top-20 z-10 w-72">
       <p className="text-base font-semibold text-white">{quote.state === "ok" ? quote.data.name : code} <span className="text-xs text-white/50">{code}</span></p>
@@ -96,14 +97,14 @@ export function StockWorldView({ code, reducedMotion }: { code: string; reducedM
       </div>
       {pick
         ? <dl className="mt-3 space-y-1 text-sm">{pick.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}</dl>
-        : <StationSummary id={station.id} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
+        : <StationSummary id={station.id} flowDays={flowDays} onFlowDays={setFlowDays} bars={bars} flows={flows} reports={reports} debate={debate} battle={battle} trust={trust} />}
       {!pick && station.id === "kline" && <Link href={`/3d/kline?code=${code}`} className="mt-3 inline-block rounded-full bg-[#7aa2f7]/80 px-3 py-1 text-xs font-medium text-white hover:bg-[#7aa2f7]">进入 K 线馆：翻全部历史、看指标和金叉死叉 →</Link>}
       <p className="mt-3 text-[11px] text-white/40">3D 只为直观，精确数字以卡片和「打开页面内容」里的表格为准；不构成投资建议。</p>
     </Glass>}
   </div>;
 }
 
-function StationSummary({ id, bars, flows, reports, debate, battle, trust }: { battle: Load<Battle>; trust: Load<TrustLike[]>; id: StationId; bars: Load<{ date: string; close: number }[]>; flows: Load<{ date: string; main_net_inflow: number; retail_net_inflow: number; institutional_net_inflow: number }[]>; reports: Load<{ report_date: string; roe: number; gross_margin: number | null; net_profit_margin: number; revenue_growth: number; net_profit_growth: number; debt_ratio: number }[]>; debate: Load<DebateTable> }) {
+function StationSummary({ id, flowDays, onFlowDays, bars, flows, reports, debate, battle, trust }: { flowDays: number; onFlowDays: (n: number) => void; battle: Load<Battle>; trust: Load<TrustLike[]>; id: StationId; bars: Load<{ date: string; close: number }[]>; flows: Load<{ date: string; main_net_inflow: number; retail_net_inflow: number; institutional_net_inflow: number }[]>; reports: Load<{ report_date: string; roe: number; gross_margin: number | null; net_profit_margin: number; revenue_growth: number; net_profit_growth: number; debt_ratio: number }[]>; debate: Load<DebateTable> }) {
   const load = id === "kline" ? bars : id === "flow" ? flows : id === "finance" ? reports : id === "battle" ? battle : id === "trust" ? trust : debate;
   if (load.state !== "ok") return <p className={`mt-3 text-sm ${load.state === "error" ? "text-[#ffb4ae]" : "text-white/70"}`}>{load.state === "loading" ? "读取中…" : load.message}</p>;
   const rows: [string, string][] = [];
@@ -114,9 +115,22 @@ function StationSummary({ id, bars, flows, reports, debate, battle, trust }: { b
     foot = "腾讯原始日线（未复权），单一来源。";
   }
   if (id === "flow" && flows.state === "ok") {
-    const { columns, total } = flowColumns(flows.data);
-    rows.push(["天数", `${columns.length} 天`], ["主力合计", yuan(total)], ["最近一天", `${columns.at(-1)?.date ?? "—"} ${yuan(columns.at(-1)?.value)}`]);
-    foot = "单位换算：1 亿 = 1e8 元。";
+    const { columns, total } = flowColumns(flows.data, { limit: flowDays });
+    const available = flowColumns(flows.data, { limit: Infinity }).columns.length;
+    const options = [20, 60, 120].filter((n, i) => i === 0 || available > [20, 60, 120][i - 1]);
+    return <>
+      <div className="mt-3 flex items-center gap-1 text-xs">
+        <span className="mr-1 text-white/55">看最近</span>
+        {options.map(n => <button key={n} onClick={() => onFlowDays(n)} className={`rounded px-2 py-0.5 ${flowDays === n ? "bg-white/25 text-white" : "bg-white/5 text-white/70 hover:bg-white/10"}`}>{Math.min(n, available)} 天</button>)}
+      </div>
+      <dl className="mt-2 space-y-1 text-sm">
+        <div className="flex justify-between"><dt className="text-white/55">{columns[0]?.date ?? "—"} 起 · {columns.length} 天</dt><dd style={{ color: total > 0 ? "#e5534b" : total < 0 ? "#2ea043" : undefined }}>合计 {yuan(total)}</dd></div>
+      </dl>
+      <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto pr-1 text-xs">
+        {[...columns].reverse().map(c => <li key={c.date} className="flex justify-between gap-2"><span className="text-white/70">{c.date}</span><span style={{ color: c.color }}>{yuan(c.value)}</span></li>)}
+      </ul>
+      <p className="mt-2 text-[11px] text-white/45">每天的主力净流入，最新在上；数据源最多给 {available} 天。{available <= 1 ? "只有一天通常是刚上市的新股，还没有更早的记录。" : ""}单位换算：1 亿 = 1e8 元。</p>
+    </>;
   }
   if (id === "finance" && reports.state === "ok") {
     const r = [...reports.data].sort((a, b) => b.report_date.localeCompare(a.report_date))[0];

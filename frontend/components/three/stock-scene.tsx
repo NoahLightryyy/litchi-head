@@ -24,6 +24,8 @@ export interface Battle { points: MinutePoint[]; ref: number | null; asOf: strin
 export interface StockSceneProps {
   quote: Load<Quote>; bars: Load<Bar[]>; flows: Load<Flow[]>; reports: Load<Report[]>; debate: Load<DebateTable>; battle: Load<Battle>; trust: Load<TrustLike[]>;
   focus: StationId | null; onFocus: (id: StationId | null) => void; onPick: (p: Pick | null) => void; reducedMotion: boolean;
+  /** 资金水库摆最近多少天的柱子（默认 20）。 */
+  flowDays?: number;
   /** 只摆这几个展台；不给就是个股的全部六个。 */
   only?: StationId[];
 }
@@ -39,7 +41,7 @@ export function StockScene(props: StockSceneProps) {
     <Pedestal quote={props.quote} reducedMotion={props.reducedMotion} />
     {list.map(st => <StationBase key={st.id} station={st} active={focus === st.id} onFocus={onFocus}>
       {st.id === "kline" && <Gate load={props.bars}>{bars => <KlineMountain bars={bars} onPick={onPick} />}</Gate>}
-      {st.id === "flow" && <Gate load={props.flows}>{flows => <FlowReservoir flows={flows} onPick={onPick} />}</Gate>}
+      {st.id === "flow" && <Gate load={props.flows}>{flows => <FlowReservoir flows={flows} days={props.flowDays ?? 20} onPick={onPick} />}</Gate>}
       {st.id === "finance" && <Gate load={props.reports}>{reports => <FinanceCity reports={reports} onPick={onPick} />}</Gate>}
       {st.id === "debate" && <Gate load={props.debate}>{table => <MiniTable table={table} />}</Gate>}
       {st.id === "battle" && <Gate load={props.battle}>{b => <Battlefield battle={b} onPick={onPick} reducedMotion={props.reducedMotion} />}</Gate>}
@@ -150,8 +152,9 @@ function KlineMountain({ bars, onPick }: { bars: Bar[]; onPick: (p: Pick) => voi
   </group>;
 }
 
-function FlowReservoir({ flows, onPick }: { flows: Flow[]; onPick: (p: Pick) => void }) {
-  const { columns, total, level } = useMemo(() => flowColumns(flows), [flows]);
+function FlowReservoir({ flows, days, onPick }: { flows: Flow[]; days: number; onPick: (p: Pick) => void }) {
+  const { columns, total, level } = useMemo(() => flowColumns(flows, { limit: days }), [flows, days]);
+  const bar = Math.min(0.24, (7 / Math.max(1, columns.length)) * 0.8); // 天数多时柱子变细，不挤在一起
   const [hover, setHover] = useState<number | null>(null);
   useHoverCursor(hover !== null);
   const base = 2.4; // 玻璃台面高度：往上是流入，往下是流出
@@ -165,7 +168,7 @@ function FlowReservoir({ flows, onPick }: { flows: Flow[]; onPick: (p: Pick) => 
     {columns.map((c, i) => <mesh key={c.date} position={[c.x, base + c.h / 2, 0]}
       onPointerOver={e => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover(v => (v === i ? null : v))}
       onClick={e => { e.stopPropagation(); onPick({ title: `${c.date} 主力资金`, lines: [["主力净流入", yuan(c.value)], ...detail(flows, c.date)] }); }}>
-      <boxGeometry args={[0.24, Math.max(Math.abs(c.h), 0.02), 0.24]} />
+      <boxGeometry args={[bar, Math.max(Math.abs(c.h), 0.02), 0.24]} />
       <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={hover === i ? 1 : 0.35} />
     </mesh>)}
     <Html position={[0, 0.8, 0.9]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none">

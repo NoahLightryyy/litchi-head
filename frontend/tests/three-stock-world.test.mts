@@ -5,6 +5,8 @@ import { DOWN, FLAT, UP } from "../lib/three/world.ts";
 
 const bar = (date: string, open: number, close: number, high = Math.max(open, close) + 1, low = Math.min(open, close) - 1, volume = 1000) => ({ date, open, close, high, low, volume });
 
+const f = (date: string, v: number) => ({ date, main_net_inflow: v, retail_net_inflow: 0, institutional_net_inflow: 0 });
+
 test("展台：六个，围在中央四周，相机在展台外侧", () => {
   const list = s.stations();
   assert.deepEqual(list.map(x => x.id), ["kline", "battle", "finance", "debate", "trust", "flow"]);
@@ -33,7 +35,6 @@ test("均线：不足 n 天不算", () => {
 });
 
 test("资金：流入向上红、流出向下绿，最大的顶到 height，水位是净流入占比", () => {
-  const f = (date: string, v: number) => ({ date, main_net_inflow: v, retail_net_inflow: 0, institutional_net_inflow: 0 });
   const { columns, total, level } = s.flowColumns([f("a", 2e8), f("b", -1e8), f("c", Number.NaN)], { height: 2 });
   assert.equal(columns.length, 2, "坏数据剔除");
   assert.equal(columns[0].h, 2); assert.equal(columns[0].color, UP);
@@ -41,6 +42,14 @@ test("资金：流入向上红、流出向下绿，最大的顶到 height，水�
   assert.equal(total, 1e8);
   assert.ok(Math.abs(level - 1 / 3) < 1e-9);
   assert.deepEqual(s.flowColumns([]).columns, []);
+});
+
+test("资金水库：limit 控制摆几天，Infinity 就是数据源给的全部", () => {
+  const many = Array.from({ length: 120 }, (_, i) => f(`d${String(i).padStart(3, "0")}`, i % 2 ? 1e8 : -1e8));
+  assert.equal(s.flowColumns(many).columns.length, 20, "默认 20 天");
+  assert.equal(s.flowColumns(many, { limit: 60 }).columns.length, 60);
+  assert.equal(s.flowColumns(many, { limit: Infinity }).columns.length, 120);
+  assert.equal(s.flowColumns(many, { limit: 60 }).columns[0].date, "d060", "取的是最近的 60 天");
 });
 
 test("金额：1 亿 = 1e8 元", () => {
