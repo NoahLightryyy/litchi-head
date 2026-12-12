@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/shared/t";
 import { useCallback } from "react";
 import { BarChart3, TrendingUp, Newspaper } from "lucide-react";
 import { useMarketIndices, useMacroBrief, useHotNews } from "@/lib/hooks/use-market";
@@ -33,7 +34,7 @@ export default function MacroPage() {
       <section>
         <div className="flex items-center gap-2 mb-3">
           <TrendingUp className="w-4 h-4 text-accent-blue" />
-          <h2 className="text-sm font-semibold text-text-primary">三大指数</h2>
+          <h2 className="text-sm font-semibold text-text-primary"><T s={"三大指数"} /></h2>
         </div>
         <MarketIndices
           indices={indicesQuery.data?.data ?? []}
@@ -51,7 +52,7 @@ export default function MacroPage() {
         <section>
           <div className="flex items-center gap-2 mb-3">
             <BarChart3 className="w-4 h-4 text-accent-blue" />
-            <h2 className="text-sm font-semibold text-text-primary">板块排行榜</h2>
+            <h2 className="text-sm font-semibold text-text-primary"><T s={"板块排行榜"} /></h2>
           </div>
           <SectorFundingPanels />
         </section>
@@ -60,8 +61,8 @@ export default function MacroPage() {
         <section>
           <div className="flex items-center gap-2 mb-3">
             <TrendingUp className="w-4 h-4 text-accent-blue" />
-            <h2 className="text-sm font-semibold text-text-primary">指数摘要</h2>
-            <span className="text-xs text-text-muted ml-auto">自动生成</span>
+            <h2 className="text-sm font-semibold text-text-primary"><T s={"指数摘要"} /></h2>
+            <span className="text-xs text-text-muted ml-auto"><T s={"自动生成"} /></span>
           </div>
           <MacroBrief
             brief={briefQuery.data?.data ?? null}
@@ -78,8 +79,8 @@ export default function MacroPage() {
       <section>
         <div className="flex items-center gap-2 mb-3">
           <Newspaper className="w-4 h-4 text-accent-blue" />
-          <h2 className="text-sm font-semibold text-text-primary">热点快讯</h2>
-          <span className="text-xs text-text-muted ml-auto">主题提取 · 点击词云查看报道</span>
+          <h2 className="text-sm font-semibold text-text-primary"><T s={"热点快讯"} /></h2>
+          <span className="text-xs text-text-muted ml-auto"><T s={"主题提取 · 点击词云查看报道"} /></span>
         </div>
         <div className="rounded-lg border border-bg-tertiary bg-bg-secondary divide-y divide-bg-tertiary">
           {newsQuery.isLoading ? (
@@ -90,8 +91,8 @@ export default function MacroPage() {
             </div>
           ) : newsQuery.isError && !newsQuery.data ? (
             <div className="p-4 text-center">
-              <p className="text-sm text-text-muted mb-2">热点快讯加载失败</p>
-              <button onClick={() => void newsQuery.refetch()} className="text-xs text-accent-blue hover:underline">重新加载</button>
+              <p className="text-sm text-text-muted mb-2"><T s={"热点快讯加载失败"} /></p>
+              <button onClick={() => void newsQuery.refetch()} className="text-xs text-accent-blue hover:underline"><T s={"重新加载"} /></button>
             </div>
           ) : newsQuery.data && newsQuery.data.data.length > 0 ? (
             <div>
@@ -102,7 +103,7 @@ export default function MacroPage() {
             </div>
           ) : (
             <div className="p-4">
-              <p className="text-xs text-text-muted text-center py-4">暂无实时快讯</p>
+              <p className="text-xs text-text-muted text-center py-4"><T s={"暂无实时快讯"} /></p>
             </div>
           )}
         </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/components/shared/locale-provider";
+import { T } from "@/components/shared/t";
 import { useFinancials, useValuation, useIndicators } from "@/lib/hooks/use-stock";
 import type { FinancialMetrics, ValuationMetrics } from "@/lib/types/stock";
 
@@ -41,8 +43,8 @@ export function FinancialPanel({ code }: FinancialPanelProps) {
     return (
       <div className="text-center py-8">
         <div className="text-3xl mb-3">🏛️</div>
-        <p className="text-sm text-text-muted">暂无财务数据</p>
-        <p className="text-xs text-text-muted mt-1">财务指标数据暂不可用</p>
+        <p className="text-sm text-text-muted"><T s={"暂无财务数据"} /></p>
+        <p className="text-xs text-text-muted mt-1"><T s={"财务指标数据暂不可用"} /></p>
       </div>
     );
   }
@@ -56,17 +58,15 @@ export function FinancialPanel({ code }: FinancialPanelProps) {
       {indicators?.industry && (
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-accent-blue bg-accent-blue/10 px-2.5 py-1 rounded-full">
-            {indicators.industry}
+            <T s={indicators.industry} />
           </span>
           <span className="text-xs text-text-muted">
-            {chainPositionLabel(indicators.chain_position)}
-            {" · "}动态筛选 {relevantIds.size} 个关键指标
-          </span>
+            <T s={"{0}{1}动态筛选 {2} 个关键指标"} v={[chainPositionLabel(indicators.chain_position), " · ", relevantIds.size]} /></span>
         </div>
       )}
 
       {/* 估值概览 */}
-      {valuation ? <ValuationGrid valuation={valuation} /> : <p className="text-xs text-text-muted">估值暂未计算：尚缺可核验时点及股本范围的总市值。</p>}
+      {valuation ? <ValuationGrid valuation={valuation} /> : <p className="text-xs text-text-muted"><T s={"估值暂未计算：尚缺可核验时点及股本范围的总市值。"} /></p>}
 
       {/* 最新财务指标（按行业过滤） */}
       {latest && (
@@ -77,11 +77,11 @@ export function FinancialPanel({ code }: FinancialPanelProps) {
       )}
 
       {latest && <div className="text-xs text-text-muted space-y-2">
-        <p>报告期：{latest.report_date} · 点击带 ⓘ 的指标查看含义与用途</p>
-        {latest.gross_margin_evidence && <details><summary className="cursor-pointer">毛利率数据与计算依据{latest.gross_margin == null ? "（暂缺）" : ""}</summary>
-          <p className="mt-2">{latest.gross_margin_evidence.reason}</p>
-          <p>营业收入：{latest.gross_margin_evidence.revenue?.toLocaleString() ?? "暂缺"} 元；营业成本：{latest.gross_margin_evidence.cost?.toLocaleString() ?? "暂缺"} 元</p>
-          {latest.gross_margin_evidence.source_url?.startsWith("https://quotes.sina.cn/") && <a className="underline" href={latest.gross_margin_evidence.source_url} target="_blank" rel="noreferrer">查看原始利润表数据</a>}
+        <p><T s={"报告期：{0} · 点击带 ⓘ 的指标查看含义与用途"} v={[latest.report_date]} /></p>
+        {latest.gross_margin_evidence && <details><summary className="cursor-pointer"><T s={"毛利率数据与计算依据"} /><T s={latest.gross_margin == null ? "（暂缺）" : ""} /></summary>
+          <p className="mt-2"><T s={latest.gross_margin_evidence.reason} /></p>
+          <p><T s={"营业收入："} /><T s={latest.gross_margin_evidence.revenue?.toLocaleString() ?? "暂缺"} /><T s={" "} /><T s={"元；营业成本："} /><T s={latest.gross_margin_evidence.cost?.toLocaleString() ?? "暂缺"} /><T s={" "} /><T s={"元"} /></p>
+          {latest.gross_margin_evidence.source_url?.startsWith("https://quotes.sina.cn/") && <a className="underline" href={latest.gross_margin_evidence.source_url} target="_blank" rel="noreferrer"><T s={"查看原始利润表数据"} /></a>}
         </details>}
       </div>}
       {/* 历史报告期对比 */}
@@ -123,7 +123,7 @@ function ValuationGrid({ valuation }: { valuation: ValuationMetrics }) {
 
   return (
     <div>
-      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">估值概览</h4>
+      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider"><T s={"估值概览"} /></h4>
       <div className="grid grid-cols-4 gap-3">
         {items.map((item) => (
           <div
@@ -132,11 +132,11 @@ function ValuationGrid({ valuation }: { valuation: ValuationMetrics }) {
           >
             <div className="text-xs text-text-muted mb-1"><FinancialTerm id={item.id} label={item.label} /></div>
             <div className={`text-lg font-bold font-number ${item.color}`}>
-              {item.formatter
+              <T s={item.formatter
                 ? item.formatter(item.value)
                 : item.value != null && item.value > 0
                   ? item.value.toFixed(2)
-                  : "--"}
+                  : "--"} />
             </div>
           </div>
         ))}
@@ -236,7 +236,7 @@ function FinancialMetricsDetail({
       {sections.map((section) => (
         <div key={section.title}>
           <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">
-            {section.title}
+            <T s={section.title} />
           </h4>
           <div className={`grid grid-cols-1 ${section.cols === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"} gap-3`}>
             {section.items.map((item) => (
@@ -247,7 +247,7 @@ function FinancialMetricsDetail({
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs text-text-muted"><FinancialTerm id={item.id} label={item.label} /></span>
                   <span className={`font-number text-sm font-medium ${metricColor(item)}`}>
-                    {formatMetric(item)}
+                    <T s={formatMetric(item)} />
                   </span>
                 </div>
               </div>
@@ -273,6 +273,7 @@ function formatMetric(item: SectionItem): string {
 /* ── 历史报告期对比表 ── */
 
 function HistoricalTable({ periods }: { periods: FinancialMetrics[] }) {
+  const { t: tr } = useLocale();
   const columns = [
     { key: "report_date" as const, label: "报告期", format: (v: string) => v.slice(0, 7) },
     { key: "roe" as const, label: "ROE(%)", format: (v: number) => v.toFixed(1) },
@@ -286,7 +287,7 @@ function HistoricalTable({ periods }: { periods: FinancialMetrics[] }) {
 
   return (
     <div>
-      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider">历史对比</h4>
+      <h4 className="text-xs font-medium text-text-muted mb-2 uppercase tracking-wider"><T s={"历史对比"} /></h4>
       <div className="overflow-x-auto rounded-lg border border-bg-tertiary">
         <table className="w-full text-xs">
           <thead>
@@ -305,8 +306,8 @@ function HistoricalTable({ periods }: { periods: FinancialMetrics[] }) {
                 className="border-t border-bg-tertiary hover:bg-bg-tertiary/30 transition-colors"
               >
                 {columns.map((col) => (
-                  <td key={col.key} title={col.key === "gross_margin" ? period.gross_margin_evidence?.reason : undefined} className="px-3 py-2 font-number text-text-primary whitespace-nowrap">
-                    {col.format(period[col.key] as never)}
+                  <td key={col.key} title={tr(String((col.key === "gross_margin" ? period.gross_margin_evidence?.reason : undefined) || "")) || undefined} className="px-3 py-2 font-number text-text-primary whitespace-nowrap">
+                    <T s={col.format(period[col.key] as never)} />
                   </td>
                 ))}
               </tr>

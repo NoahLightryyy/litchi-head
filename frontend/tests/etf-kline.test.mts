@@ -8,6 +8,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import ts from "typescript";
 import { parseEtfKline, requireEtfKline, type EtfKline } from "../lib/etf-kline.ts";
 import * as etfKline from "../lib/etf-kline.ts";
+import * as priceJumpsModule from "../lib/price-jumps.ts";
 import * as periods from "../lib/raw-period.ts";
 
 const fixture = (): EtfKline => ({
@@ -72,6 +73,7 @@ const require = createRequire(componentUrl);
 new Function("require", "module", "exports", compiled)((name: string) => {
   if (name === "@/lib/api/client") return {};
   if (name === "@/lib/etf-kline") return etfKline;
+  if (name === "@/lib/price-jumps") return priceJumpsModule;
   if (name === "@/lib/raw-period") return periods;
   if (name === "@/components/stock/candlestick-chart") return {
     CandlestickChart: (props: { data: { close: number }[]; pricePrecision: number; volumeLabel: string }) => createElement("div", { "aria-label": "test-chart" }, `${props.pricePrecision}位 ${props.volumeLabel} ${props.data.length}根 ${props.data.at(-1)?.close}`),

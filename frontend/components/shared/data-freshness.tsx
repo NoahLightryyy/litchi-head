@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/shared/t";
 /** 数据新鲜度标签：显示数据采集时间与距今年限 */
 export function DataFreshnessTag({ fetchedAt }: { fetchedAt: string | null }) {
   if (!fetchedAt) return null;
@@ -34,9 +35,9 @@ export function DataFreshnessTag({ fetchedAt }: { fetchedAt: string | null }) {
 
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-xs text-text-muted">数据时间</span>
+      <span className="text-xs text-text-muted"><T s={"数据时间"} /></span>
       <span className={`text-xs font-number ${colorClass}`}>
-        {timeStr} ({freshness})
+        <T s={timeStr} /> (<T s={freshness} />)
       </span>
     </div>
   );

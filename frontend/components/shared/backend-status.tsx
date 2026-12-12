@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/shared/t";
 import { useLocale } from "./locale-provider";
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
@@ -92,10 +93,10 @@ export function BackendDiagnosticsNotice({
     <details className="px-4 py-2 text-xs text-text-muted border-b border-bg-tertiary">
       <summary className="cursor-pointer">
         <span aria-hidden="true" className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mx-1.5" />
-        {summary}
-        {!message && issues.some(([name]) => name === "all_stocks") && ` · ${t(
-          diagnose?.checks.all_stocks?.errorCode === "STOCK_CATALOG_PARTIAL" ? "股票名称搜索可能不完整" : "股票名称搜索暂不可用")}`}
-        {!message && backupFailures.length > 0 && ` · ${t("指数已使用备用来源")}`}
+        <T s={summary} />
+        <T s={!message && issues.some(([name]) => name === "all_stocks") && ` · ${t(
+          diagnose?.checks.all_stocks?.errorCode === "STOCK_CATALOG_PARTIAL" ? "股票名称搜索可能不完整" : "股票名称搜索暂不可用")}`} />
+        <T s={!message && backupFailures.length > 0 && ` · ${t("指数已使用备用来源")}`} />
       </summary>
       <div className="mt-2 space-y-2">
         <p>{t("以下为已访问数据服务的诊断；各页面的数据可用性以对应内容提示为准。")}</p>
@@ -108,8 +109,8 @@ export function BackendDiagnosticsNotice({
               const details = [...new Set([check.message, check.error].filter(Boolean))];
               return (
                 <li key={name}>
-                  {label ? `${t(label)} (${name})` : name}：{t(status)}
-                  {details.length > 0 && ` · ${details.join("；")}`}
+                  <T s={label ? `${t(label)} (${name})` : name} />：{t(status)}
+                  <T s={details.length > 0 && ` · ${details.join("；")}`} />
                 </li>
               );
             })}
@@ -192,6 +193,7 @@ export function BackendStatusIndicator() {
 
 /* ── 顶部栏右侧连接状态小点 ── */
 export function HeaderStatusDot() {
+  const { t: tr } = useLocale();
   const { t } = useLocale();
   const [state, setState] = useState<BackendState>("checking");
   const [message, setMessage] = useState<string | null>(null);
@@ -244,7 +246,7 @@ export function HeaderStatusDot() {
   const title = t(message ?? label);
 
   return (
-    <span className="flex items-center gap-1.5 text-xs text-text-muted" title={title}>
+    <span className="flex items-center gap-1.5 text-xs text-text-muted" title={tr(String((title) || "")) || undefined}>
       <span className={`inline-block w-1.5 h-1.5 rounded-full ${dot}`} />
       {t(label)}
     </span>

@@ -1,3 +1,4 @@
+import { T } from "@/components/shared/t";
 import type { MarketMeta, SectorItem } from "@/lib/types/market";
 import { boardNoticeSummary, marketNoticeFacts, sectorNoticeFacts } from "@/lib/market-notice";
 import { sectorTimeRange } from "@/lib/sector-availability";
@@ -24,13 +25,13 @@ export function MarketDataNotice({ meta, refreshError, diagnosticsOnly, sectors,
     return <div className={`mb-3 rounded-md border px-3 py-2 text-xs ${warning
       ? "border-amber-500/20 bg-amber-500/10 text-amber-700"
       : "border-bg-tertiary bg-bg-secondary text-text-muted"}`}>
-      <p role="status">{status} {source === "sina" ? "服务更新时间" : "行情时间"}：{sectorTimeRange(sectors, source)}</p>
-      {source === "sina" && <p className="mt-1">来源未提供逐板块报价时间；以上为服务更新时间。</p>}
-      {warnings.map(fact => <p key={fact} className="mt-1">{fact}</p>)}
+      <p role="status"><T s={status} /> <T s={source === "sina" ? "服务更新时间" : "行情时间"} />：<T s={sectorTimeRange(sectors, source)} /></p>
+      {source === "sina" && <p className="mt-1"><T s={"来源未提供逐板块报价时间；以上为服务更新时间。"} /></p>}
+      {warnings.map(fact => <p key={fact} className="mt-1"><T s={fact} /></p>)}
       {details.length > 0 && <details className="mt-2 text-text-muted">
-        <summary className="cursor-pointer">来源详情与统计口径</summary>
+        <summary className="cursor-pointer"><T s={"来源详情与统计口径"} /></summary>
         <ul className="mt-2 list-disc space-y-1 pl-4">
-          {details.map(fact => <li key={fact}>{fact}</li>)}
+          {details.map(fact => <li key={fact}><T s={fact} /></li>)}
         </ul>
       </details>}
     </div>;
@@ -41,8 +42,8 @@ export function MarketDataNotice({ meta, refreshError, diagnosticsOnly, sectors,
   if (diagnosticsOnly) {
     return (
       <details className="mb-3 text-xs text-text-muted">
-        <summary className="cursor-pointer">查看来源诊断</summary>
-        <p className="mt-2">{facts.join("；")}</p>
+        <summary className="cursor-pointer"><T s={"查看来源诊断"} /></summary>
+        <p className="mt-2"><T s={facts.join("；")} /></p>
       </details>
     );
   }
@@ -54,13 +55,13 @@ export function MarketDataNotice({ meta, refreshError, diagnosticsOnly, sectors,
     const warning = refreshError || meta?.status === "stale" || !!meta?.failed_sources.length || warnings.length > 0;
     return (
       <div className={`mb-3 rounded-md border px-3 py-2 text-xs ${warning ? "border-amber-500/20 bg-amber-500/10 text-amber-700" : "border-bg-tertiary bg-bg-secondary text-text-muted"}`}>
-        <p role="status" className="font-medium">{summary}</p>
-        {snapshot && <p className="mt-1">{snapshot.message}</p>}
-        {warnings.map(fact => <p key={fact} className="mt-1">{fact}</p>)}
+        <p role="status" className="font-medium"><T s={summary} /></p>
+        {snapshot && <p className="mt-1"><T s={snapshot.message} /></p>}
+        {warnings.map(fact => <p key={fact} className="mt-1"><T s={fact} /></p>)}
         {details.length > 0 && <details className="mt-2 text-text-muted">
-          <summary className="cursor-pointer">来源详情与统计口径</summary>
+          <summary className="cursor-pointer"><T s={"来源详情与统计口径"} /></summary>
           <ul className="mt-2 list-disc space-y-1 pl-4">
-            {details.map(fact => <li key={fact}>{fact}</li>)}
+            {details.map(fact => <li key={fact}><T s={fact} /></li>)}
           </ul>
         </details>}
       </div>
@@ -69,7 +70,7 @@ export function MarketDataNotice({ meta, refreshError, diagnosticsOnly, sectors,
 
   return (
     <div className="mb-3 rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
-      {facts.join("；")}
+      <T s={facts.join("；")} />
     </div>
   );
 }

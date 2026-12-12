@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/shared/t";
 import { ResearchContext } from "@/components/research/research-context";
 
 import { useLocale } from "@/components/shared/locale-provider";
@@ -45,7 +46,7 @@ export default function StockPage() {
   const { data: identity } = useStockIdentity(code);
   const quote = rawQuote?.code === code ? rawQuote : null;
   const stockName = stockDisplayName(code, quote, identity);
-  const retryQuote = <button disabled={quoteFetching} onClick={() => void refreshQuote()} className="mt-3 text-sm text-accent-blue disabled:opacity-50">{quoteFetching ? t("正在获取…") : t("重新获取报价")}</button>;
+  const retryQuote = <button disabled={quoteFetching} onClick={() => void refreshQuote()} className="mt-3 text-sm text-accent-blue disabled:opacity-50"><T s={quoteFetching ? t("正在获取…") : t("重新获取报价")} /></button>;
 
 
   return (
@@ -58,8 +59,8 @@ export default function StockPage() {
         <span className="text-text-muted">/</span>
         <span className="text-text-muted">{t("个股")}</span>
         <span className="text-text-muted">/</span>
-        <span className="text-text-primary font-medium">{stockName}</span>
-        <span className="text-xs text-text-muted">({code})</span>
+        <span className="text-text-primary font-medium"><T s={stockName} /></span>
+        <span className="text-xs text-text-muted">(<T s={code} />)</span>
       </div>
 
       {/* 行情卡片 */}
@@ -71,7 +72,7 @@ export default function StockPage() {
           {retryQuote}
         </div>}
       </> : quoteLoading ? <QuoteCard quote={null} loading /> : <div role="status" className="rounded-lg border border-bg-tertiary bg-bg-secondary p-5">
-        <p>{stockName === code ? code : `${stockName}（${code}）`} · {t("报价暂未取得")}</p>
+        <p><T s={stockName === code ? code : `${stockName}（${code}）`} /> · {t("报价暂未取得")}</p>
         <p className="mt-2 text-sm text-text-muted">{t("报价来源暂时不可用，可稍后重试。公司资料和K线仍可单独查看。")}</p>
         {retryQuote}
       </div>}

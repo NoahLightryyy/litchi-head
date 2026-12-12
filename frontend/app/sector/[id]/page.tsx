@@ -1,5 +1,7 @@
 "use client";
 
+import { T } from "@/components/shared/t";
+import { useLocale } from "@/components/shared/locale-provider";
 import { ResearchContext } from "@/components/research/research-context";
 
 import { ApiError } from "@/lib/api/client";
@@ -17,6 +19,7 @@ import { resolveSectorDetailViewMode } from "@/lib/sector-detail-view";
 
 /** 板块详情 / 产业链分析页 */
 export default function SectorPage() {
+  const { t: tr } = useLocale();
   const params = useParams();
   const sectorId = params.id as string;
   const { data: sectorEnvelope, isLoading, isError, error, isFetching, refetch } = useSectorDetail(sectorId);
@@ -30,7 +33,7 @@ export default function SectorPage() {
         className="flex flex-col gap-6 max-w-7xl mx-auto animate-pulse"
         role="status"
         aria-busy="true"
-        aria-label="板块详情加载中"
+        aria-label={tr("板块详情加载中")}
       >
         <div className="h-4 w-40 bg-bg-tertiary rounded" />
         <div className="h-8 w-60 bg-bg-tertiary rounded" />
@@ -51,11 +54,9 @@ export default function SectorPage() {
     return (
       <div className="flex flex-col gap-6 max-w-7xl mx-auto">
         <div className="flex items-center gap-2 text-sm">
-          <Link href="/industries" className="text-text-secondary hover:text-text-primary transition-colors">
-            行业研究
-          </Link>
+          <Link href="/industries" className="text-text-secondary hover:text-text-primary transition-colors"><T s={"行业研究"} /></Link>
           <span className="text-text-muted">/</span>
-          <span className="text-text-muted">{requestFailed ? `板块 · ${sectorId}` : "板块未找到"}</span>
+          <span className="text-text-muted"><T s={requestFailed ? `板块 · ${sectorId}` : "板块未找到"} /></span>
         </div>
         <div
           className="p-8 rounded-lg border border-bg-tertiary bg-bg-secondary text-center"
@@ -63,32 +64,30 @@ export default function SectorPage() {
         >
           <div className="text-4xl mb-4">📡</div>
           <p className="text-sm text-text-muted mb-2">
-            {requestFailed ? "板块数据加载失败" : "板块未找到"}
+            <T s={requestFailed ? "板块数据加载失败" : "板块未找到"} />
           </p>
           {requestFailed && (
-            <p className="text-xs text-text-muted mb-4">数据源可能暂时不可用，请稍后重试</p>
+            <p className="text-xs text-text-muted mb-4"><T s={"数据源可能暂时不可用，请稍后重试"} /></p>
           )}
           <div className="flex items-center justify-center gap-3">
             <Link
               href="/industries"
               className="px-4 py-2 rounded-md bg-bg-tertiary text-text-secondary text-sm font-medium hover:bg-bg-elevated transition-colors"
-            >
-              返回行业研究
-            </Link>
+            ><T s={"返回行业研究"} /></Link>
             {requestFailed && (
               <button
                 onClick={() => void refetch()}
                 disabled={isFetching}
                 className="px-4 py-2 rounded-md bg-accent-blue text-white text-sm font-medium hover:bg-accent-blue/90 transition-colors"
               >
-                {isFetching ? "正在重试…" : "重新加载"}
+                <T s={isFetching ? "正在重试…" : "重新加载"} />
               </button>
             )}
           </div>
         </div>
         <ResearchContext key={sectorId} kind="sector" code={sectorId} name={sectorId} />
         {requestFailed && <section className="rounded-lg border border-bg-tertiary bg-bg-secondary p-4">
-          <h2 className="mb-3 text-sm font-semibold">板块资料地图</h2>
+          <h2 className="mb-3 text-sm font-semibold"><T s={"板块资料地图"} /></h2>
           <GeneratedMap key={sectorId} sectorId={sectorId} />
         </section>}
       </div>
@@ -104,11 +103,9 @@ export default function SectorPage() {
       <MarketDataNotice meta={sectorEnvelope.meta} refreshError={isError} />
       {/* 面包屑 */}
       <div className="flex items-center gap-2 text-sm">
-        <Link href="/industries" className="text-text-secondary hover:text-text-primary transition-colors">
-          行业研究
-        </Link>
+        <Link href="/industries" className="text-text-secondary hover:text-text-primary transition-colors"><T s={"行业研究"} /></Link>
         <span className="text-text-muted">/</span>
-        <span className="text-text-primary font-medium">{sector.name}</span>
+        <span className="text-text-primary font-medium"><T s={sector.name} /></span>
       </div>
 
       {/* 板块头部 */}
@@ -123,8 +120,7 @@ export default function SectorPage() {
           href="/industries"
           className="flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors"
         >
-          <ArrowLeft className="w-3 h-3" /> 返回
-        </Link>
+          <ArrowLeft className="w-3 h-3" /><T s={" "} /><T s={"返回"} /></Link>
       </div>
 
       <ResearchContext key={sector.id} kind="sector" code={sector.id} name={sector.name} />
@@ -135,8 +131,8 @@ export default function SectorPage() {
         <div className="lg:col-span-3">
           <div className="flex items-center gap-2 mb-3">
             <Network className="w-4 h-4 text-accent-blue" />
-            <h2 className="text-sm font-semibold text-text-primary">{sector.chain_evidence?.map_kind === "market_structure" ? "市场结构图" : "产业链地图"}</h2>
-            <span className="text-xs text-text-muted ml-auto">{sector.chain_evidence ? "资料可追溯" : "AI自动绘图 · 待核验"}</span>
+            <h2 className="text-sm font-semibold text-text-primary"><T s={sector.chain_evidence?.map_kind === "market_structure" ? "市场结构图" : "产业链地图"} /></h2>
+            <span className="text-xs text-text-muted ml-auto"><T s={sector.chain_evidence ? "资料可追溯" : "AI自动绘图 · 待核验"} /></span>
           </div>
           <div className="rounded-lg border border-bg-tertiary bg-bg-secondary p-4">
             <ChainExplorer evidence={sector.chain_evidence} code={sector.id} name={sector.name} />
@@ -150,8 +146,8 @@ export default function SectorPage() {
           <div>
             <div className="flex items-center gap-2 mb-3">
               <BrainCircuit className="w-4 h-4 text-accent-blue" />
-              <h2 className="text-sm font-semibold text-text-primary">板块行情摘要</h2>
-              <span className="text-xs text-text-muted ml-auto">自动生成</span>
+              <h2 className="text-sm font-semibold text-text-primary"><T s={"板块行情摘要"} /></h2>
+              <span className="text-xs text-text-muted ml-auto"><T s={"自动生成"} /></span>
             </div>
             <ChainAnalysis analysis={sector.ai_analysis || null} />
           </div>
@@ -160,8 +156,8 @@ export default function SectorPage() {
           <div>
             <div className="flex items-center gap-2 mb-3">
               <List className="w-4 h-4 text-accent-blue" />
-              <h2 className="text-sm font-semibold text-text-primary">板块个股</h2>
-              <span className="text-xs text-text-muted ml-auto">分维度筛选</span>
+              <h2 className="text-sm font-semibold text-text-primary"><T s={"板块个股"} /></h2>
+              <span className="text-xs text-text-muted ml-auto"><T s={"分维度筛选"} /></span>
             </div>
             <StockList key={sector.id} stocks={sector.stocks} />
           </div>

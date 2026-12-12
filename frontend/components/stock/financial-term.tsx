@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/components/shared/locale-provider";
+import { T } from "@/components/shared/t";
 import { useRef, useState } from "react";
 
 const terms: Record<string, [string, string, string]> = {
@@ -25,18 +27,19 @@ const terms: Record<string, [string, string, string]> = {
 };
 
 export function FinancialTerm({ id, label }: { id: string; label: string }) {
+  const { t: tr } = useLocale();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const term = terms[id];
-  if (!term) return <span>{label}</span>;
+  if (!term) return <span><T s={label} /></span>;
   return <span className="inline-block">
-    <button ref={trigger} type="button" aria-label={`了解${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)} className="text-left underline decoration-dotted underline-offset-4 hover:text-accent-green">{label} ⓘ</button>
-    {open && <dialog open aria-label={term[0]} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }} className="fixed inset-0 z-50 m-auto w-[min(90vw,32rem)] rounded-xl border border-bg-tertiary bg-bg-primary p-6 text-left text-sm text-text-primary shadow-xl whitespace-normal">
-      <div className="flex items-center justify-between gap-4"><strong>{term[0]}</strong><button type="button" autoFocus onClick={close} className="rounded border px-3 py-1">关闭</button></div>
-      <p className="mt-4 font-semibold">含义与计算</p><p className="mt-1">{term[1]}</p>
-      <p className="mt-4 font-semibold">用途与解读</p><p className="mt-1">{term[2]}</p>
-      <p className="mt-4 text-xs text-text-muted">以上为指标概念说明；具体数值以报告期及数据源口径为准，单项指标不构成买卖结论。</p>
+    <button ref={trigger} type="button" aria-label={tr(String((`了解${label}`) || "")) || undefined} aria-haspopup="dialog" onClick={() => setOpen(true)} className="text-left underline decoration-dotted underline-offset-4 hover:text-accent-green"><T s={label} /> ⓘ</button>
+    {open && <dialog open aria-label={tr(String((term[0]) || "")) || undefined} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }} className="fixed inset-0 z-50 m-auto w-[min(90vw,32rem)] rounded-xl border border-bg-tertiary bg-bg-primary p-6 text-left text-sm text-text-primary shadow-xl whitespace-normal">
+      <div className="flex items-center justify-between gap-4"><strong><T s={term[0]} /></strong><button type="button" autoFocus onClick={close} className="rounded border px-3 py-1"><T s={"关闭"} /></button></div>
+      <p className="mt-4 font-semibold"><T s={"含义与计算"} /></p><p className="mt-1"><T s={term[1]} /></p>
+      <p className="mt-4 font-semibold"><T s={"用途与解读"} /></p><p className="mt-1"><T s={term[2]} /></p>
+      <p className="mt-4 text-xs text-text-muted"><T s={"以上为指标概念说明；具体数值以报告期及数据源口径为准，单项指标不构成买卖结论。"} /></p>
     </dialog>}
   </span>;
 }
