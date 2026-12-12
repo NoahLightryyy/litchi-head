@@ -21,8 +21,8 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
   const accent = useMemo(() => active
     ? new MeshStandardMaterial({ color: saturate(color, 1.1, 1.12), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.9, emissive: color, emissiveIntensity: 0.3 })
     : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.12 : 0.06, depthWrite: false }), [color, active, hovered]);
-  const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 1 : hovered ? 0.85 : 0.6, depthWrite: false }), [active, hovered]);
-  const grid = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.35 : hovered ? 0.3 : 0.18, depthWrite: false }), [active, hovered]);
+  const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 1 : hovered ? 1 : 0.88, depthWrite: false, toneMapped: false }), [active, hovered]);
+  const grid = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.5 : hovered ? 0.45 : 0.32, depthWrite: false, toneMapped: false }), [active, hovered]);
   useEffect(() => () => { body.dispose(); accent.dispose(); edges.dispose(); grid.dispose(); }, [body, accent, edges, grid]);
   // 给每个实体加上棱线（只画折角大于 35° 的边，球和圆环这类光滑面不会多出线）
   useEffect(() => {

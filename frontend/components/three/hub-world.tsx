@@ -53,10 +53,10 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
     <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
     <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><circleGeometry args={[WORLD_RADIUS + 3, 96]} /><meshStandardMaterial color="#0e0f12" roughness={0.6} metalness={0.3} transparent opacity={0.6} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
     <PolarGrid radius={WORLD_RADIUS + 3} />
-    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={0.55} toneMapped={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.8} toneMapped={false} clippingPlanes={FRONT_CLIP} /></mesh>
     <ScanRing radius={WORLD_RADIUS + 2.2} reducedMotion={reducedMotion} />
-    <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.35} />
-    <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.12} />
+    <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.6} />
+    <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.25} />
     <CoreOrb reducedMotion={reducedMotion} />
     {/* 标题在中心球正下方 */}
     <Html position={[0, 3.5, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none select-none">
@@ -139,8 +139,8 @@ function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { lan
   }, [hovered]);
   const showName = hovered || active;
   return <group ref={group} position={landmark.position}>
-    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[1.42, 1.46, 96]} /><meshBasicMaterial color={active ? "#ffffff" : HOLO_IDLE} transparent opacity={active ? 0.8 : 0.25} side={DoubleSide} depthWrite={false} /></mesh>
-    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.008, 0.008, 1, 4, 1, true]} /><meshBasicMaterial color={active ? "#ffffff" : HOLO_IDLE} transparent opacity={active ? 0.6 : 0.2} depthWrite={false} /></mesh>
+    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[1.42, 1.46, 96]} /><meshBasicMaterial color={active ? "#ffffff" : HOLO_IDLE} transparent opacity={active ? 0.95 : 0.45} side={DoubleSide} depthWrite={false} toneMapped={false} /></mesh>
+    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.008, 0.008, 1, 4, 1, true]} /><meshBasicMaterial color={active ? "#ffffff" : HOLO_IDLE} transparent opacity={active ? 0.8 : 0.4} depthWrite={false} toneMapped={false} /></mesh>
     <group
       onClick={e => { e.stopPropagation(); onSelect(); }}
       onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
@@ -188,7 +188,7 @@ function ScanRing({ radius, reducedMotion }: { radius: number; reducedMotion: bo
       const a = (i / ticks) * Math.PI * 2;
       const major = i % 10 === 0;
       return <mesh key={i} position={[Math.cos(a) * radius, 0, Math.sin(a) * radius]} rotation={[-Math.PI / 2, 0, -a]} raycast={() => null}>
-        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={major ? 0.5 : 0.22} depthWrite={false} clippingPlanes={FRONT_CLIP} />
+        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#ffffff" transparent opacity={major ? 0.75 : 0.38} depthWrite={false} toneMapped={false} clippingPlanes={FRONT_CLIP} />
       </mesh>;
     })}
   </group>;
@@ -243,11 +243,11 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
   });
   return <group position={[0, 6, 0]} scale={1.35}>
     <mesh ref={core}><icosahedronGeometry args={[0.48, 1]} /><meshPhysicalMaterial color="#e9eaee" roughness={0.18} metalness={0.85} clearcoat={1} clearcoatRoughness={0.05} envMapIntensity={1.8} flatShading /></mesh>
-    <group ref={inner}><Line points={innerEdges} segments lineWidth={1.8} color="#ffffff" transparent opacity={0.8} /></group>
-    <group ref={outer}><Line points={outerEdges} segments lineWidth={1.2} color="#ffffff" transparent opacity={0.35} /></group>
-    <mesh ref={scan} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.016, 8, 128]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.75} depthWrite={false} /></mesh>
+    <group ref={inner}><Line points={innerEdges} segments lineWidth={2} color="#ffffff" transparent opacity={1} toneMapped={false} /></group>
+    <group ref={outer}><Line points={outerEdges} segments lineWidth={1.4} color="#ffffff" transparent opacity={0.6} toneMapped={false} /></group>
+    <mesh ref={scan} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.016, 8, 128]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.95} depthWrite={false} toneMapped={false} /></mesh>
     {GIMBALS.map((g, i) => <group key={i} rotation={g.tilt}><group ref={el => { shapes.current[i] = el; }}><group ref={el => { spins.current[i] = el; }}>
-      <mesh><torusGeometry args={[g.radius, 0.018, 8, 180]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.55} depthWrite={false} /></mesh>
+      <mesh><torusGeometry args={[g.radius, 0.018, 8, 180]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthWrite={false} toneMapped={false} /></mesh>
       <mesh position={[g.radius, 0, 0]}><sphereGeometry args={[0.07, 16, 16]} /><meshBasicMaterial color="#ffffff" /></mesh>
       <mesh position={[-g.radius, 0, 0]}><sphereGeometry args={[0.04, 10, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.7} /></mesh>
     </group></group></group>)}
@@ -257,7 +257,7 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
 /** 围着中心、穿过各个地标的倾斜轨道：一根很细的线。只是装饰，不接收点击。 */
 function OrbitBand({ radius, tilt, lift, opacity }: { radius: number; tilt: [number, number, number]; lift: number; opacity: number }) {
   return <group position={[0, lift, 0]} rotation={tilt} raycast={() => null}>
-    <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[radius, 0.012, 6, 256]} /><meshBasicMaterial color={HOLO_IDLE} transparent opacity={opacity} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[radius, 0.012, 6, 256]} /><meshBasicMaterial color="#ffffff" transparent opacity={opacity} depthWrite={false} toneMapped={false} clippingPlanes={FRONT_CLIP} /></mesh>
   </group>;
 }
 
@@ -285,6 +285,6 @@ function PolarGrid({ radius }: { radius: number }) {
   }, [radius]);
   useEffect(() => () => geo.dispose(), [geo]);
   return <lineSegments geometry={geo} position={[0, 0.015, 0]} raycast={() => null}>
-    <lineBasicMaterial color="#3a3c43" transparent opacity={0.55} depthWrite={false} clippingPlanes={FRONT_CLIP} />
+    <lineBasicMaterial color="#6a6d76" transparent opacity={0.7} depthWrite={false} toneMapped={false} clippingPlanes={FRONT_CLIP} />
   </lineSegments>;
 }

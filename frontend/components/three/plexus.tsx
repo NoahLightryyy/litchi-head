@@ -83,7 +83,7 @@ class DriftSim {
     this.group.add(this.lines, this.points);
 
     // 更小的线条图案：开口的弧、折角、短十字、小三角
-    const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.28, blending: AdditiveBlending, depthWrite: false, fog: false });
+    const glyphMat = new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
     for (let i = 0; i < 36; i++) {
       const s = 0.25 + rand() * 0.45;
       const pts: number[] = [];
@@ -128,7 +128,7 @@ class DriftSim {
       if (c.r < MIN_R || c.r > MAX_R) { c.vR = -c.vR; c.r = Math.min(MAX_R, Math.max(MIN_R, c.r)); }
       c.rot.addScaledVector(c.spin, dt);
       this.place(c.az, c.el, c.r, this.center);
-      const glow = 0.28 + 0.22 * Math.sin(this.t * c.pulse + c.phase);
+      const glow = 0.45 + 0.25 * Math.sin(this.t * c.pulse + c.phase);
       const start = pi;
       for (const node of c.nodes) {
         const w = Math.sin(this.t * 0.8 + node.phase) * node.wobble;
