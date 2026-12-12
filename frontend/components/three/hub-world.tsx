@@ -3,8 +3,8 @@ import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { DoubleSide, EdgesGeometry, IcosahedronGeometry, type Group, type Mesh } from "three";
-import { CameraControls, Grid, Line, MeshReflectorMaterial } from "@react-three/drei";
+import { BufferAttribute, BufferGeometry, DoubleSide, EdgesGeometry, IcosahedronGeometry, Plane, Vector3, type Group, type Mesh } from "three";
+import { CameraControls, Line } from "@react-three/drei";
 import { DeepSpace, DragTracker, Html, SceneFX } from "./scene-kit";
 import { BAND_LIFT, BAND_TILT, bandBase, CAMERA_DISTANCE, CAMERA_HEIGHT, carouselTarget, FRONT_ANGLE, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
 import { HOLO_IDLE, LandmarkModel } from "./landmark-model";
@@ -25,7 +25,7 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     if (list[i].route !== active.route) onSelect(list[i].route);
     else spin.aim(bandBase(i, list.length));
   };
-  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 14, 22], fov: 45 }} gl={{ antialias: true }}
+  return <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 14, 22], fov: 45 }} gl={{ antialias: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
     onPointerDown={e => drag.start(e.clientX)}
     onPointerMove={e => drag.move(e.clientX)}
     onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
@@ -49,16 +49,11 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
 
 function Island({ reducedMotion }: { reducedMotion: boolean }) {
   return <group>
-    {/* 岛面是一块薄薄的半透明玻璃：能透过它看到下面的星空，画面不再被一大块黑色压住 */}
-    <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} /></mesh>
-    {/* 岛面：半透明的深色镜面，模块在上面有一层模糊的倒影，看得到下面的星空 */}
-    <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-      <circleGeometry args={[WORLD_RADIUS + 3, 96]} />
-      <MeshReflectorMaterial blur={[400, 120]} resolution={512} mixBlur={1} mixStrength={1.4} roughness={0.85} depthScale={1} minDepthThreshold={0.3} maxDepthThreshold={1.4} color="#0d0e11" metalness={0.5} mirror={0.6} transparent opacity={0.72} depthWrite={false} />
-    </mesh>
-    {/* 岛面：一张从中心往外渐隐的细网格，边上一圈细线，岛就不再是一块平的黑饼。 */}
-    <Grid position={[0, 0.015, 0]} args={[(WORLD_RADIUS + 3) * 2, (WORLD_RADIUS + 3) * 2]} cellSize={0.6} cellThickness={0.6} cellColor="#2a2b30" sectionSize={3} sectionThickness={1} sectionColor="#404249" fadeDistance={WORLD_RADIUS + 2.6} fadeStrength={2.2} fadeFrom={0} />
-    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={0.55} toneMapped={false} /></mesh>
+    {/* 岛只显示朝向镜头的前半圈（后半圈被 FRONT_CLIP 裁掉，只看得到背景）：薄薄的半透明边、深色半透明岛面、极坐标细网格、边上一圈细线 */}
+    <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><circleGeometry args={[WORLD_RADIUS + 3, 96]} /><meshStandardMaterial color="#0e0f12" roughness={0.6} metalness={0.3} transparent opacity={0.6} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
+    <PolarGrid radius={WORLD_RADIUS + 3} />
+    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={0.55} toneMapped={false} clippingPlanes={FRONT_CLIP} /></mesh>
     <ScanRing radius={WORLD_RADIUS + 2.2} reducedMotion={reducedMotion} />
     <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.35} />
     <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.12} />
@@ -128,7 +123,13 @@ function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { lan
     g.position.set(x, y, z);
     g.rotation.y = Math.atan2(x, z);
     if (pillar.current) { pillar.current.scale.y = Math.max(0.01, y); pillar.current.position.y = -y / 2; }
-    const front = Math.cos(base + spin.offset - FRONT_ANGLE) > -0.1;
+    // 半隐身：转到侧面时缩小消失，后半圈完全隐藏，只有朝向镜头的前半圈看得到
+    const facing = Math.cos(base + spin.offset - FRONT_ANGLE);
+    const k = Math.min(1, Math.max(0, (facing - 0.02) / 0.3));
+    const shown = k * k * (3 - 2 * k);
+    g.scale.setScalar(Math.max(0.001, shown));
+    g.visible = shown > 0.01;
+    const front = facing > 0.2;
     if (front !== nearRef.current) { nearRef.current = front; setNear(front); }
   });
   useEffect(() => {
@@ -187,7 +188,7 @@ function ScanRing({ radius, reducedMotion }: { radius: number; reducedMotion: bo
       const a = (i / ticks) * Math.PI * 2;
       const major = i % 10 === 0;
       return <mesh key={i} position={[Math.cos(a) * radius, 0, Math.sin(a) * radius]} rotation={[-Math.PI / 2, 0, -a]} raycast={() => null}>
-        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={major ? 0.5 : 0.22} depthWrite={false} />
+        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={major ? 0.5 : 0.22} depthWrite={false} clippingPlanes={FRONT_CLIP} />
       </mesh>;
     })}
   </group>;
@@ -256,6 +257,34 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
 /** 围着中心、穿过各个地标的倾斜轨道：一根很细的线。只是装饰，不接收点击。 */
 function OrbitBand({ radius, tilt, lift, opacity }: { radius: number; tilt: [number, number, number]; lift: number; opacity: number }) {
   return <group position={[0, lift, 0]} rotation={tilt} raycast={() => null}>
-    <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[radius, 0.012, 6, 256]} /><meshBasicMaterial color={HOLO_IDLE} transparent opacity={opacity} depthWrite={false} /></mesh>
+    <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[radius, 0.012, 6, 256]} /><meshBasicMaterial color={HOLO_IDLE} transparent opacity={opacity} depthWrite={false} clippingPlanes={FRONT_CLIP} /></mesh>
   </group>;
+}
+
+/** 只保留 z > 0（朝向镜头那一侧）的部分：岛面、网格、刻度和轨道线的后半圈都被裁掉。 */
+const FRONT_CLIP = [new Plane(new Vector3(0, 0, 1), 0)];
+
+/** 岛面上的极坐标网格：几圈同心圆 + 一圈放射线，细而淡；同样只显示前半圈。 */
+function PolarGrid({ radius }: { radius: number }) {
+  const geo = useMemo(() => {
+    const pts: number[] = [];
+    const seg = 128;
+    for (let r = 2.4; r < radius; r += 2.4) {
+      for (let k = 0; k < seg; k++) {
+        const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+        pts.push(Math.cos(a0) * r, 0, Math.sin(a0) * r, Math.cos(a1) * r, 0, Math.sin(a1) * r);
+      }
+    }
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2;
+      pts.push(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2, Math.cos(a) * radius, 0, Math.sin(a) * radius);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
+    return g;
+  }, [radius]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return <lineSegments geometry={geo} position={[0, 0.015, 0]} raycast={() => null}>
+    <lineBasicMaterial color="#3a3c43" transparent opacity={0.55} depthWrite={false} clippingPlanes={FRONT_CLIP} />
+  </lineSegments>;
 }
