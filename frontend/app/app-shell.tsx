@@ -195,9 +195,12 @@ function WorldShell({ children }: { children: React.ReactNode }) {
       {!online && <div className="absolute inset-x-0 top-16 z-30 mx-auto w-fit rounded-full bg-accent-red/80 px-4 py-1 text-xs text-white">⚠ {t("网络已断开，数据可能无法更新")}</div>}
       {/* 数据诊断：在 3D 里收成左下角一枚小玻璃牌，不再横穿页面；展开时往上长。 */}
       {(scene || panelOpen) && <div className="absolute bottom-4 left-4 z-20 max-h-[50vh] max-w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-white/10 bg-black/60 backdrop-blur empty:hidden [&_details]:border-0"><BackendStatusIndicator /></div>}
+      {/* 两个 main 各用自己的 key：否则 React 会复用同一个元素、只改样式，
+          从 3D 场景切到别的页面时面板会带着淡出动画从全屏可见开始退场，旧的二维页面就闪一下。 */}
       {scene
-        ? <main className="absolute inset-0">{children}</main>
+        ? <main key="scene" className="absolute inset-0">{children}</main>
         : <main
+            key="panel"
             className={`space-theme absolute bottom-4 right-4 top-20 z-10 flex w-[min(1040px,calc(100vw-2rem))] origin-right flex-col overflow-hidden rounded-2xl border border-[#7aa2f7]/25 bg-bg-primary/80 text-text-primary shadow-[0_0_40px_rgba(122,162,247,0.15)] backdrop-blur-xl transition duration-500 ${panelOpen ? "opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"}`}
             style={{ transform: panelOpen ? "perspective(2000px) rotateY(-3deg)" : undefined }}
             aria-hidden={!panelOpen}

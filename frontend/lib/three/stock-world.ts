@@ -168,3 +168,19 @@ export function reportLabel(date: string): string {
   const [y, m] = date.split("-");
   return m === "12" ? `${y}年报` : `${y}Q${Math.ceil(Number(m) / 3)}`;
 }
+
+/* ── 展台转盘：圆线和相机固定，展台沿圆线转 ── */
+/** 展台在圈上的角度（0 = 正前方，离观众最近的那一点）。 */
+export function stationAngle(p: Vec3): number {
+  return Math.atan2(p[0], p[2]);
+}
+/** 让角度为 a 的展台转到正前方，转盘要转到的角度：取离当前角度最近的那一圈，避免绕远路。 */
+export function carouselTarget(current: number, a: number): number {
+  const want = -a;
+  const turn = Math.PI * 2;
+  return want + Math.round((current - want) / turn) * turn;
+}
+/** 正前方展台的位置（转盘转好以后）。 */
+export function frontPosition(radius: number): Vec3 {
+  return [0, 0, radius];
+}

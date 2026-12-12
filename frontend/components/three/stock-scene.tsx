@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { CameraControls, Line } from "@react-three/drei";
-import type { Mesh } from "three";
+import type { Group, Mesh } from "three";
 import { changeColor, directionColor } from "@/lib/three/world";
 import {
-  candleLayout, financeGrid, flowColumns, movingAverage, reportLabel, stationCamera, stationRadius, stations, yuan,
+  candleLayout, carouselTarget, financeGrid, flowColumns, frontPosition, movingAverage, reportLabel, stationAngle, stationCamera, stationRadius, stations, yuan,
   type Bar, type Flow, type Report, type Station, type StationId, type Vec3,
 } from "@/lib/three/stock-world";
 import type { DebateTable } from "@/lib/three/scene-data";
@@ -44,11 +44,19 @@ export function StockScene(props: StockSceneProps) {
   const only = props.only?.join(",");
   const list = useMemo(() => stations(only ? (only.split(",") as StationId[]) : undefined), [only]);
   const { focus, onFocus, onPick } = props;
+  const radius = stationRadius(list.length);
+  // 左右拖动画面＝拨动展台转圈（相机不绕圈，圆线最低端永远朝着观众）
+  const [drag] = useState(() => new DragTracker());
   return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 16, 25], fov: 45 }}
-    onPointerMissed={e => { if (!onCanvas(e)) return; onPick(null); onFocus(null); }}>
+    onPointerDown={e => drag.start(e.clientX)}
+    onPointerMove={e => drag.move(e.clientX)}
+    onPointerUp={() => drag.stop()}
+    onPointerLeave={() => drag.stop()}
+    onPointerMissed={e => { if (!onCanvas(e) || drag.dragged()) return; onPick(null); onFocus(null); }}>
     <SpaceBackdrop reducedMotion={props.reducedMotion} />
-    <Ground radius={stationRadius(list.length)} />
+    <Ground radius={radius} />
     <Pedestal quote={props.quote} reducedMotion={props.reducedMotion} />
+    <Carousel focus={focus} list={list} drag={drag} reducedMotion={props.reducedMotion}>
     {list.map(st => <StationBase key={st.id} station={st} active={focus === st.id} onFocus={onFocus}>
       {st.id === "kline" && <Gate load={props.bars}>{bars => <KlineMountain bars={bars} onPick={onPick} />}</Gate>}
       {st.id === "flow" && <Gate load={props.flows}>{flows => <FlowReservoir flows={flows} days={props.flowDays ?? 20} onPick={onPick} />}</Gate>}
@@ -61,19 +69,65 @@ export function StockScene(props: StockSceneProps) {
       {st.id === "holdings" && props.holdings && <Gate load={props.holdings}>{h => <HoldingPillars holdings={h} />}</Gate>}
       {st.id === "company" && props.dossier && <Gate load={props.dossier}>{d => <DossierChain dossier={d} reducedMotion={props.reducedMotion} />}</Gate>}
     </StationBase>)}
-    <Rig focus={focus} list={list} reducedMotion={props.reducedMotion} />
+    </Carousel>
+    <Rig focus={focus} radius={radius} reducedMotion={props.reducedMotion} />
   </Canvas>;
 }
 
-function Rig({ focus, list, reducedMotion }: { focus: StationId | null; list: Station[]; reducedMotion: boolean }) {
-  const ref = useRef<CameraControls>(null);
+/** 记录画面上的左右拖动；转盘每帧取走累计的位移。 */
+class DragTracker {
+  private x = 0;
+  private delta = 0;
+  private moved = 0;
+  down = false;
+  start(x: number) { this.down = true; this.x = x; this.moved = 0; }
+  move(x: number) {
+    if (!this.down) return;
+    const dx = x - this.x;
+    this.x = x; this.moved += Math.abs(dx);
+    if (this.moved > 4) this.delta += dx;
+  }
+  stop() { this.down = false; }
+  dragged() { return this.moved > 4; }
+  take() { const d = this.delta; this.delta = 0; return d; }
+}
+
+class CarouselState {
+  target = 0;
+  aim(current: number, angle: number) { this.target = carouselTarget(current, angle); }
+  nudge(d: number) { this.target += d; }
+}
+
+/** 展台转盘：选中的展台转到正前方；没选中时慢慢自转，左右拖动可以拨动。圆线本身不动。 */
+function Carousel({ focus, list, drag, reducedMotion, children }: { focus: StationId | null; list: Station[]; drag: DragTracker; reducedMotion: boolean; children: React.ReactNode }) {
+  const group = useRef<Group>(null);
+  const [state] = useState(() => new CarouselState());
   useEffect(() => {
     const st = list.find(s => s.id === focus);
-    if (!st) { void ref.current?.setLookAt(0, 16, 25, 0, 0, 0, !reducedMotion); return; }
-    const [cx, cy, cz] = stationCamera(st.position);
-    void ref.current?.setLookAt(cx, cy, cz, st.position[0], 1.6, st.position[2], !reducedMotion);
-  }, [focus, list, reducedMotion]);
-  return <CameraControls ref={ref} minDistance={4} maxDistance={38} maxPolarAngle={Math.PI / 2.1} />;
+    if (st) state.aim(group.current?.rotation.y ?? state.target, stationAngle(st.position));
+  }, [focus, list, state]);
+  useFrame((_, dt) => {
+    if (!group.current) return;
+    const d = drag.take();
+    if (d !== 0) { if (focus === null) state.nudge(d * 0.006); } // 选中某个展台时不让拖走
+    else if (focus === null && !reducedMotion && !drag.down) state.nudge(dt * 0.06);
+    const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 4);
+    group.current.rotation.y += (state.target - group.current.rotation.y) * k;
+  });
+  return <group ref={group}>{children}</group>;
+}
+
+/** 相机固定在正前方：不能绕圈（左右拖动交给转盘），可以上下俯仰和缩放。 */
+function Rig({ focus, radius, reducedMotion }: { focus: StationId | null; radius: number; reducedMotion: boolean }) {
+  const ref = useRef<CameraControls>(null);
+  useEffect(() => {
+    if (!focus) { void ref.current?.setLookAt(0, 16, 25, 0, 0, 0, !reducedMotion); return; }
+    const front = frontPosition(radius);
+    const [cx, cy, cz] = stationCamera(front);
+    void ref.current?.setLookAt(cx, cy, cz, front[0], 1.6, front[2], !reducedMotion);
+  }, [focus, radius, reducedMotion]);
+  return <CameraControls ref={ref} minDistance={4} maxDistance={38} maxPolarAngle={Math.PI / 2.1}
+    minAzimuthAngle={0} maxAzimuthAngle={0} truckSpeed={0} />;
 }
 
 function Ground({ radius }: { radius: number }) {
