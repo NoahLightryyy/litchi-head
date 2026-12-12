@@ -177,7 +177,7 @@ function StationSummary({ id, flowDays, onFlowDays, bars, flows, reports, debate
       <dl className="mt-3 space-y-1 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-white/55">{k}</dt><dd className="text-white">{v}</dd></div>)}</dl>
       <ul className="mt-2 space-y-0.5 text-xs">{t.analyses.map((a, i) => <li key={i} className="flex justify-between"><span className="text-white/75">{a.skill_name || a.agent_name}</span><span style={{ color: directionColor(a.success ? a.direction : null) }}>{a.success ? directionLabel(a.direction) : "未完成"}</span></li>)}</ul>
       <p className="mt-2 text-[11px] text-white/45">这是过去的一次辩论记录，不是实时建议。</p>
-      <Link href={`/3d/debate?session=${encodeURIComponent(t.session_id)}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25">走进大师圆桌 →</Link>
+      <Link href={`/3d/debate?session=${encodeURIComponent(t.session_id)}`} className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs text-white hover:bg-white/25">走进大师圆桌：短中长期判断、入场计划、资金试算 →</Link>
     </>;
   }
   return <>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { fmt, readDebate, readDebateRecords, type DebateRecord, type DebateTable } from "@/lib/three/scene-data";
 import { directionColor, directionLabel } from "@/lib/three/world";
 import { Glass, SceneMessage, useReducedMotion } from "@/components/three/scene-kit";
+import { DebateDetail } from "@/components/three/debate-detail-3d";
 
 const DebateScene = dynamic(() => import("@/components/three/debate-scene").then(m => m.DebateScene), {
   ssr: false, loading: () => <SceneMessage title="正在摆好圆桌…" />,
@@ -68,7 +69,7 @@ function DebateRoom() {
       </ul>
     </Glass>}
 
-    {current?.data && <Glass className="absolute right-4 top-20 z-10 w-80 max-h-[calc(100%-6rem)] overflow-y-auto">
+    {current?.data && <Glass className={`absolute right-4 top-20 z-10 max-h-[calc(100%-6rem)] overflow-y-auto ${pick ? "w-80" : "w-[28rem] max-w-[calc(100vw-2rem)]"}`}>
       {!pick ? <>
         <p className="text-base font-semibold text-white">{current.data.stock_name} <span className="text-xs text-white/50">{current.data.stock_code}</span></p>
         <p className="mt-1 text-xs text-white/70">共识 {current.data.vote.consensus ?? "—"} · 加权分 {fmt(current.data.vote.weighted_score)} · 置信度 {current.data.vote.confidence == null ? "—" : `${Math.round(current.data.vote.confidence * 100)}%`}</p>
@@ -77,6 +78,7 @@ function DebateRoom() {
             <span>{a.skill_name || a.agent_name}</span><span style={{ color: directionColor(a.success ? a.direction : null) }}>{a.success ? `${directionLabel(a.direction)} · ${fmt(a.score, 0)}` : "未完成"}</span>
           </button></li>)}
         </ul>
+        <DebateDetail sessionId={current.data.session_id} code={current.data.stock_code} instrumentType={current.data.instrument_type === "etf" ? "etf" : "stock"} />
         <p className="mt-3 text-[11px] text-white/45">这是过去某次辩论的记录，不是实时建议；不构成投资建议。</p>
         {current.data.instrument_type !== "etf" && <Link href={`/stock/${current.data.stock_code}`} className="mt-2 inline-block text-xs text-white/70 underline">打开个股详情</Link>}
       </> : <>
