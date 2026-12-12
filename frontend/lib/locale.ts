@@ -81,15 +81,15 @@ function polishFragments(text: string): string {
   return CJK.test(out) ? text : out;
 }
 
-const SEGMENT = /(；|。|\s+\|\s+)/;
+const SEGMENT = /(；|。|\s+\|\s+|\s+·\s+)/;
 
-/** 后端常把几句提示用「；」「。」「|」拼在一起：逐句翻译，只要有一句译出来就采用（没译出的句子保持原样）。 */
+/** 后端常把几句提示用「；」「。」「|」「·」拼在一起：逐句翻译，只要有一句译出来就采用（没译出的句子保持原样）。 */
 function translateSegments(text: string, depth: number): string | undefined {
   const parts = text.split(SEGMENT);
   if (parts.length < 3) return undefined;
   let changed = false;
   const out = parts.map((part, i) => {
-    if (i % 2 === 1) return part === "；" ? "; " : part === "。" ? ". " : " | ";
+    if (i % 2 === 1) return part === "；" ? "; " : part === "。" ? ". " : part.includes("·") ? " · " : " | ";
     if (!part.trim()) return part;
     const en = toEnglish(part, depth + 1);
     if (en !== part) changed = true;

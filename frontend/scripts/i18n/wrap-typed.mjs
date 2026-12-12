@@ -32,9 +32,17 @@ function stringish(type) {
   return sawString;
 }
 
+/** 类型一定是字符串（不可能是空值或 false）：可以直接 tr(x)。 */
+function pureString(type) {
+  const parts = type.isUnion() ? type.types : [type];
+  return parts.every(t => t.flags & ts.TypeFlags.StringLike);
+}
+
 function alreadyTranslated(expr) {
   let e = expr;
   while (ts.isParenthesizedExpression(e)) e = e.expression;
+  // 上一次运行生成的 tr(…) || undefined
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.BarBarToken && e.right.getText() === "undefined") return alreadyTranslated(e.left);
   if (ts.isCallExpression(e)) {
     const callee = e.expression.getText();
     return ["tr", "t", "translate"].includes(callee);
@@ -70,7 +78,7 @@ for (const src of program.getSourceFiles()) {
   const file = src.fileName;
   if (!file.endsWith(".tsx") || file.includes("node_modules")) continue;
   const rel = path.relative(process.cwd(), file);
-  if (!/^(app|components)\//.test(rel) || rel === "components/shared/t.tsx" || rel === "components/shared/locale-provider.tsx") continue;
+  if (!/^(app|components)\//.test(rel) || ["components/shared/t.tsx", "components/shared/locale-provider.tsx", "components/shared/machine-text.tsx"].includes(rel)) continue;
   if (only.size && !only.has(path.resolve(file))) continue;
   const text = src.getFullText();
   const isClient = /^\s*["']use client["']/.test(text);
@@ -91,12 +99,16 @@ for (const src of program.getSourceFiles()) {
     if (ts.isJsxAttribute(node) && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression) {
       const attr = node.name.getText(src);
       const expr = node.initializer.expression;
-      if (ATTRS.has(attr) && !alreadyTranslated(expr) && stringish(checker.getTypeAtLocation(expr))) {
+      const owner = node.parent.parent; // JsxAttributes → 元素
+      const ownerTag = ts.isJsxOpeningElement(owner) || ts.isJsxSelfClosingElement(owner) ? owner.tagName.getText(src) : "";
+      // 自定义组件（大写开头）的属性不包：子组件渲染这段文字时会翻译，这里再包会翻两次、也会改变传入的值
+      if (ATTRS.has(attr) && !/^[A-Z]/.test(ownerTag) && !alreadyTranslated(expr) && stringish(checker.getTypeAtLocation(expr))) {
         const fn = isClient ? componentFunction(node) : null;
         if (!fn || !fn.body || !ts.isBlock(fn.body) || hasOwnTr(fn)) stats.skippedAttrs.push(`${rel}:${src.getLineAndCharacterOfPosition(node.getStart(src)).line + 1} ${attr}`);
         else {
           const raw = expr.getText(src);
-          edits.push([expr.getStart(src), expr.getEnd(), `tr(String((${raw}) || "")) || undefined`]);
+          const pure = pureString(checker.getTypeAtLocation(expr));
+          edits.push([expr.getStart(src), expr.getEnd(), pure ? `tr(${raw})` : `tr(String((${raw}) || "")) || undefined`]);
           needHook.add(fn); stats.attrs++;
           return;
         }
@@ -115,7 +127,7 @@ for (const src of program.getSourceFiles()) {
   for (const [s, e, r] of edits) out = out.slice(0, s) + r + out.slice(e);
   const imports = [];
   if (usesT && !/import \{ T \} from "@\/components\/shared\/t";/.test(out)) imports.push('import { T } from "@/components/shared/t";');
-  if (needHook.size && !/import \{[^}]*\buseLocale\b[^}]*\} from "@\/components\/shared\/locale-provider";/.test(out)) imports.push('import { useLocale } from "@/components/shared/locale-provider";');
+  if (needHook.size && !/import \{[^}]*\buseLocale\b[^}]*\} from "[^"]*locale-provider";/.test(out)) imports.push('import { useLocale } from "@/components/shared/locale-provider";');
   if (imports.length) {
     const firstImport = out.search(/^import /m);
     const at = firstImport >= 0 ? firstImport : (out.match(/^\s*["']use client["'];?\s*\n/)?.[0].length ?? 0);

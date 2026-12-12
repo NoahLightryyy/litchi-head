@@ -26,3 +26,8 @@ test("用分号拼接的提示逐句翻译，变量里的提示也翻", () => {
   assert.equal(translate("en", "暂无数据；重试"), "No data; Retry");
   assert.equal(translate("en", "暂无数据 | 重试"), "No data | Retry");
 });
+
+test("用「·」拼起来的标签逐段翻译", () => {
+  assert.equal(translate("en", "看空 · 18"), "Bearish · 18");
+  assert.equal(translate("en", "沃伦·巴菲特"), "Warren Buffett"); // 人名中间的「·」没有空格，不拆
+});
