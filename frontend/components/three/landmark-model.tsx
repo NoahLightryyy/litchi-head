@@ -8,26 +8,25 @@ import type { LandmarkShape } from "@/lib/three/world";
 /** 岛上细线、刻度、轨道这些装饰统一用的浅灰。 */
 export const HOLO_IDLE = "#c9ccd2";
 
-/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是颜色饱满的哑光材质。 */
+/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是半透明的磨砂外壳 + 清晰的彩色棱线。 */
 export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
   });
-  // 消光质感：颜色饱满，但表面是磨砂的（高粗糙度、无金属感、不发光），像哑光陶瓷。
-  // 点缀部件用稍亮的同色系区分层次；选中的那个微微提亮，并加一圈白色细棱线。
-  const body = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.15, 0.92), roughness: 0.92, metalness: 0, emissive: color, emissiveIntensity: active ? 0.12 : hovered ? 0.06 : 0 }), [color, active, hovered]);
-  const accent = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.05, 1.15), roughness: 0.85, metalness: 0, emissive: color, emissiveIntensity: active ? 0.25 : 0.1 }), [color, active]);
-  const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.55 : hovered ? 0.3 : 0.08, depthWrite: false }), [active, hovered]);
+  // 半透明的磨砂外壳（颜色饱满、不反光、不发光），配上清晰的彩色棱线；点缀部件更实一些，选中时棱线变白、外壳略亮。
+  const body = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.15, 0.95), roughness: 0.92, metalness: 0, transparent: true, opacity: active ? 0.4 : 0.3, depthWrite: false, emissive: color, emissiveIntensity: active ? 0.15 : 0.04 }), [color, active]);
+  const accent = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.1, 1.12), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.85, emissive: color, emissiveIntensity: active ? 0.3 : 0.12 }), [color, active]);
+  const edges = useMemo(() => new LineBasicMaterial({ color: active ? "#ffffff" : saturate(color, 1.2, 1.2), transparent: true, opacity: active ? 1 : hovered ? 1 : 0.85, depthWrite: false }), [color, active, hovered]);
   useEffect(() => () => { body.dispose(); accent.dispose(); edges.dispose(); }, [body, accent, edges]);
-  // 给每个实体加上棱线（只画折角大于 25° 的边，球和圆环这类光滑面不会多出线）
+  // 给每个实体加上棱线（只画折角大于 35° 的边，球和圆环这类光滑面不会多出线）
   useEffect(() => {
     const root = spin.current;
     if (!root) return;
     const added: LineSegments[] = [];
     root.traverse(obj => {
       if (!(obj instanceof Mesh) || obj.userData.edgeLine) return;
-      const line = new LineSegments(new EdgesGeometry(obj.geometry, 25), edges);
+      const line = new LineSegments(new EdgesGeometry(obj.geometry, 35), edges);
       line.userData.edgeLine = true;
       line.raycast = () => null;
       obj.add(line);
