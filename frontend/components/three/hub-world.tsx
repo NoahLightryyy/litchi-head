@@ -33,8 +33,9 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     <fog attach="fog" args={["#050506", 36, 95]} />
     <SkyTurn spin={spin}>
       <DeepSpace reducedMotion={reducedMotion} />
-      <Plexus reducedMotion={reducedMotion} />
     </SkyTurn>
+    {/* 背景小图案不跟转盘转：中心球后面的留白带要一直对着镜头 */}
+    <Plexus reducedMotion={reducedMotion} />
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
     <pointLight position={[0, 6, 0]} intensity={8} color="#ffffff" distance={26} />
