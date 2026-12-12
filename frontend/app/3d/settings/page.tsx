@@ -44,7 +44,10 @@ export default function SettingsWorldPage() {
       <p className="mt-2 text-sm text-white">自选 {watch.entries.length} 条 · 持仓 {holdings.entries.length} 条</p>
       {(watch.error || holdings.error) && <p role="alert" className="mt-1 text-xs text-[#ffb4ae]">{watch.error || holdings.error}</p>}
       <button disabled={!!watch.error || !!holdings.error} onClick={backup} className="mt-3 rounded-full bg-[#7aa2f7] px-4 py-1.5 text-sm text-white disabled:opacity-40">导出本机记录备份</button>
-      <label className="mt-3 block text-xs text-white/70">从备份文件恢复<input type="file" accept="application/json,.json" className="mt-1 block w-full text-xs" onChange={e => void pickFile(e.target.files?.[0])} /></label>
+      <label className="mt-3 flex cursor-pointer items-center justify-between gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs text-white/80 hover:bg-white/10 focus-within:ring-2 focus-within:ring-[#7aa2f7]">
+        <span>📂 从备份文件恢复…</span><span className="text-white/45">选 .json 文件</span>
+        <input type="file" accept="application/json,.json" className="sr-only" onChange={e => void pickFile(e.target.files?.[0])} />
+      </label>
       {pending && <div className="mt-2 rounded border border-white/15 p-2 text-xs text-white/85"><p>将用文件中的 {pending.watchlist.length} 条自选、{pending.holdings.length} 条持仓替换本机对应记录。建议先导出当前备份。</p>
         <button className="mt-2 rounded-full border border-[#7aa2f7] px-3 py-1 text-[#7aa2f7]" onClick={() => {
           try { restorePersonalRecords(localStorage, pending); window.dispatchEvent(new Event("litchi-research-list")); window.dispatchEvent(new Event("litchi-holdings")); setPending(null); setMessage("备份恢复完成"); }

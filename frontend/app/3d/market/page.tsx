@@ -7,6 +7,7 @@ import { fetchMarketIndices } from "@/lib/api/market";
 import { readSectors } from "@/lib/three/scene-data";
 import { changeColor } from "@/lib/three/world";
 import { Glass, SceneMessage, useReducedMotion } from "@/components/three/scene-kit";
+import { openPanelOnNextPage } from "@/app/app-shell";
 
 const MarketScene = dynamic(() => import("@/components/three/market-scene").then(m => m.MarketScene), {
   ssr: false, loading: () => <SceneMessage title="正在搭指数塔…" />,
@@ -42,7 +43,7 @@ export default function MarketWorldPage() {
       {sec.isError && <p className="mt-2 text-xs text-[#ffb4ae]">行业榜读取失败：{why(sec.error, "请稍后重试")}</p>}
       {sec.isPending && <p className="mt-2 text-xs text-white/55">行业榜读取中…</p>}
       {sec.data && <p className="mt-2 text-[11px] text-white/45">行业来源 {sec.data.source ?? "—"} · {hm(sec.data.asOf)}</p>}
-      <Link href="/" className="mt-2 inline-block text-xs text-white/60 underline">打开原来的市场总览页</Link>
+      <Link href="/" onClick={openPanelOnNextPage} className="mt-2 inline-block text-xs text-white/60 underline">打开原来的市场总览页</Link>
     </Glass>
     {pick && <Glass className="absolute right-4 top-20 z-10 w-72">
       <div className="flex items-start justify-between"><p className="text-base font-semibold text-white">{pick.name}</p><button onClick={() => setPicked(null)} aria-label="关闭" className="text-white/60 hover:text-white">✕</button></div>

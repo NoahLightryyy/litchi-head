@@ -62,6 +62,12 @@ function subscribeMode(cb: () => void) {
 function readMode(): ViewMode {
   try { return localStorage.getItem(MODE_KEY) === "2d" ? "2d" : "3d"; } catch { return "3d"; }
 }
+/** 3D 场景里的"打开原来的…页"链接：下一个页面进来时直接展开页面面板（首页默认是收起的）。 */
+let panelOnNextPage = false;
+export function openPanelOnNextPage() { panelOnNextPage = true; }
+function panelRequested(): boolean { return panelOnNextPage; }
+function clearPanelRequest() { panelOnNextPage = false; }
+
 export function setViewMode(mode: ViewMode) {
   try { localStorage.setItem(MODE_KEY, mode); } catch { /* 存储不可用时只在本次生效 */ }
   window.dispatchEvent(new Event(MODE_EVENT));
@@ -105,9 +111,20 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   const scene = isScenePath(pathname);
   // 页面面板默认收起，只看 3D 世界；点"打开页面内容"或再点一次当前地标才展开。
   // 在面板里点链接跳转时保持展开；点别的地标会收起并飞过去。
-  const [panelOpen, setPanelOpen] = useState(false);
-  const landmark = landmarkFor(pathname);
   const stockCode = /^\/stock\/(\d{6})(?:\/|$)/.exec(pathname)?.[1] ?? null;
+  // 首页和个股页默认先看 3D；其它没有 3D 场景的页面（自选的添加、政策、本金策略等）是专门点进来看内容的，
+  // 一进来就把页面面板打开，不再落在一座空岛上、还得再找"打开页面内容"。
+  const panelByDefault = !scene && !stockCode && pathname !== "/";
+  const [panelOpen, setPanelOpen] = useState(panelByDefault);
+  const [panelPath, setPanelPath] = useState(pathname);
+  // 在面板里点链接去别的页面（比如另一只股票）时保持展开；回首页或进 3D 场景就收起。
+  if (panelPath !== pathname) {
+    const asked = panelRequested(); // 只读不清：开发模式下渲染会跑两遍，清除放到提交后的 effect 里
+    setPanelPath(pathname);
+    setPanelOpen(!scene && (asked || panelByDefault || (panelOpen && pathname !== "/")));
+  }
+  useEffect(() => { clearPanelRequest(); }, [pathname]);
+  const landmark = landmarkFor(pathname);
   // 3D 模式下 ETF 和板块的二维详情页一律换成 3D 版本（2D 模式不受影响）
   const forward = threeDTarget(pathname);
   useEffect(() => { if (forward) router.replace(forward); }, [forward, router]);
@@ -149,7 +166,7 @@ function WorldShell({ children }: { children: React.ReactNode }) {
   if (forward) return <div className="h-screen bg-[#05070d]" aria-busy="true" />;
 
   return (
-    <div className="relative h-screen overflow-clip bg-[#05070d] text-text-primary">
+    <div className="space-theme relative h-screen overflow-clip bg-[#05070d] text-text-primary">
       {!scene && stockCode && <div className="absolute inset-0" aria-hidden={panelOpen}>
         <StockWorldView key={stockCode} code={stockCode} reducedMotion={reducedMotion} />
       </div>}
@@ -176,7 +193,8 @@ function WorldShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {!online && <div className="absolute inset-x-0 top-16 z-30 mx-auto w-fit rounded-full bg-accent-red/80 px-4 py-1 text-xs text-white">⚠ {t("网络已断开，数据可能无法更新")}</div>}
-      {(scene || panelOpen) && <div className="absolute inset-x-0 top-16 z-20"><BackendStatusIndicator /></div>}
+      {/* 数据诊断：在 3D 里收成左下角一枚小玻璃牌，不再横穿页面；展开时往上长。 */}
+      {(scene || panelOpen) && <div className="absolute bottom-4 left-4 z-20 max-h-[50vh] max-w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-white/10 bg-black/60 backdrop-blur empty:hidden [&_details]:border-0"><BackendStatusIndicator /></div>}
       {scene
         ? <main className="absolute inset-0">{children}</main>
         : <main
