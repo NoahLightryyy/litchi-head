@@ -8,17 +8,22 @@ import type { LandmarkShape } from "@/lib/three/world";
 /** 岛上细线、刻度、轨道这些装饰统一用的浅灰。 */
 export const HOLO_IDLE = "#c9ccd2";
 
-/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是半透明的磨砂外壳 + 清晰的彩色棱线。 */
+/** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观：平时是白色框架，选中时是带颜色的半透明磨砂外壳。 */
 export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
   });
-  // 半透明的磨砂外壳（颜色饱满、不反光、不发光），配上清晰的彩色棱线；点缀部件更实一些，选中时棱线变白、外壳略亮。
-  const body = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.15, 0.95), roughness: 0.92, metalness: 0, transparent: true, opacity: active ? 0.4 : 0.3, depthWrite: false, emissive: color, emissiveIntensity: active ? 0.15 : 0.04 }), [color, active]);
-  const accent = useMemo(() => new MeshStandardMaterial({ color: saturate(color, 1.1, 1.12), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.85, emissive: color, emissiveIntensity: active ? 0.3 : 0.12 }), [color, active]);
-  const edges = useMemo(() => new LineBasicMaterial({ color: active ? "#ffffff" : saturate(color, 1.2, 1.2), transparent: true, opacity: active ? 1 : hovered ? 1 : 0.85, depthWrite: false }), [color, active, hovered]);
-  useEffect(() => () => { body.dispose(); accent.dispose(); edges.dispose(); }, [body, accent, edges]);
+  // 没选中：只有白色框架（棱线），外壳几乎透明；选中：亮出自己的颜色——半透明磨砂外壳 + 实一些的点缀部件，棱线仍是白色。
+  const body = useMemo(() => active
+    ? new MeshStandardMaterial({ color: saturate(color, 1.15, 0.95), roughness: 0.92, metalness: 0, transparent: true, opacity: 0.45, depthWrite: false, emissive: color, emissiveIntensity: 0.15 })
+    : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.1 : 0.05, depthWrite: false }), [color, active, hovered]);
+  const accent = useMemo(() => active
+    ? new MeshStandardMaterial({ color: saturate(color, 1.1, 1.12), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.9, emissive: color, emissiveIntensity: 0.3 })
+    : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.12 : 0.06, depthWrite: false }), [color, active, hovered]);
+  const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 1 : hovered ? 0.85 : 0.6, depthWrite: false }), [active, hovered]);
+  const grid = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.35 : hovered ? 0.3 : 0.18, depthWrite: false }), [active, hovered]);
+  useEffect(() => () => { body.dispose(); accent.dispose(); edges.dispose(); grid.dispose(); }, [body, accent, edges, grid]);
   // 给每个实体加上棱线（只画折角大于 35° 的边，球和圆环这类光滑面不会多出线）
   useEffect(() => {
     const root = spin.current;
@@ -26,14 +31,18 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
     const added: LineSegments[] = [];
     root.traverse(obj => {
       if (!(obj instanceof Mesh) || obj.userData.edgeLine) return;
-      const line = new LineSegments(new EdgesGeometry(obj.geometry, 35), edges);
+      // 球、圆环这类光滑形状没有折角：改画它的经纬网格（更淡），保持"白色框架"的样子
+      let geo = new EdgesGeometry(obj.geometry, 35);
+      const smooth = geo.getAttribute("position").count === 0;
+      if (smooth) { geo.dispose(); geo = new EdgesGeometry(obj.geometry, 1); }
+      const line = new LineSegments(geo, smooth ? grid : edges);
       line.userData.edgeLine = true;
       line.raycast = () => null;
       obj.add(line);
       added.push(line);
     });
     return () => added.forEach(line => { line.removeFromParent(); line.geometry.dispose(); });
-  }, [shape, edges]);
+  }, [shape, edges, grid]);
   const mat = <primitive object={body} attach="material" />;
   const soft = mat;
   const lit = <primitive object={accent} attach="material" />;

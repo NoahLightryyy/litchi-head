@@ -75,12 +75,13 @@ function skyTexture(): CanvasTexture {
   const g = c.getContext("2d")!;
   const base = g.createLinearGradient(0, 0, 0, H);
   // 头顶深、往地平线渐亮（像太空里的晨昏线），下方再收暗：有纵深、不压抑
-  base.addColorStop(0, "#07090f");
-  base.addColorStop(0.28, "#0d111b");
-  base.addColorStop(0.44, "#1a2030");
-  base.addColorStop(0.5, "#252c3d");
-  base.addColorStop(0.56, "#161b28");
-  base.addColorStop(1, "#06070b");
+  // 黑白对比：几乎纯黑，只在地平线附近留一层很淡的灰，保留一点纵深
+  base.addColorStop(0, "#020203");
+  base.addColorStop(0.36, "#040405");
+  base.addColorStop(0.47, "#0b0c0f");
+  base.addColorStop(0.5, "#101115");
+  base.addColorStop(0.54, "#08090b");
+  base.addColorStop(1, "#010101");
   g.fillStyle = base;
   g.fillRect(0, 0, W, H);
   const rand = seeded(23);
@@ -99,10 +100,10 @@ function skyTexture(): CanvasTexture {
     for (let i = 0; i < 700 * b.strength; i++) {
       const u = rand();
       const core = Math.exp(-(((u - b.core) * 3.2) ** 2));
-      const rgb = core > 0.6 ? "236,222,200" : core > 0.25 ? "205,208,216" : "176,190,214";
-      blob(u * W, bandY(b, u) + gauss() * b.width, 40 + rand() * 100, rgb, (0.009 + core * 0.022) * (0.5 + b.strength * 0.5));
+      const rgb = core > 0.6 ? "220,216,210" : "190,192,198";
+      blob(u * W, bandY(b, u) + gauss() * b.width, 40 + rand() * 100, rgb, (0.006 + core * 0.014) * (0.5 + b.strength * 0.5));
     }
-    for (let i = 0; i < 36000 * b.strength; i++) {
+    for (let i = 0; i < 16000 * b.strength; i++) {
       const u = rand();
       g.fillStyle = `rgba(${starColor(rand)},${0.03 + rand() * 0.09})`;
       g.fillRect(u * W, bandY(b, u) + gauss() * b.width * 0.85, 1, 1);
@@ -111,7 +112,7 @@ function skyTexture(): CanvasTexture {
   // 几片很淡的星云
   for (let k = 0; k < 6; k++) {
     const cx = rand() * W, cy = H * (0.1 + rand() * 0.6);
-    for (let i = 0; i < 18; i++) blob(cx + gauss() * 160, cy + gauss() * 90, 40 + rand() * 90, k % 2 ? "180,196,222" : "214,200,206", 0.007);
+    for (let i = 0; i < 12; i++) blob(cx + gauss() * 160, cy + gauss() * 90, 40 + rand() * 90, "190,190,196", 0.005);
   }
   // 远处的小星系：拉扁、转一个角度的光斑，中间一个亮核，有正面的也有侧着的
   for (let k = 0; k < 9; k++) {
@@ -125,14 +126,14 @@ function skyTexture(): CanvasTexture {
     g.restore();
   }
   // 全天的星：亮度按幂次分布——绝大多数很暗，越亮越少
-  for (let i = 0; i < 15000; i++) {
+  for (let i = 0; i < 6000; i++) {
     const x = rand() * W, y = rand() * H * 0.82;
     const m = rand() ** 5;
     g.fillStyle = `rgba(${starColor(rand)},${0.05 + m * 0.5})`;
     g.fillRect(x, y, m > 0.6 ? 1.5 : 1, m > 0.6 ? 1.5 : 1);
   }
   // 少数较亮的星：很小的柔光
-  for (let i = 0; i < 90; i++) blob(rand() * W, rand() * H * 0.8, 2 + rand() * 1.4, starColor(rand), 0.22 + rand() * 0.15);
+  for (let i = 0; i < 45; i++) blob(rand() * W, rand() * H * 0.8, 2 + rand() * 1.4, starColor(rand), 0.22 + rand() * 0.15);
   // 丝状暗尘带：沿每条银河中线一串串小的暗斑
   g.globalCompositeOperation = "source-over";
   for (const b of BANDS) {
@@ -178,12 +179,12 @@ export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }
   const far = useRef<Group>(null);
   const k = reducedMotion ? 0.5 : 1;
   const sky = useMemo(() => skyTexture(), []);
-  const farStars = useMemo(() => starPoints(Math.round(1600 * k), 100, 130, 3), [k]);
-  const nearStars = useMemo(() => starPoints(Math.round(350 * k), 50, 75, 5), [k]);
+  const farStars = useMemo(() => starPoints(Math.round(700 * k), 100, 130, 3), [k]);
+  const nearStars = useMemo(() => starPoints(Math.round(150 * k), 50, 75, 5), [k]);
   useEffect(() => () => { sky.dispose(); farStars.dispose(); nearStars.dispose(); }, [sky, farStars, nearStars]);
   useFrame((_, dt) => { if (far.current && !reducedMotion) far.current.rotation.y += dt * 0.003; });
   return <group raycast={() => null}>
-    <color attach="background" args={["#0b0e16"]} />
+    <color attach="background" args={["#020203"]} />
     <group ref={far}>
       <mesh rotation={[0.2, 0, 0.08]} renderOrder={-1} raycast={() => null}><sphereGeometry args={[160, 64, 32]} /><meshBasicMaterial map={sky} side={BackSide} fog={false} depthWrite={false} /></mesh>
       <points geometry={farStars} raycast={() => null}><pointsMaterial size={1.3} sizeAttenuation={false} vertexColors transparent depthWrite={false} fog={false} /></points>

@@ -3,11 +3,12 @@ import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { DoubleSide, type Group, type Mesh } from "three";
-import { CameraControls, Grid, MeshReflectorMaterial } from "@react-three/drei";
+import { DoubleSide, EdgesGeometry, IcosahedronGeometry, type Group, type Mesh } from "three";
+import { CameraControls, Grid, Line, MeshReflectorMaterial } from "@react-three/drei";
 import { DeepSpace, DragTracker, Html, SceneFX } from "./scene-kit";
 import { BAND_LIFT, BAND_TILT, bandBase, CAMERA_DISTANCE, CAMERA_HEIGHT, carouselTarget, FRONT_ANGLE, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
 import { HOLO_IDLE, LandmarkModel } from "./landmark-model";
+import { Plexus } from "./plexus";
 
 /**
  * 全站背后的 3D 世界：一座漂浮的岛，每个页面是岛上的一个地标。
@@ -29,9 +30,10 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     onPointerMove={e => drag.move(e.clientX)}
     onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
     onPointerLeave={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}>
-    <fog attach="fog" args={["#121725", 36, 95]} />
+    <fog attach="fog" args={["#050506", 36, 95]} />
     <SkyTurn spin={spin}>
       <DeepSpace reducedMotion={reducedMotion} />
+      <Plexus reducedMotion={reducedMotion} />
     </SkyTurn>
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
@@ -61,8 +63,9 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
     <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.35} />
     <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.12} />
     <CoreOrb reducedMotion={reducedMotion} />
-    <Html position={[0, 3.1, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none select-none">
-      <div className="whitespace-nowrap text-center text-[11px] font-light uppercase tracking-[0.5em] text-white/60">litchi·head</div>
+    {/* 标题在中心球正下方 */}
+    <Html position={[0, 3.5, 0]} center distanceFactor={14} zIndexRange={[5, 0]} className="pointer-events-none select-none">
+      <div className="whitespace-nowrap pl-[0.55em] text-center text-[22px] font-light uppercase tracking-[0.55em] text-white/85">litchi·head</div>
     </Html>
   </group>;
 }
@@ -190,29 +193,65 @@ function ScanRing({ radius, reducedMotion }: { radius: number; reducedMotion: bo
   </group>;
 }
 
-/** 中央的核心：一颗线框多面体慢慢转，外面套两圈不同倾角的细环，像陀螺仪。冷色、不发光。 */
-const GIMBALS: { radius: number; tilt: [number, number, number]; speed: number }[] = [
-  { radius: 1.5, tilt: [Math.PI / 2.4, 0, 0], speed: 0.25 },
-  { radius: 1.8, tilt: [Math.PI / 1.8, 0.5, 0.2], speed: -0.18 },
-];
-function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
-  const shell = useRef<Group>(null);
-  const rings = useRef<(Group | null)[]>([]);
-  useFrame((_, dt) => {
-    if (reducedMotion) return;
-    if (shell.current) { shell.current.rotation.y += dt * 0.2; shell.current.rotation.x += dt * 0.07; }
-    rings.current.forEach((r, i) => { if (r) r.rotation.z += dt * GIMBALS[i].speed; });
-  });
-  return <group position={[0, 1.4, 0]}>
-    <mesh><icosahedronGeometry args={[0.32, 0]} /><meshStandardMaterial color="#f2f3f5" emissive="#c9ccd2" emissiveIntensity={0.6} roughness={0.25} metalness={0.4} flatShading /></mesh>
-    <group ref={shell}><mesh><icosahedronGeometry args={[1.0, 1]} /><meshBasicMaterial color={HOLO_IDLE} wireframe transparent opacity={0.28} depthWrite={false} /></mesh></group>
-    {GIMBALS.map((g, i) => <group key={i} rotation={g.tilt}><group ref={el => { rings.current[i] = el; }}>
-      <mesh><torusGeometry args={[g.radius, 0.008, 6, 160]} /><meshBasicMaterial color={HOLO_IDLE} transparent opacity={0.45} depthWrite={false} /></mesh>
-      <mesh position={[g.radius, 0, 0]}><boxGeometry args={[0.06, 0.06, 0.06]} /><meshBasicMaterial color="#ffffff" /></mesh>
-    </group></group>)}
-  </group>;
+/** 一个多面体的所有棱，转成 drei Line 需要的线段点列（每两个点一段），用来画能控制粗细的线框。 */
+function edgeSegments(radius: number, detail: number): [number, number, number][] {
+  const geo = new EdgesGeometry(new IcosahedronGeometry(radius, detail), 1);
+  const pos = geo.getAttribute("position");
+  const out: [number, number, number][] = [];
+  for (let i = 0; i < pos.count; i++) out.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
+  geo.dispose();
+  return out;
 }
 
+/**
+ * 中央的核心：一颗打磨过的多面体内核（清漆金属，反射环境光，会呼吸），外面两层加粗的线框反向转，
+ * 三道粗一些的环带着标记点绕行，同时在横、竖两个方向轮流拉长压扁（正圆和椭圆之间变化），
+ * 还有一道水平扫描环沿球面上下移动。黑白，一直在动。
+ */
+const GIMBALS: { radius: number; tilt: [number, number, number]; speed: number; pulse: number; phase: number }[] = [
+  { radius: 1.6, tilt: [Math.PI / 2.4, 0, 0], speed: 0.7, pulse: 0.9, phase: 0 },
+  { radius: 1.85, tilt: [Math.PI / 1.8, 0.5, 0.2], speed: -0.5, pulse: 0.7, phase: 2.1 },
+  { radius: 2.1, tilt: [Math.PI / 2.1, -0.7, 0.4], speed: 0.35, pulse: 0.55, phase: 4.2 },
+];
+function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
+  const core = useRef<Mesh>(null);
+  const inner = useRef<Group>(null);
+  const outer = useRef<Group>(null);
+  const scan = useRef<Mesh>(null);
+  const spins = useRef<(Group | null)[]>([]);
+  const shapes = useRef<(Group | null)[]>([]);
+  const innerEdges = useMemo(() => edgeSegments(0.8, 0), []);
+  const outerEdges = useMemo(() => edgeSegments(1.25, 1), []);
+  useFrame(({ clock }, dt) => {
+    if (reducedMotion) return;
+    const t = clock.elapsedTime;
+    if (core.current) { core.current.scale.setScalar(1 + Math.sin(t * 1.4) * 0.15); core.current.rotation.y += dt * 0.5; core.current.rotation.x += dt * 0.2; }
+    if (inner.current) { inner.current.rotation.y += dt * 0.45; inner.current.rotation.x += dt * 0.2; }
+    if (outer.current) { outer.current.rotation.y -= dt * 0.25; outer.current.rotation.z += dt * 0.1; outer.current.scale.setScalar(1 + Math.sin(t * 1.4 + 1.2) * 0.06); }
+    if (scan.current) {
+      const y = Math.sin(t * 0.9) * 1.05;
+      scan.current.position.y = y;
+      scan.current.scale.setScalar(Math.sqrt(Math.max(0.02, 1 - (y / 1.25) ** 2)) * 1.25);
+    }
+    GIMBALS.forEach((g, i) => {
+      const spin = spins.current[i], shape = shapes.current[i];
+      if (spin) spin.rotation.z += dt * g.speed;
+      // 环在横、竖两个方向轮流拉长压扁：正圆 ↔ 椭圆
+      if (shape) { const k = Math.sin(t * g.pulse + g.phase); shape.scale.set(1 + k * 0.28, 1 - k * 0.22, 1); }
+    });
+  });
+  return <group position={[0, 6, 0]} scale={1.35}>
+    <mesh ref={core}><icosahedronGeometry args={[0.48, 1]} /><meshPhysicalMaterial color="#e9eaee" roughness={0.18} metalness={0.85} clearcoat={1} clearcoatRoughness={0.05} envMapIntensity={1.8} flatShading /></mesh>
+    <group ref={inner}><Line points={innerEdges} segments lineWidth={1.8} color="#ffffff" transparent opacity={0.8} /></group>
+    <group ref={outer}><Line points={outerEdges} segments lineWidth={1.2} color="#ffffff" transparent opacity={0.35} /></group>
+    <mesh ref={scan} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.016, 8, 128]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.75} depthWrite={false} /></mesh>
+    {GIMBALS.map((g, i) => <group key={i} rotation={g.tilt}><group ref={el => { shapes.current[i] = el; }}><group ref={el => { spins.current[i] = el; }}>
+      <mesh><torusGeometry args={[g.radius, 0.018, 8, 180]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.55} depthWrite={false} /></mesh>
+      <mesh position={[g.radius, 0, 0]}><sphereGeometry args={[0.07, 16, 16]} /><meshBasicMaterial color="#ffffff" /></mesh>
+      <mesh position={[-g.radius, 0, 0]}><sphereGeometry args={[0.04, 10, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.7} /></mesh>
+    </group></group></group>)}
+  </group>;
+}
 
 /** 围着中心、穿过各个地标的倾斜轨道：一根很细的线。只是装饰，不接收点击。 */
 function OrbitBand({ radius, tilt, lift, opacity }: { radius: number; tilt: [number, number, number]; lift: number; opacity: number }) {
