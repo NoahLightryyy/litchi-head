@@ -1,4 +1,5 @@
 "use client";
+import { useMachineString } from "@/components/shared/machine-text";
 import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useState } from "react";
@@ -11,6 +12,7 @@ import { FUNDAMENTAL_ROWS, checkedResearch, displayMetric, publicationDate } fro
 type Company = {code: string; name: string};
 export function SectorFundamentals({members, membersLoading = false}: {members: Company[]; membersLoading?: boolean}) {
   const { t: tr } = useLocale();
+  const mt = useMachineString();
   const [selected, setSelected] = useState<Company[]>([]);
   const [message, setMessage] = useState("");
   const financials = useQueries({queries: selected.map(({code}) => ({
@@ -32,7 +34,7 @@ export function SectorFundamentals({members, membersLoading = false}: {members: 
         setSelected([...selected, company]); setMessage("");
       }}>
         <option value="">{tr("选择公司以加载合并财报")}</option>
-        {members.map(item => <option key={item.code} value={item.code} disabled={selected.some(s => s.code === item.code)}>{item.name} · {item.code}</option>)}
+        {members.map(item => <option key={item.code} value={item.code} disabled={selected.some(s => s.code === item.code)}>{mt(item.name)} · {item.code}</option>)}
       </select>
     </label>
     {message && <p role="status" className="text-sm"><T s={message} /></p>}

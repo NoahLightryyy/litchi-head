@@ -8,7 +8,7 @@ const { Fragment, createElement } = require("react");
 const t = (text, vars) => translate("zh-CN", text, vars);
 const shims = {
   "@/components/shared/t": { T: ({ s, v }) => (s === null || s === undefined || s === false ? null : createElement(Fragment, null, t(s, v))) },
-  "@/components/shared/machine-text": { MachineText: ({ text }) => (text ? createElement(Fragment, null, text) : null) },
+  "@/components/shared/machine-text": { MachineText: ({ text }) => (text ? createElement(Fragment, null, text) : null), useMachineString: () => text => text },
   "@/components/shared/locale-provider": {
     useLocale: () => ({ locale: "zh-CN", t, setLocale() {}, saved: true }),
     useOptionalLocale: () => ({ locale: "zh-CN", t }),

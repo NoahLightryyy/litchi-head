@@ -1,4 +1,5 @@
 "use client";
+import { useMachineString } from "@/components/shared/machine-text";
 
 import { MachineText } from "@/components/shared/machine-text";
 import { T } from "@/components/shared/t";
@@ -11,6 +12,7 @@ export function NewsTopics({items, sampledAt, refreshFailed = false}: {
   items: HotNewsItem[]; sampledAt: number; refreshFailed?: boolean;
 }) {
   const { t: tr } = useLocale();
+  const mt = useMachineString();
   const [channel, setChannel] = useState<string | null>(null);
   const channels = useMemo(() => [...new Set(items.map(item => item.source))].sort(), [items]);
   const activeChannel = channel && channels.includes(channel) ? channel : null;
@@ -40,8 +42,8 @@ export function NewsTopics({items, sampledAt, refreshFailed = false}: {
       <label className="mt-3 flex flex-wrap items-center gap-2 text-xs text-text-secondary"><T s={"新闻渠道"} /><select aria-label={tr("新闻渠道")} value={activeChannel ?? ""}
           onChange={event => {setChannel(event.target.value || null); setSelected(null);}}
           className="max-w-full rounded border border-bg-tertiary bg-bg-secondary px-2 py-2 text-text-primary">
-          <option value="">全部渠道（{channels.length}）</option>
-          {channels.map(source => <option key={source} value={source}>{source}（{items.filter(item => item.source === source).length}{tr("条）")}</option>)}
+          <option value="">{tr("全部渠道（{0}）", [channels.length])}</option>
+          {channels.map(source => <option key={source} value={source}>{tr("{0}（{1} 条）", [mt(source), items.filter(item => item.source === source).length])}</option>)}
         </select>
       </label>
       <p className="mt-2 text-xs text-text-muted"><T s={"已取得：{0}。渠道可能转载同一报道。"} v={[channels.join("、")]} /></p>
@@ -50,7 +52,7 @@ export function NewsTopics({items, sampledAt, refreshFailed = false}: {
       {summary.topics.length ? <>
         <div aria-label={tr("热点词云")} className="my-4 flex min-h-36 flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-lg bg-bg-secondary/80 p-3">
           {summary.topics.map((topic, index) => <button key={topic.label} aria-pressed={selected?.kind === 'topic' && selected.label === topic.label}
-            aria-label={tr(String((`${topic.label}，${topic.ids.length} 条报道`) || "")) || undefined} title={tr(String((`${topic.ids.length} 条报道，点击筛选`) || "")) || undefined}
+            aria-label={tr("{0}，{1} 条报道", [mt(topic.label), topic.ids.length])} title={tr("{0} 条报道，点击筛选", [topic.ids.length])}
             onClick={() => select('topic', topic)} style={{fontSize: `${14 + 17 * topic.ids.length / maximum}px`}}
             className={`max-w-full break-words rounded px-1 py-1 leading-tight hover:bg-accent-blue/10 focus-visible:outline-2 focus-visible:outline-accent-blue ${index < 3 ? 'font-semibold text-accent-blue' : 'text-text-secondary'} ${selected?.label === topic.label ? 'ring-1 ring-accent-blue bg-accent-blue/10' : ''}`}>
             <T s={topic.label} /><span className="ml-1 align-super text-[10px] font-normal text-text-muted">{topic.ids.length}</span>

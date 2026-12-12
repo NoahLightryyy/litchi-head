@@ -29,5 +29,18 @@
  "看多": "Bullish",
  "看涨": "Bullish",
  "中性": "Neutral",
- "看涨 {0} · 看跌 {1} · 中性 {2}": "Bullish {0} · Bearish {1} · Neutral {2}"
+ "看涨 {0} · 看跌 {1} · 中性 {2}": "Bullish {0} · Bearish {1} · Neutral {2}",
+ "全部渠道（{0}）": "All channels ({0})",
+ "{0}（{1} 条）": "{0} ({1} items)",
+ "近24小时": "Past 24 hours",
+ "近7天": "Past 7 days",
+ "近3个月": "Past 3 months",
+ "近1年": "Past year",
+ "近3年": "Past 3 years",
+ "财新": "Caixin",
+ "新浪": "Sina",
+ "东方财富": "Eastmoney",
+ "财联社": "CLS",
+ "同花顺": "Tonghuashun",
+ "富途": "Futu"
 }

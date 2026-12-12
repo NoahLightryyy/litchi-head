@@ -16,6 +16,22 @@ export function useMachineTranslations() {
   return translator.get;
 }
 
+/**
+ * 给属性（aria-label、title）和下拉框选项用的纯文字版本：词典优先，再用机器翻译；没译好时返回原文。
+ * 这些地方不能放组件，也就没有 MT 标注。
+ */
+export function useMachineString(): (text: string) => string {
+  const { locale, t } = useOptionalLocale();
+  const lookup = useMachineTranslations();
+  return text => {
+    if (locale !== "en" || !CJK.test(text)) return text;
+    const ui = t(text);
+    if (!CJK.test(ui)) return ui;
+    const entry = lookup(text);
+    return entry.status === "done" && entry.translation ? entry.translation : text;
+  };
+}
+
 /** 机器翻译的标注：鼠标停留显示中文原文，右上角一个小小的 MT。 */
 export function MtMark({ original, children }: { original: string; children: React.ReactNode }) {
   const { t } = useOptionalLocale();
