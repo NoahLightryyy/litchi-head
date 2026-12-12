@@ -27,7 +27,7 @@ export const WORLD_RADIUS = 9;
  * 穿过各地标的那条光带是倾斜的：只绕 x 轴往观众这边倾，再整体抬高，最低点永远在正前方（+z，镜头那一侧）。
  * 光带和镜头都不动，地标沿着光带转（见 FRONT_ANGLE / carouselTarget）；地标转到哪儿就有多高。
  */
-export const BAND_TILT: Vec3 = [0.15, 0, 0];
+export const BAND_TILT: Vec3 = [0.26, 0, 0];
 /** 光带上正对观众的角度：onBand(FRONT_ANGLE) 是光带最低、离镜头最近的点。 */
 export const FRONT_ANGLE = Math.PI / 2;
 /** 第 i 个地标在转盘不转时的角度。 */
@@ -40,7 +40,8 @@ export function carouselTarget(current: number, a: number, front = 0): number {
   const turn = Math.PI * 2;
   return want + Math.round((current - want) / turn) * turn;
 }
-export const BAND_LIFT = 1.6;
+/** 抬高多少：让光带最低点（正前方）始终离岛面约 0.25，倾角加大时后面那半圈会更高。 */
+export const BAND_LIFT = 0.25 + WORLD_RADIUS * Math.sin(BAND_TILT[0]);
 /** 光带上某个角度的点（和 three.js 的 Euler XYZ 旋转一致：先绕 z、再绕 y、最后绕 x）。 */
 export function onBand(angle: number, radius = WORLD_RADIUS): Vec3 {
   const [b, , c] = BAND_TILT;

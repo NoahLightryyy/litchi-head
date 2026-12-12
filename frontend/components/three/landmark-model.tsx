@@ -5,8 +5,9 @@ import { RoundedBox } from "@react-three/drei";
 import { AdditiveBlending, Color, EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, ShaderMaterial, type Group } from "three";
 import type { LandmarkShape } from "@/lib/three/world";
 
-/** 平时所有地标统一用的冷色（全息投影的蓝白），只有选中的那个换成自己的颜色。 */
-export const HOLO_IDLE = "#8fb4e8";
+/** 黑白配色：平时所有地标是柔和的浅灰，选中的那个变成更亮的纯白。 */
+export const HOLO_IDLE = "#c9ccd2";
+const HOLO_ACTIVE = "#ffffff";
 
 /**
  * 全息材质：正对镜头的面几乎透明，越靠轮廓越亮（菲涅尔边缘光），像投影出来的影像，
@@ -26,12 +27,12 @@ function holoMaterial(color: string, level: number): ShaderMaterial {
 }
 
 /** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观是全息投影：透明外壳 + 清晰的棱线。 */
-export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
+export function LandmarkModel({ shape, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
   });
-  const tone = active ? color : HOLO_IDLE;
+  const tone = active ? HOLO_ACTIVE : HOLO_IDLE;
   const level = active ? 1.25 : hovered ? 1.0 : 0.7;
   const shell = useMemo(() => holoMaterial(tone, level), [tone, level]);
   const core = useMemo(() => holoMaterial(tone, level * 1.5), [tone, level]);

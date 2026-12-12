@@ -1,19 +1,19 @@
 "use client";
 import { LocaleRelay, useLocaleValue } from "@/components/shared/locale-provider";
 import { T } from "@/components/shared/t";
-import { Html as DreiHtml, Environment, Grid, Lightformer, Sparkles, Stars } from "@react-three/drei";
+import { Html as DreiHtml, Environment, Grid, Lightformer } from "@react-three/drei";
 import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AdditiveBlending, BackSide, CanvasTexture, DoubleSide, SRGBColorSpace, type Group } from "three";
+import { BackSide, BufferAttribute, BufferGeometry, CanvasTexture, SRGBColorSpace, type Group } from "three";
 
 /** 场景共用：背景、灯光、光晕后期、悬停时的手型光标、毛玻璃卡片。 */
 export function SpaceBackdrop({ reducedMotion = false }: { reducedMotion?: boolean }) {
   return <>
     <ambientLight intensity={0.3} />
     <directionalLight position={[8, 14, 6]} intensity={1} />
-    <directionalLight position={[-10, 4, -8]} intensity={0.45} color="#6f8cff" />
+    <directionalLight position={[-10, 4, -8]} intensity={0.45} color="#d8dade" />
     <DeepSpace reducedMotion={reducedMotion} />
     <SceneFX />
   </>;
@@ -27,9 +27,9 @@ export function SpaceBackdrop({ reducedMotion = false }: { reducedMotion?: boole
 export function SceneFX() {
   return <>
     <Environment resolution={128} environmentIntensity={0.35}>
-      <Lightformer form="rect" intensity={2} color="#9fb4ff" position={[0, 6, -9]} scale={[14, 4, 1]} />
-      <Lightformer form="rect" intensity={1.2} color="#ffcf8a" position={[9, 3, 4]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} />
-      <Lightformer form="ring" intensity={1.5} color="#c49bff" position={[-8, 5, 5]} rotation-y={Math.PI / 2} scale={4} />
+      <Lightformer form="rect" intensity={2} color="#f0f1f4" position={[0, 6, -9]} scale={[14, 4, 1]} />
+      <Lightformer form="rect" intensity={1.2} color="#e8e6e2" position={[9, 3, 4]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} />
+      <Lightformer form="ring" intensity={1.5} color="#e4e4e8" position={[-8, 5, 5]} rotation-y={Math.PI / 2} scale={4} />
     </Environment>
     <EffectComposer multisampling={4}>
       <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.15} intensity={0.4} radius={0.55} />
@@ -39,82 +39,151 @@ export function SceneFX() {
   </>;
 }
 
-/** 用画布画一张径向渐变贴图（星云、远处的光晕用），只画一次。 */
-function glowTexture(inner: string, outer: string): CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grad.addColorStop(0, inner);
-  grad.addColorStop(0.45, outer);
-  grad.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
+
+/** 固定种子的伪随机数：每次画出来的银河都一样。 */
+function seeded(seed: number): () => number {
+  let x = seed;
+  return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; };
 }
 
-/** 天空球：从头顶的深蓝紫渐变到脚下的近黑，代替纯黑背景。 */
-function skyTexture(): CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 4; c.height = 512;
-  const g = c.getContext("2d")!;
-  const grad = g.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, "#111a3d");
-  grad.addColorStop(0.35, "#0c1330");
-  grad.addColorStop(0.5, "#0e1333");
-  grad.addColorStop(0.62, "#080b1e");
-  grad.addColorStop(1, "#020308");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 4, 512);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
+/** 恒星颜色：黑白风格下几乎都是白色，只留一丝极淡的冷暖差别，看着更真实。 */
+const STAR_COLORS = ["226,230,240", "236,238,244", "246,246,248", "250,248,244", "248,242,234", "244,236,226"];
+const STAR_WEIGHTS = [0.14, 0.22, 0.3, 0.18, 0.11, 0.05];
+function starColor(rand: () => number): string {
+  let r = rand();
+  for (let i = 0; i < STAR_COLORS.length; i++) { r -= STAR_WEIGHTS[i]; if (r <= 0) return STAR_COLORS[i]; }
+  return STAR_COLORS[2];
 }
 
-/** 六团星云绕着地平线一圈摆开，镜头转到哪一边都能看到彩色的远景。 */
-const NEBULA_COLORS: [string, string][] = [
-  ["rgba(150,90,255,0.95)", "rgba(80,40,180,0.4)"],
-  ["rgba(60,200,255,0.9)", "rgba(20,90,170,0.35)"],
-  ["rgba(80,170,230,0.7)", "rgba(30,70,130,0.3)"],
-  ["rgba(120,110,255,0.7)", "rgba(50,40,140,0.3)"],
-  ["rgba(90,255,200,0.7)", "rgba(20,120,110,0.28)"],
-  ["rgba(110,140,255,0.9)", "rgba(40,60,170,0.35)"],
+/** 一条银河：沿天空的正弦带，phase/tilt 决定走向，strength 决定亮度，core 是银心所在的位置（0..1）。 */
+type Band = { phase: number; center: number; amp: number; width: number; strength: number; core: number };
+const BANDS: Band[] = [
+  { phase: 0.6, center: 0.37, amp: 0.12, width: 170, strength: 1, core: 0.62 },
+  { phase: 2.4, center: 0.3, amp: 0.2, width: 110, strength: 0.45, core: 0.2 },
+  { phase: 4.1, center: 0.55, amp: 0.08, width: 80, strength: 0.28, core: 0.85 },
 ];
-const NEBULAE = NEBULA_COLORS.map(([inner, outer], i) => {
-  const a = (i / NEBULA_COLORS.length) * Math.PI * 2 + 0.4;
-  return { pos: [Math.cos(a) * 105, 8 + (i % 3) * 12, Math.sin(a) * 105] as [number, number, number], size: 75 + (i % 2) * 35, inner, outer, opacity: 0.2 };
-});
 
 /**
- * 深空背景：渐变天空 + 远近三层星星（远层慢转，形成视差）+ 几团彩色星云 + 远处一颗带环的行星 + 近处漂浮的星尘。
- * 只是背景：不接收点击，不受雾影响；减少动态效果时全部静止、星星减半。
+ * 天空球贴图（等距柱状投影，贴在一个大球的内侧），黑白、按真实星空照片的样子画：
+ * 近黑的底色；三条深浅、走向不同的银河（中性灰的光雾 + 丝状暗尘带）；
+ * 几个远处的小星系（椭圆的光斑 + 亮核）和几片很淡的星云；大量针尖大小、偏暗的星星。用固定种子生成。
+ */
+function skyTexture(): CanvasTexture {
+  const W = 4096, H = 2048;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  const base = g.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0, "#030304");
+  base.addColorStop(0.5, "#060607");
+  base.addColorStop(1, "#020202");
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+  const rand = seeded(23);
+  const gauss = () => rand() + rand() + rand() - 1.5;
+  const bandY = (b: Band, u: number) => H * (b.center + b.amp * Math.sin(u * Math.PI * 2 + b.phase));
+  const blob = (x: number, y: number, r: number, rgb: string, a: number) => {
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${rgb},${a})`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  g.globalCompositeOperation = "lighter";
+  // 银河光雾 + 银河里极暗极密的星尘
+  for (const b of BANDS) {
+    for (let i = 0; i < 1500 * b.strength; i++) {
+      const u = rand();
+      const core = Math.exp(-(((u - b.core) * 3.2) ** 2));
+      blob(u * W, bandY(b, u) + gauss() * b.width, 50 + rand() * 140, core > 0.55 ? "214,210,204" : "176,178,184", (0.007 + core * 0.013) * (0.6 + b.strength * 0.4));
+    }
+    for (let i = 0; i < 36000 * b.strength; i++) {
+      const u = rand();
+      g.fillStyle = `rgba(${starColor(rand)},${0.03 + rand() * 0.09})`;
+      g.fillRect(u * W, bandY(b, u) + gauss() * b.width * 0.85, 1, 1);
+    }
+  }
+  // 几片很淡的星云
+  for (let k = 0; k < 6; k++) {
+    const cx = rand() * W, cy = H * (0.1 + rand() * 0.6);
+    for (let i = 0; i < 40; i++) blob(cx + gauss() * 180, cy + gauss() * 100, 40 + rand() * 110, "190,190,196", 0.008);
+  }
+  // 远处的小星系：拉扁、转一个角度的光斑，中间一个亮核，有正面的也有侧着的
+  for (let k = 0; k < 9; k++) {
+    const x = rand() * W, y = H * (0.08 + rand() * 0.65);
+    const size = 10 + rand() * 26, flat = 0.18 + rand() * 0.6, angle = rand() * Math.PI;
+    g.save();
+    g.translate(x, y); g.rotate(angle); g.scale(1, flat);
+    blob(0, 0, size * 2.2, "200,200,206", 0.05);
+    blob(0, 0, size, "225,222,216", 0.12);
+    blob(0, 0, size * 0.25, "245,242,236", 0.5);
+    g.restore();
+  }
+  // 全天的星：亮度按幂次分布——绝大多数很暗，越亮越少
+  for (let i = 0; i < 15000; i++) {
+    const x = rand() * W, y = rand() * H * 0.82;
+    const m = rand() ** 5;
+    g.fillStyle = `rgba(${starColor(rand)},${0.05 + m * 0.5})`;
+    g.fillRect(x, y, m > 0.6 ? 1.5 : 1, m > 0.6 ? 1.5 : 1);
+  }
+  // 少数较亮的星：很小的柔光
+  for (let i = 0; i < 90; i++) blob(rand() * W, rand() * H * 0.8, 2 + rand() * 1.4, starColor(rand), 0.22 + rand() * 0.15);
+  // 丝状暗尘带：沿每条银河中线一串串小的暗斑
+  g.globalCompositeOperation = "source-over";
+  for (const b of BANDS) {
+    for (let i = 0; i < 2000 * b.strength; i++) {
+      const u = rand();
+      const wiggle = Math.sin(u * 40 + b.phase) * 14 + Math.sin(u * 97) * 6;
+      blob(u * W, bandY(b, u) + wiggle + gauss() * 20 + 8, 6 + rand() * 20, "2,2,3", 0.12);
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/**
+ * 一层 3D 的星点（给转动时的视差用）：每颗都是固定 1 像素左右的小点，不随距离放大，
+ * 颜色按色温、亮度大多很暗——不会出现卡通式的大圆点。
+ */
+function starPoints(count: number, inner: number, outer: number, seed: number): BufferGeometry {
+  const rand = seeded(seed);
+  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const u = rand() * 2 - 1, a = rand() * Math.PI * 2, r = inner + rand() * (outer - inner);
+    const q = Math.sqrt(1 - u * u);
+    pos.set([Math.cos(a) * q * r, u * r, Math.sin(a) * q * r], i * 3);
+    const [cr, cg, cb] = starColor(rand).split(",").map(Number);
+    const m = 0.12 + rand() ** 4 * 0.4;
+    col.set([cr / 255 * m, cg / 255 * m, cb / 255 * m], i * 3);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(pos, 3));
+  geo.setAttribute("color", new BufferAttribute(col, 3));
+  return geo;
+}
+
+/**
+ * 深空背景：真实质感的星空球（中性灰的银河、暗尘带、针尖般的星）+ 两层细小的 3D 星点（远层慢转，形成视差）。
+ * 刻意不放行星、彗星这类抢眼的东西：画面安静、有纵深，让人看着平静。
+ * 只是背景：不接收点击，不受雾影响；减少动态效果时全部静止、星点减半。
  */
 export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }) {
   const far = useRef<Group>(null);
-  const sky = useMemo(() => skyTexture(), []);
-  const glows = useMemo(() => NEBULAE.map(n => glowTexture(n.inner, n.outer)), []);
-  const planetGlow = useMemo(() => glowTexture("rgba(255,190,120,0.55)", "rgba(255,120,60,0.12)"), []);
-  useEffect(() => () => { sky.dispose(); glows.forEach(t => t.dispose()); planetGlow.dispose(); }, [sky, glows, planetGlow]);
-  useFrame((_, dt) => { if (far.current && !reducedMotion) far.current.rotation.y += dt * 0.004; });
   const k = reducedMotion ? 0.5 : 1;
+  const sky = useMemo(() => skyTexture(), []);
+  const farStars = useMemo(() => starPoints(Math.round(1600 * k), 100, 130, 3), [k]);
+  const nearStars = useMemo(() => starPoints(Math.round(350 * k), 50, 75, 5), [k]);
+  useEffect(() => () => { sky.dispose(); farStars.dispose(); nearStars.dispose(); }, [sky, farStars, nearStars]);
+  useFrame((_, dt) => { if (far.current && !reducedMotion) far.current.rotation.y += dt * 0.003; });
   return <group raycast={() => null}>
-    <color attach="background" args={["#05070d"]} />
-    <mesh raycast={() => null}><sphereGeometry args={[160, 32, 16]} /><meshBasicMaterial map={sky} side={BackSide} fog={false} depthWrite={false} /></mesh>
+    <color attach="background" args={["#030304"]} />
     <group ref={far}>
-      <Stars radius={115} depth={30} count={Math.round(6000 * k)} factor={8} saturation={0.5} fade speed={reducedMotion ? 0 : 0.4} />
-      {NEBULAE.map((n, i) => <sprite key={i} position={n.pos} scale={[n.size, n.size, 1]} raycast={() => null}>
-        <spriteMaterial map={glows[i]} transparent opacity={n.opacity} blending={AdditiveBlending} depthWrite={false} fog={false} />
-      </sprite>)}
-      <group position={[-85, 24, -70]}>
-        <sprite scale={[40, 40, 1]} raycast={() => null}><spriteMaterial map={planetGlow} transparent opacity={0.5} blending={AdditiveBlending} depthWrite={false} fog={false} /></sprite>
-        <mesh raycast={() => null}><sphereGeometry args={[7, 32, 32]} /><meshStandardMaterial color="#c98a5a" emissive="#5a2f1a" emissiveIntensity={0.6} roughness={0.8} fog={false} /></mesh>
-        <mesh rotation={[1.2, 0.3, 0]} raycast={() => null}><ringGeometry args={[9, 13, 64]} /><meshBasicMaterial color="#e8c9a0" transparent opacity={0.35} side={DoubleSide} fog={false} depthWrite={false} /></mesh>
-      </group>
+      <mesh rotation={[0.2, 0, 0.08]} renderOrder={-1} raycast={() => null}><sphereGeometry args={[160, 64, 32]} /><meshBasicMaterial map={sky} side={BackSide} fog={false} depthWrite={false} /></mesh>
+      <points geometry={farStars} raycast={() => null}><pointsMaterial size={1.3} sizeAttenuation={false} vertexColors transparent depthWrite={false} fog={false} /></points>
     </group>
-    <Stars radius={60} depth={25} count={Math.round(2000 * k)} factor={4.5} saturation={0.8} fade speed={reducedMotion ? 0 : 0.8} />
-    {!reducedMotion && <Sparkles count={50} scale={[60, 24, 60]} size={1.2} speed={0.12} opacity={0.3} color="#9fb7ff" />}
+    <points geometry={nearStars} raycast={() => null}><pointsMaterial size={1.5} sizeAttenuation={false} vertexColors transparent depthWrite={false} fog={false} /></points>
   </group>;
 }
 
@@ -122,10 +191,10 @@ export function DeepSpace({ reducedMotion = false }: { reducedMotion?: boolean }
  * 场景的地台：深色圆盘 + 一张从中心往外渐隐的细网格 + 边上一圈会发光的细边。
  * 只是装饰，不接收点击（点空白取消选择照常工作）。
  */
-export function StageFloor({ radius, color = "#0f1420", rim = "#9fb7ff", y = -0.02, receiveShadow = false }: { radius: number; color?: string; rim?: string; y?: number; receiveShadow?: boolean }) {
+export function StageFloor({ radius, color = "#121316", rim = "#c9ccd2", y = -0.02, receiveShadow = false }: { radius: number; color?: string; rim?: string; y?: number; receiveShadow?: boolean }) {
   return <group position={[0, y, 0]}>
     <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShadow}><circleGeometry args={[radius, 96]} /><meshStandardMaterial color={color} roughness={0.55} metalness={0.35} /></mesh>
-    <Grid position={[0, 0.012, 0]} args={[radius * 2, radius * 2]} cellSize={0.5} cellThickness={0.55} cellColor="#25304a" sectionSize={2.5} sectionThickness={0.9} sectionColor="#3b4d78" fadeDistance={radius * 0.98} fadeStrength={2} fadeFrom={0} />
+    <Grid position={[0, 0.012, 0]} args={[radius * 2, radius * 2]} cellSize={0.5} cellThickness={0.55} cellColor="#26272c" sectionSize={2.5} sectionThickness={0.9} sectionColor="#3e4047" fadeDistance={radius * 0.98} fadeStrength={2} fadeFrom={0} />
     <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} raycast={() => null}><torusGeometry args={[radius, 0.018, 6, 200]} /><meshBasicMaterial color={rim} transparent opacity={0.4} /></mesh>
   </group>;
 }

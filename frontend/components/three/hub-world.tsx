@@ -3,7 +3,7 @@ import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { AdditiveBlending, CanvasTexture, DoubleSide, SRGBColorSpace, type Group, type Mesh } from "three";
+import { DoubleSide, type Group, type Mesh } from "three";
 import { CameraControls, Grid } from "@react-three/drei";
 import { DeepSpace, DragTracker, Html, SceneFX } from "./scene-kit";
 import { BAND_LIFT, BAND_TILT, bandBase, CAMERA_DISTANCE, CAMERA_HEIGHT, carouselTarget, FRONT_ANGLE, landmarkFor, landmarks, onBand, WORLD_RADIUS, type Landmark } from "@/lib/three/world";
@@ -29,14 +29,13 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     onPointerMove={e => drag.move(e.clientX)}
     onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
     onPointerLeave={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}>
-    <fog attach="fog" args={["#070a16", 30, 75]} />
+    <fog attach="fog" args={["#050506", 34, 90]} />
     <SkyTurn spin={spin}>
       <DeepSpace reducedMotion={reducedMotion} />
-      <SkyExtras reducedMotion={reducedMotion} />
     </SkyTurn>
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
-    <pointLight position={[0, 6, 0]} intensity={8} color="#bcd2ff" distance={26} />
+    <pointLight position={[0, 6, 0]} intensity={8} color="#ffffff" distance={26} />
     <Island reducedMotion={reducedMotion} />
     <SpinDriver spin={spin} drag={drag} aim={bandBase(Math.max(0, list.findIndex(l => l.route === active.route)), list.length)} reducedMotion={reducedMotion} />
     {list.map((l, i) => <LandmarkSpot key={l.route} landmark={l} base={bandBase(i, list.length)} spin={spin} active={l.route === active.route} current={l.route === currentRoute}
@@ -48,11 +47,11 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
 
 function Island({ reducedMotion }: { reducedMotion: boolean }) {
   return <group>
-    <mesh position={[0, -0.6, 0]} receiveShadow><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 1.5, 1.2, 64]} /><meshStandardMaterial color="#141a26" roughness={0.9} /></mesh>
-    <mesh position={[0, -2.4, 0]}><coneGeometry args={[WORLD_RADIUS + 1.4, 3.6, 64]} /><meshStandardMaterial color="#0c1018" roughness={1} /></mesh>
+    {/* 岛面是一块薄薄的半透明玻璃：能透过它看到下面的星空，画面不再被一大块黑色压住 */}
+    <mesh position={[0, -0.08, 0]} receiveShadow><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96]} /><meshStandardMaterial color="#16171b" transparent opacity={0.45} roughness={0.6} metalness={0.1} depthWrite={false} /></mesh>
     {/* 岛面：一张从中心往外渐隐的细网格，边上一圈细线，岛就不再是一块平的黑饼。 */}
-    <Grid position={[0, 0.015, 0]} args={[(WORLD_RADIUS + 3) * 2, (WORLD_RADIUS + 3) * 2]} cellSize={0.6} cellThickness={0.6} cellColor="#2a3550" sectionSize={3} sectionThickness={1} sectionColor="#2b3d5e" fadeDistance={WORLD_RADIUS + 2.6} fadeStrength={2.2} fadeFrom={0} />
-    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#6fa8dc" transparent opacity={0.55} toneMapped={false} /></mesh>
+    <Grid position={[0, 0.015, 0]} args={[(WORLD_RADIUS + 3) * 2, (WORLD_RADIUS + 3) * 2]} cellSize={0.6} cellThickness={0.6} cellColor="#2a2b30" sectionSize={3} sectionThickness={1} sectionColor="#404249" fadeDistance={WORLD_RADIUS + 2.6} fadeStrength={2.2} fadeFrom={0} />
+    <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><torusGeometry args={[WORLD_RADIUS + 2.95, 0.025, 6, 200]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={0.55} toneMapped={false} /></mesh>
     <ScanRing radius={WORLD_RADIUS + 2.2} reducedMotion={reducedMotion} />
     <OrbitBand radius={WORLD_RADIUS} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.35} />
     <OrbitBand radius={WORLD_RADIUS + 1.6} tilt={BAND_TILT} lift={BAND_LIFT} opacity={0.12} />
@@ -93,61 +92,6 @@ function SkyTurn({ spin, children }: { spin: Spin; children: React.ReactNode }) 
   return <group ref={group}>{children}</group>;
 }
 
-/** 首页天空里多加的几样：一颗冰蓝色行星和它的小卫星、一条小行星带、一个远处的旋涡星系、一颗慢慢划过的彗星。 */
-function SkyExtras({ reducedMotion }: { reducedMotion: boolean }) {
-  const moon = useRef<Group>(null);
-  const comet = useRef<Group>(null);
-  const belt = useMemo(() => Array.from({ length: 90 }, (_, i) => {
-    const a = (i / 90) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.05;
-    const r = 78 + Math.sin(i * 78.233) * 4;
-    return { p: [Math.cos(a) * r, 18 + Math.sin(i * 3.7) * 2.5, Math.sin(a) * r] as [number, number, number], s: 0.25 + ((i * 37) % 10) / 14 };
-  }), []);
-  const galaxy = useMemo(() => spiralTexture(), []);
-  useEffect(() => () => galaxy.dispose(), [galaxy]);
-  useFrame(({ clock }) => {
-    if (reducedMotion) return;
-    const t = clock.elapsedTime;
-    if (moon.current) moon.current.rotation.y = t * 0.25;
-    if (comet.current) {
-      const u = (t * 0.02) % 1; // 约 50 秒划过一次
-      comet.current.position.set(-110 + u * 220, 55 - u * 20, -95);
-    }
-  });
-  return <group raycast={() => null}>
-    <group position={[78, 30, -60]}>
-      <mesh raycast={() => null}><sphereGeometry args={[5, 32, 32]} /><meshStandardMaterial color="#7fb4ff" emissive="#1d3c7a" emissiveIntensity={0.7} roughness={0.6} fog={false} /></mesh>
-      <group ref={moon}><mesh position={[9, 1, 0]} raycast={() => null}><sphereGeometry args={[1.1, 16, 16]} /><meshStandardMaterial color="#cfd6e6" emissive="#3a4152" emissiveIntensity={0.5} fog={false} /></mesh></group>
-    </group>
-    {belt.map((b, i) => <mesh key={i} position={b.p} raycast={() => null}><dodecahedronGeometry args={[b.s, 0]} /><meshStandardMaterial color="#8a7f73" emissive="#2b241d" roughness={1} fog={false} /></mesh>)}
-    <sprite position={[20, 70, -120]} scale={[60, 60, 1]} raycast={() => null}><spriteMaterial map={galaxy} transparent opacity={0.55} blending={AdditiveBlending} depthWrite={false} fog={false} /></sprite>
-    {!reducedMotion && <group ref={comet}>
-      <mesh raycast={() => null}><sphereGeometry args={[0.6, 12, 12]} /><meshBasicMaterial color="#ffffff" toneMapped={false} fog={false} /></mesh>
-      <mesh position={[-6, 0.55, 0]} rotation={[0, 0, Math.PI / 2 + 0.09]} raycast={() => null}><coneGeometry args={[0.55, 12, 12, 1, true]} /><meshBasicMaterial color="#9fd0ff" transparent opacity={0.25} blending={AdditiveBlending} depthWrite={false} toneMapped={false} fog={false} /></mesh>
-    </group>}
-  </group>;
-}
-
-/** 旋涡星系贴图：几条从中心甩出去的亮点旋臂。 */
-function spiralTexture(): CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  const core = g.createRadialGradient(128, 128, 0, 128, 128, 60);
-  core.addColorStop(0, "rgba(255,240,220,0.9)"); core.addColorStop(1, "rgba(160,120,255,0)");
-  g.fillStyle = core; g.fillRect(0, 0, 256, 256);
-  for (let arm = 0; arm < 3; arm++) {
-    for (let i = 0; i < 260; i++) {
-      const r = 6 + i * 0.42;
-      const a = arm * (Math.PI * 2 / 3) + r * 0.055 + Math.sin(i * 91.7) * 0.18;
-      g.fillStyle = `rgba(${190 + (i % 60)},${170 + (i % 40)},255,${0.55 - i / 600})`;
-      g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 1.2 + (i % 3) * 0.4, 0, Math.PI * 2); g.fill();
-    }
-  }
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
-
 /** 每帧把转盘往目标角度推一点；拖动时直接跟手。 */
 function SpinDriver({ spin, drag, aim, reducedMotion }: { spin: Spin; drag: DragTracker; aim: number; reducedMotion: boolean }) {
   useEffect(() => { spin.aim(aim); if (reducedMotion) spin.approach(1); }, [spin, aim, reducedMotion]);
@@ -186,8 +130,8 @@ function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { lan
   }, [hovered]);
   const showName = hovered || active;
   return <group ref={group} position={landmark.position}>
-    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[1.42, 1.46, 96]} /><meshBasicMaterial color={active ? landmark.color : HOLO_IDLE} transparent opacity={active ? 0.8 : 0.25} side={DoubleSide} depthWrite={false} /></mesh>
-    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.008, 0.008, 1, 4, 1, true]} /><meshBasicMaterial color={active ? landmark.color : HOLO_IDLE} transparent opacity={active ? 0.6 : 0.2} depthWrite={false} /></mesh>
+    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><ringGeometry args={[1.42, 1.46, 96]} /><meshBasicMaterial color={active ? "#ffffff" : HOLO_IDLE} transparent opacity={active ? 0.8 : 0.25} side={DoubleSide} depthWrite={false} /></mesh>
+    <mesh ref={pillar} position={[0, -landmark.position[1] / 2, 0]} scale={[1, Math.max(0.01, landmark.position[1]), 1]} raycast={() => null}><cylinderGeometry args={[0.008, 0.008, 1, 4, 1, true]} /><meshBasicMaterial color={active ? "#ffffff" : HOLO_IDLE} transparent opacity={active ? 0.6 : 0.2} depthWrite={false} /></mesh>
     <group
       onClick={e => { e.stopPropagation(); onSelect(); }}
       onPointerOver={e => { e.stopPropagation(); setHovered(true); }}
@@ -206,9 +150,9 @@ function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { lan
         aria-label={tr(landmark.label)}
         className={`flex flex-col items-center gap-1 whitespace-nowrap text-center transition duration-500 ${near ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
-        <span className="h-px w-6" style={{ background: showName ? landmark.color : "rgba(143,180,232,0.5)" }} />
+        <span className="h-px w-6" style={{ background: showName ? "#ffffff" : "rgba(201,204,210,0.45)" }} />
         <span className={`text-[12px] font-medium uppercase tracking-[0.28em] ${showName ? "text-white" : "text-white/45"}`}><T s={landmark.label} /></span>
-        <span className={`text-[10px] tracking-wide text-sky-100/60 transition-opacity duration-500 ${showName ? "opacity-100" : "opacity-0"}`}><T s={landmark.hint} /></span>
+        <span className={`text-[10px] tracking-wide text-white/55 transition-opacity duration-500 ${showName ? "opacity-100" : "opacity-0"}`}><T s={landmark.hint} /></span>
       </button>
     </Html>
   </group>;
@@ -219,7 +163,7 @@ function CameraRig() {
   const ref = useRef<CameraControls>(null);
   useEffect(() => {
     const [tx, ty, tz] = onBand(FRONT_ANGLE);
-    void ref.current?.setLookAt(tx, ty + CAMERA_HEIGHT - 0.4, tz + CAMERA_DISTANCE, tx, ty + 1.2, tz, false);
+    void ref.current?.setLookAt(tx, ty + CAMERA_HEIGHT + 0.6, tz + CAMERA_DISTANCE + 3, tx, ty + 2.4, tz - 1.5, false);
   }, []);
   return <CameraControls ref={ref} minDistance={5} maxDistance={40} maxPolarAngle={Math.PI / 2.1}
     minAzimuthAngle={0} maxAzimuthAngle={0} truckSpeed={0} />;
@@ -235,7 +179,7 @@ function ScanRing({ radius, reducedMotion }: { radius: number; reducedMotion: bo
       const a = (i / ticks) * Math.PI * 2;
       const major = i % 10 === 0;
       return <mesh key={i} position={[Math.cos(a) * radius, 0, Math.sin(a) * radius]} rotation={[-Math.PI / 2, 0, -a]} raycast={() => null}>
-        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#8ab4e8" transparent opacity={major ? 0.5 : 0.22} depthWrite={false} />
+        <planeGeometry args={[major ? 0.5 : 0.22, 0.025]} /><meshBasicMaterial color="#b8bbc2" transparent opacity={major ? 0.5 : 0.22} depthWrite={false} />
       </mesh>;
     })}
   </group>;
@@ -255,7 +199,7 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
     rings.current.forEach((r, i) => { if (r) r.rotation.z += dt * GIMBALS[i].speed; });
   });
   return <group position={[0, 1.4, 0]}>
-    <mesh><icosahedronGeometry args={[0.32, 0]} /><meshStandardMaterial color="#dfe9ff" emissive="#8fb4e8" emissiveIntensity={0.6} roughness={0.25} metalness={0.4} flatShading /></mesh>
+    <mesh><icosahedronGeometry args={[0.32, 0]} /><meshStandardMaterial color="#f2f3f5" emissive="#c9ccd2" emissiveIntensity={0.6} roughness={0.25} metalness={0.4} flatShading /></mesh>
     <group ref={shell}><mesh><icosahedronGeometry args={[1.0, 1]} /><meshBasicMaterial color={HOLO_IDLE} wireframe transparent opacity={0.28} depthWrite={false} /></mesh></group>
     {GIMBALS.map((g, i) => <group key={i} rotation={g.tilt}><group ref={el => { rings.current[i] = el; }}>
       <mesh><torusGeometry args={[g.radius, 0.008, 6, 160]} /><meshBasicMaterial color={HOLO_IDLE} transparent opacity={0.45} depthWrite={false} /></mesh>
