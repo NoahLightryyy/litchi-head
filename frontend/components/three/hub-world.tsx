@@ -226,7 +226,7 @@ function CoreOrb({ reducedMotion }: { reducedMotion: boolean }) {
   useFrame(({ clock }, dt) => {
     if (reducedMotion) return;
     const t = clock.elapsedTime;
-    if (core.current) { core.current.scale.setScalar(1 + Math.sin(t * 1.4) * 0.15); core.current.rotation.y += dt * 0.5; core.current.rotation.x += dt * 0.2; }
+    if (core.current) { core.current.scale.setScalar(0.75 + Math.sin(t * 2.6) * 0.4); core.current.rotation.y += dt * 0.5; core.current.rotation.x += dt * 0.2; }
     if (inner.current) { inner.current.rotation.y += dt * 0.45; inner.current.rotation.x += dt * 0.2; }
     if (outer.current) { outer.current.rotation.y -= dt * 0.25; outer.current.rotation.z += dt * 0.1; outer.current.scale.setScalar(1 + Math.sin(t * 1.4 + 1.2) * 0.06); }
     if (scan.current) {
