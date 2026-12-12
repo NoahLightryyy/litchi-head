@@ -2,6 +2,7 @@
 
 import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
+import { translate } from "@/lib/locale";
 import { useEffect, useId, useMemo, useRef } from "react";
 import { minuteActivityRows, minuteQuoteRows, type MinuteReference } from "@/lib/minute-quote";
 import { bindChartZoom, type SemanticZoom } from "@/lib/chart-zoom";
@@ -44,7 +45,8 @@ const CHART_THEME = {
 
 /** 只接收真实分钟价格点；该组件不会构造或暗示 OHLC。 */
 export function IntradayLineChart({ points, multiDay = false, zoom, reference, referenceClose = null }: IntradayLineChartProps) {
-  const { t: tr } = useLocale();
+  const { t: tr, locale } = useLocale();
+  // 图表图例是在 effect 里直接写 DOM 的：用 locale（只在切语言时变）翻译，避免每次渲染都重建图表
   const containerRef = useRef<HTMLDivElement>(null);
   const volumeRef = useRef<HTMLDivElement>(null);
   const amountRef = useRef<HTMLDivElement>(null);
@@ -196,8 +198,8 @@ export function IntradayLineChart({ points, multiDay = false, zoom, reference, r
       const fields: Record<string,string> = {
         time: new Date(row.time*1000).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}),
         price:row.price.toFixed(2), high:row.high.toFixed(2), low:row.low.toFixed(2),
-        change:row.amount===null||row.percent===null?"涨跌幅 —":`${signed(row.amount)} 元 (${signed(row.percent)}%)`,
-        baseline:row.previous===null?"缺少该交易日前收盘价":`较前收 ${row.previous.toFixed(2)} · ${quoteSourceLabel(reference?.source)}`,
+        change:row.amount===null||row.percent===null?translate(locale, "涨跌幅 —"):translate(locale, "{0} 元 ({1}%)",[signed(row.amount),signed(row.percent)]),
+        baseline:row.previous===null?translate(locale, "缺少该交易日前收盘价"):translate(locale, "较前收 {0} · {1}",[row.previous.toFixed(2),translate(locale, quoteSourceLabel(reference?.source))]),
         volume:row.volume===null?"—":row.volume.toLocaleString("zh-CN",{maximumFractionDigits:0}),
       };
       legendRef.current?.querySelectorAll<HTMLElement>("[data-minute-field]").forEach(slot=>{slot.textContent=fields[slot.dataset.minuteField!]??"—";});
@@ -208,7 +210,7 @@ export function IntradayLineChart({ points, multiDay = false, zoom, reference, r
     const move = (event:{time?:Time}) => update(event.time);
     chart.subscribeCrosshairMove(move);
     return () => chart.unsubscribeCrosshairMove(move);
-  },[quoteRows,multiDay,zoom,reference,baseline]);
+  },[quoteRows,multiDay,zoom,reference,baseline,locale]);
 
   useEffect(() => {
     const main = chartRef.current, price = seriesRef.current;
@@ -251,7 +253,7 @@ export function IntradayLineChart({ points, multiDay = false, zoom, reference, r
         const row = activity.find(row => row.time === Number(event.time));
         const selected = row ?? activity.at(-1);
         if (activityLegendRef.current && selected) activityLegendRef.current.textContent =
-          `${formatShanghaiChartTime(selected.time)} · 每分钟成交量 ${selected.volume?.toLocaleString("zh-CN") ?? "—"} 股 · 成交额 ${selected.turnover?.toLocaleString("zh-CN", { maximumFractionDigits: 2 }) ?? "—"} 元`;
+          translate(locale, "{0} · 每分钟成交量 {1} 股 · 成交额 {2} 元", [formatShanghaiChartTime(selected.time), selected.volume?.toLocaleString("zh-CN") ?? "—", selected.turnover?.toLocaleString("zh-CN", { maximumFractionDigits: 2 }) ?? "—"]);
         all.forEach((other, j) => {
           if (index === j) return;
           const value = j === 0 ? lineData.find(p => p.time === row?.time)?.value : row?.[keys[j - 1]];
@@ -290,7 +292,7 @@ export function IntradayLineChart({ points, multiDay = false, zoom, reference, r
       });
       charts.forEach(chart => chart.remove());
     };
-  }, [activity, lineData, multiDay, zoom, baseline]);
+  }, [activity, lineData, multiDay, zoom, baseline, locale]);
 
   if (lineData.length === 0) {
     return (
