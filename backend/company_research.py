@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 HOST = "https://vip.stock.finance.sina.com.cn"
+# Same Sina servers: HOST is a DNS alias of this name. Some networks' DNS fails on the alias only.
+FALLBACK_HOST = "https://money.finance.sina.com.cn"
 
 
 class CompanySource(BaseModel):
@@ -153,7 +155,14 @@ async def fetch_evidence(code: str) -> CompanyEvidence:
     async with httpx.AsyncClient(timeout=12, follow_redirects=False,
                                  headers={"User-Agent": "Mozilla/5.0"}) as client:
         async def html(url: str) -> str:
-            response = await client.get(url)
+            try:
+                response = await client.get(url)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                if not url.startswith(f"{HOST}/"):
+                    raise
+                logger.warning("Sina disclosure host unreachable, using its other hostname: "
+                               "code=%s error=%s", code, exc)
+                response = await client.get(FALLBACK_HOST + url.removeprefix(HOST))
             response.raise_for_status()
             if len(response.content) > 6_000_000:
                 raise ValueError("Oversized disclosure")

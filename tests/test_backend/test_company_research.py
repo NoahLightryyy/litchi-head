@@ -275,3 +275,34 @@ def test_storage_failure_is_distinct_and_preserves_snapshot(client):
     assert response.json()["error"]["code"] == "COMPANY_RESEARCH_SAVE_FAILED"
     assert module.store.get("920344") == snapshot
     assert not module._busy
+
+
+@pytest.mark.asyncio
+async def test_dns_failure_uses_other_sina_hostname_and_keeps_official_source_url():
+    profile = '<h1 id="stockName">测试药业 (920344.BJ)</h1><table id="comInfo1">' \
+              '<tr><td>公司名称：</td><td>测试药业股份有限公司</td></tr>' \
+              '<tr><td>主营业务：</td><td>研发生产销售生物药</td></tr></table>'
+
+    async def get(url):
+        if url.startswith("https://vip.stock.finance.sina.com.cn/"):
+            raise httpx.ConnectError("nodename nor servname provided, or not known")
+        assert url.startswith("https://money.finance.sina.com.cn/corp/")
+        return httpx.Response(200 if "vCI_CorpInfo" in url else 503,
+                              content=profile.encode("gb18030"),
+                              request=httpx.Request("GET", url))
+
+    with patch("backend.company_research.httpx.AsyncClient") as constructor:
+        constructor.return_value.__aenter__.return_value.get = AsyncMock(side_effect=get)
+        result = await fetch_evidence("920344")
+    assert result.company_name == "测试药业股份有限公司"
+    assert result.sources[0].url.startswith("https://vip.stock.finance.sina.com.cn/")
+
+
+@pytest.mark.asyncio
+async def test_both_sina_hostnames_down_still_fails():
+    with patch("backend.company_research.httpx.AsyncClient") as constructor:
+        get = AsyncMock(side_effect=httpx.ConnectError("dns"))
+        constructor.return_value.__aenter__.return_value.get = get
+        with pytest.raises(httpx.ConnectError):
+            await fetch_evidence("920344")
+    assert get.await_count == 2
