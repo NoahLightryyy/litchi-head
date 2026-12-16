@@ -4,7 +4,9 @@
 
 [中文](README.md) · [CI](https://github.com/NoahLightryyy/litchi-head/actions)
 
-Python · LangGraph · Pydantic · FastAPI · Next.js · TypeScript
+Python · LangGraph · Pydantic · FastAPI · Next.js · TypeScript · Three.js
+
+[![3D home: market overview, sector galaxy, market funnel and other modules on a rotating disc](assets/screenshots/3d-hub.jpg)](assets/screenshots/3d-hub.jpg)
 
 ## Overview
 
@@ -12,11 +14,15 @@ Litchi Head is a locally runnable, full-stack AI research system. Users can expl
 
 The central engineering question is: **How can multi-agent analysis depend on inspectable evidence while remaining understandable when data is incomplete, services fail or tasks are interrupted?** The implementation connects data provenance, typed contracts, task state and model output within one workflow.
 
-Delivered components include a LangGraph orchestration engine, cross-source data validation, recoverable research tasks, a web application and automated validation. A local re-verification on November 17, 2026 recorded **2,827 passing Python tests and 331 passing frontend tests** (dependencies pinned by `constraints.txt`, Linux, Python 3.12). For CI after the merge, refer to the [Actions page](https://github.com/NoahLightryyy/litchi-head/actions); the last passing integration snapshot is from [October 22, 2026](https://github.com/NoahLightryyy/litchi-head/actions/runs/39772044194).
+Delivered components include a LangGraph orchestration engine, cross-source data validation, recoverable research tasks, a web application and automated validation. A local re-verification on December 16, 2026 recorded **3,095 passing Python tests and 402 passing frontend tests** (macOS, Python 3.13, excluding tests marked slow). For CI results, refer to the [Actions page](https://github.com/NoahLightryyy/litchi-head/actions).
 
 ## Recent changes
 
-- **November 26, 2026 — decision rules for the masters (development branch, not merged).** Each of the seven masters now has a sourced set of decision rules, with an evaluation that uses counterfactual and fictional-company cases to check whether the rules are followed and whether masters differ from one another. The rules for Buffett, Graham and Druckenmiller are switched into the debate. Scores in live debates are still tightly clustered; that is unresolved. The follow-up (per-dimension scoring with per-master weights) is implemented and has only been checked against hand-written scenarios; it is not wired into the debate.
+- **December 16, 2026 — 3D interface merged.** The home page, market overview, sector galaxy, stocks, ETFs, candlestick charts, industry chains, the masters' round table and the market funnel all have 3D scenes, and the app opens in 3D by default. The "2D" button at the top right switches back at any time, and devices without WebGL get the 2D layout automatically.
+- **December 16, 2026 — display during source outages.** When Eastmoney is unavailable, sector pages show the last saved data with the time it was saved and a note that it is not live. Sectors never read successfully still report a failure.
+- **December 13, 2026 — English interface.** The whole site can be switched to English. Dynamic Chinese content such as news headlines is machine-translated and marked MT; the Chinese original prevails.
+- **December 4–11, 2026.** A market-wide financial-statement funnel, falsification notes, and an optional weekday email digest; retrospectives now use fixed 5/20/60-day horizons compared with the CSI 300.
+- **November 26, 2026 — decision rules for the masters (merged December 2).** Each of the seven masters now has a sourced set of decision rules, with an evaluation that uses counterfactual and fictional-company cases to check whether the rules are followed and whether masters differ from one another. The rules for Buffett, Graham and Druckenmiller are switched into the debate. Scores in live debates are still tightly clustered; that is unresolved. The follow-up (per-dimension scoring with per-master weights) is implemented and has only been checked against hand-written scenarios; it is not wired into the debate.
 - **November 17, 2026 — merge and overseas availability.** The `codex/market-availability` line, previously a local preview only, is merged, so the repository has a single mainline again. When the system resolver cannot resolve market-data hosts (common on overseas networks), the backend falls back to DNS over HTTPS. The ETF catalog is no longer rejected outright when the source's reported count differs slightly from the listed entries; it is accepted and the difference is disclosed above search results. When the model service is unreachable, the call waits and retries, and a remaining failure is reported as a network outage instead of a generic request failure.
 - **November 16, 2026 — stabilization.** Dependencies pinned in `constraints.txt`, one-click start and stop scripts for macOS and Windows, and the debate orchestrator split into five modules.
 - **November 4, 2026.** Insufficient model balance is shown separately from insufficient market evidence, and runs where every school failed no longer produce a consensus or a review record; ETF daily bars include the current day when the source provides it; ETF search matches theme and manager in any order; stock research adds adjusted-price indicators and volume comparison.
@@ -25,6 +31,22 @@ Delivered components include a LangGraph orchestration engine, cross-source data
 Earlier changes are in the commit history.
 
 ## Interface preview
+
+### 3D interface
+
+Screenshots from the locally running application on December 16, 2026, in the Chinese interface. Red means up and green means down, as is usual in mainland China.
+
+| Sector galaxy: larger planets have larger fund flows | Market overview: three indices, top gainers and losers |
+|---|---|
+| [![Sector galaxy with one planet per sector](assets/screenshots/3d-galaxy.jpg)](assets/screenshots/3d-galaxy.jpg) | [![3D market overview with index towers](assets/screenshots/3d-market.jpg)](assets/screenshots/3d-market.jpg) |
+| **Candlestick hall: moving averages, MACD, KDJ, RSI and signals** | **Industry chain: source-backed map (semiconductor equipment)** |
+| [![Hengrui daily candles and indicators in 3D](assets/screenshots/3d-kline.jpg)](assets/screenshots/3d-kline.jpg) | [![Semiconductor equipment chain in 3D](assets/screenshots/3d-chain.jpg)](assets/screenshots/3d-chain.jpg) |
+
+**Stock world · quotes, financials, fund flows, news and policy around one stock**
+
+[![Hengrui's 3D stock world](assets/screenshots/3d-stock.jpg)](assets/screenshots/3d-stock.jpg)
+
+### 2D interface
 
 Screenshots from the locally running application on October 22, 2026, showing market discovery, stock charts and topic-based news browsing. Source timestamps and historical-data labels remain visible. Detailed diagnostics are collapsed by default and accessible through disclosure controls or the header status link.
 

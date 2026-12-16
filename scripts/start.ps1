@@ -168,10 +168,15 @@ if (Get-Command pnpm -ErrorAction SilentlyContinue) { $Pnpm = "pnpm" }
 elseif (Get-Command corepack -ErrorAction SilentlyContinue) { $Pnpm = "corepack pnpm@10.33.0" }
 else { Fail "没有找到 pnpm。" @("请执行：npm install -g pnpm@10.33.0 后重试。") }
 
-if (-not (Test-Path "frontend\node_modules")) {
-    Step "安装前端依赖（首次运行，需要几分钟）"
+# 锁定文件有变化时也要重装，否则新增的依赖会缺失、构建失败
+$LockFile = "frontend\pnpm-lock.yaml"
+$LockStamp = "frontend\node_modules\.litchi-lock.yaml"
+if (-not (Test-Path $LockStamp) -or
+    (Get-FileHash $LockFile).Hash -ne (Get-FileHash $LockStamp).Hash) {
+    Step "安装前端依赖（首次运行或依赖有更新，需要几分钟）"
     & cmd.exe /c "$Pnpm --dir frontend install --frozen-lockfile"
     if ($LASTEXITCODE -ne 0) { Fail "前端依赖安装失败。" @("请检查网络后重试。") }
+    Copy-Item $LockFile $LockStamp -Force
 }
 
 # ── 5. 前端构建（源码有变化才重建） ────────────────────────────
