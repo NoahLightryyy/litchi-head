@@ -162,8 +162,7 @@ These features only call public data sources and do not use paid models.
 flowchart LR
     A["Quotes, news, financials, policy<br/>source and time checked"] --> C{"Enough<br/>evidence?"}
     C -- "Yes" --> D["Analysts judge<br/>and review each other"]
-    D --> F["Independent assessment<br/>risk review"]
-    F --> H["Human review<br/>records"]
+    D --> F["Independent and risk review<br/>then a human decides"]
     C -- "No" --> X["Stop and<br/>say why"]
 ```
 

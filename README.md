@@ -169,8 +169,7 @@ python scripts/store-api-keys.py --set LITCHI_SMTP_PASSWORD
 flowchart LR
     A["行情 · 新闻 · 财务 · 政策<br/>核对来源与时间"] --> C{"证据<br/>够用吗"}
     C -- "够用" --> D["多位分析师判断<br/>互相复核"]
-    D --> F["独立评审<br/>风控审阅"]
-    F --> H["人工审阅<br/>记录与复盘"]
+    D --> F["独立评审与风控<br/>交给人审阅"]
     C -- "不够" --> X["停止并<br/>说明原因"]
 ```
 
