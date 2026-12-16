@@ -161,10 +161,10 @@ These features only call public data sources and do not use paid models.
 ```mermaid
 flowchart LR
     A["Quotes, news, financials, policy<br/>source and time checked"] --> C{"Enough<br/>evidence?"}
-    C -- "No" --> X["Stop and<br/>say why"]
     C -- "Yes" --> D["Analysts judge<br/>and review each other"]
     D --> F["Independent assessment<br/>risk review"]
     F --> H["Human review<br/>records"]
+    C -- "No" --> X["Stop and<br/>say why"]
 ```
 
 - **Data.** Any one valid quote source is enough, and several back each other up. Conflicting identities or prices block the analysis; partial coverage is stated.
