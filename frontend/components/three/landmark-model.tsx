@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import { EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, type Group } from "three";
@@ -8,6 +8,30 @@ import type { LandmarkShape } from "@/lib/three/world";
 /** 岛上细线、刻度、轨道这些装饰统一用的浅灰。 */
 export const HOLO_IDLE = "#c9ccd2";
 
+/** 一个地标的四种材质：外壳、点缀部件、棱线、经纬网格。状态变化时原地改参数，不重建。 */
+class Skin {
+  readonly body = new MeshStandardMaterial({ metalness: 0, transparent: true, depthWrite: false });
+  readonly accent = new MeshStandardMaterial({ metalness: 0, transparent: true, depthWrite: false });
+  readonly edges = new LineBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, toneMapped: false });
+  readonly grid = new LineBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, toneMapped: false });
+
+  dispose() { for (const m of [this.body, this.accent, this.edges, this.grid]) m.dispose(); }
+
+  paint(color: string, active: boolean, hovered: boolean) {
+    const { body, accent, edges, grid } = this;
+    if (active) {
+      body.color.set(saturate(color, 1.2, 0.78)); body.emissive.set(color); body.emissiveIntensity = 0.08; body.roughness = 0.92; body.opacity = 0.58;
+      accent.color.set(saturate(color, 1.15, 0.92)); accent.emissive.set(color); accent.emissiveIntensity = 0.18; accent.roughness = 0.85; accent.opacity = 0.92;
+    } else {
+      body.color.set("#ffffff"); body.emissive.set("#000000"); body.roughness = 1; body.opacity = hovered ? 0.1 : 0.05;
+      accent.color.set("#ffffff"); accent.emissive.set("#000000"); accent.roughness = 1; accent.opacity = hovered ? 0.12 : 0.06;
+    }
+    accent.depthWrite = active;
+    edges.opacity = active || hovered ? 1 : 0.88;
+    grid.opacity = active ? 0.5 : hovered ? 0.45 : 0.32;
+  }
+}
+
 /** 每个地标用几何体拼出来的小模型，不加载外部模型文件，离线也能显示。外观：平时是白色框架，选中时是带颜色的半透明磨砂外壳。 */
 export function LandmarkModel({ shape, color, active, hovered }: { shape: LandmarkShape; color: string; active: boolean; hovered: boolean }) {
   const spin = useRef<Group>(null);
@@ -15,15 +39,11 @@ export function LandmarkModel({ shape, color, active, hovered }: { shape: Landma
     if (spin.current) spin.current.rotation.y += dt * (active ? 0.5 : hovered ? 0.35 : 0.1);
   });
   // 没选中：只有白色框架（棱线），外壳几乎透明；选中：亮出自己的颜色——半透明磨砂外壳 + 实一些的点缀部件，棱线仍是白色。
-  const body = useMemo(() => active
-    ? new MeshStandardMaterial({ color: saturate(color, 1.2, 0.78), roughness: 0.92, metalness: 0, transparent: true, opacity: 0.58, depthWrite: false, emissive: color, emissiveIntensity: 0.08 })
-    : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.1 : 0.05, depthWrite: false }), [color, active, hovered]);
-  const accent = useMemo(() => active
-    ? new MeshStandardMaterial({ color: saturate(color, 1.15, 0.92), roughness: 0.85, metalness: 0, transparent: true, opacity: 0.92, emissive: color, emissiveIntensity: 0.18 })
-    : new MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, transparent: true, opacity: hovered ? 0.12 : 0.06, depthWrite: false }), [color, active, hovered]);
-  const edges = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 1 : hovered ? 1 : 0.88, depthWrite: false, toneMapped: false }), [active, hovered]);
-  const grid = useMemo(() => new LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: active ? 0.5 : hovered ? 0.45 : 0.32, depthWrite: false, toneMapped: false }), [active, hovered]);
-  useEffect(() => () => { body.dispose(); accent.dispose(); edges.dispose(); grid.dispose(); }, [body, accent, edges, grid]);
+  // 材质只建一次，切换时只改参数；棱线也只算一次——切换模块时不再有重活，转盘和背景才不会掉帧。
+  const [skin] = useState(() => new Skin());
+  const { body, accent, edges, grid } = skin;
+  useLayoutEffect(() => skin.paint(color, active, hovered), [skin, color, active, hovered]);
+  useEffect(() => () => skin.dispose(), [skin]);
   // 给每个实体加上棱线（只画折角大于 35° 的边，球和圆环这类光滑面不会多出线）
   useEffect(() => {
     const root = spin.current;

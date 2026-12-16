@@ -1,7 +1,7 @@
 "use client";
 import { T } from "@/components/shared/t";
 import { useLocale } from "@/components/shared/locale-provider";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { BufferAttribute, BufferGeometry, DoubleSide, EdgesGeometry, IcosahedronGeometry, type Group, type Mesh } from "three";
 import { CameraControls, Line } from "@react-three/drei";
@@ -20,6 +20,11 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
   // 光带和镜头不动，地标沿光带转：左右拖动拨转，松手停在离正前方最近的地标上
   const [drag] = useState(() => new DragTracker());
   const [spin] = useState(() => new Spin());
+  // 给地标一个不变的点击函数：切换时只有状态真的变了的两个地标重新渲染，其余不动
+  const latest = useRef(onSelect);
+  useEffect(() => { latest.current = onSelect; }, [onSelect]);
+  const pick = useCallback((route: string) => { if (!drag.dragged()) latest.current(route); }, [drag]);
+  const turn = useCallback(() => spin.offset, [spin]);
   const settle = () => {
     const i = spin.nearest(list.length);
     if (list[i].route !== active.route) onSelect(list[i].route);
@@ -31,24 +36,22 @@ export function HubWorld({ focusRoute, currentRoute, onSelect, reducedMotion }: 
     onPointerUp={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}
     onPointerLeave={() => { if (drag.down && drag.dragged()) settle(); drag.stop(); }}>
     <fog attach="fog" args={["#050506", 36, 95]} />
-    <SkyTurn spin={spin}>
-      <DeepSpace reducedMotion={reducedMotion} />
-    </SkyTurn>
+    <Sky spin={spin} reducedMotion={reducedMotion} />
     {/* 背景小图案：跟着转盘转，但"凸"字区域（中心球那一竖 + 圆盘模块）按屏幕位置渐隐 */}
-    <Plexus reducedMotion={reducedMotion} turn={() => spin.offset} floorRadius={WORLD_RADIUS + 3} />
+    <Plexus reducedMotion={reducedMotion} turn={turn} floorRadius={WORLD_RADIUS + 3} />
     <ambientLight intensity={0.35} />
     <directionalLight position={[10, 18, 8]} intensity={1.1} castShadow />
     <pointLight position={[0, 6, 0]} intensity={8} color="#ffffff" distance={26} />
     <Island reducedMotion={reducedMotion} />
     <SpinDriver spin={spin} drag={drag} aim={bandBase(Math.max(0, list.findIndex(l => l.route === active.route)), list.length)} reducedMotion={reducedMotion} />
-    {list.map((l, i) => <LandmarkSpot key={l.route} landmark={l} base={bandBase(i, list.length)} spin={spin} active={l.route === active.route} current={l.route === currentRoute}
-      onSelect={() => { if (!drag.dragged()) onSelect(l.route); }} />)}
+    {list.map((l, i) => <LandmarkSpot key={l.route} landmark={l} base={bandBase(i, list.length)} spin={spin} active={l.route === active.route} current={l.route === currentRoute} onPick={pick} />)}
     <CameraRig />
-    <SceneFX />
+    <Effects />
   </Canvas>;
 }
 
-function Island({ reducedMotion }: { reducedMotion: boolean }) {
+/** memo：切换模块时岛本身没变化，不用跟着重新渲染（上面有一百多个刻度）。 */
+const Island = memo(function Island({ reducedMotion }: { reducedMotion: boolean }) {
   return <group>
     {/* 岛只显示朝向镜头的前半圈（后半圈由 fadeBack 渐隐掉，只看得到背景）：薄薄的半透明边、深色半透明岛面、极坐标细网格、边上一圈细线 */}
     <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[WORLD_RADIUS + 3, WORLD_RADIUS + 3, 0.12, 96, 1, true]} /><meshStandardMaterial color="#1b1c20" transparent opacity={0.5} side={DoubleSide} depthWrite={false} onBeforeCompile={fadeBack} /></mesh>
@@ -64,16 +67,23 @@ function Island({ reducedMotion }: { reducedMotion: boolean }) {
       <div className="whitespace-nowrap pl-[0.55em] text-center text-[22px] font-light uppercase tracking-[0.55em] text-white/85">litchi·head</div>
     </Html>
   </group>;
-}
+});
 
 /** 转盘的角度：所有地标共用一个偏移量，地标的角度＝自己的基准角＋偏移。 */
 class Spin {
   offset = 0;
   target = 0;
   aim(base: number) { this.target = carouselTarget(this.offset, base, FRONT_ANGLE); }
-  nudge(d: number) { this.target += d; this.offset += d; }
-  /** 往目标角度靠近 k（0..1，1 表示直接到位）。 */
-  approach(k: number) { this.offset += (this.target - this.offset) * k; }
+  private speed = 0;
+  nudge(d: number) { this.target += d; this.offset += d; this.speed = 0; }
+  /** 直接到位（减少动态效果时用）。 */
+  snap() { this.offset = this.target; this.speed = 0; }
+  /** 临界阻尼弹簧：慢慢起步、慢慢停下，不会一下子窜出去。 */
+  ease(dt: number) {
+    const w = 5.5, x = this.offset - this.target, c = this.speed + w * x, e = Math.exp(-w * dt);
+    this.offset = this.target + (x + c * dt) * e;
+    this.speed = (this.speed - w * c * dt) * e;
+  }
   /** 现在离正前方最近的是第几个地标。 */
   nearest(n: number): number {
     let best = 0, gap = Infinity;
@@ -96,20 +106,27 @@ function SkyTurn({ spin, children }: { spin: Spin; children: React.ReactNode }) 
   return <group ref={group}>{children}</group>;
 }
 
+const Sky = memo(function Sky({ spin, reducedMotion }: { spin: Spin; reducedMotion: boolean }) {
+  return <SkyTurn spin={spin}><DeepSpace reducedMotion={reducedMotion} /></SkyTurn>;
+});
+/** 后期效果和环境光跟选中哪个模块无关，切换时不重新渲染。 */
+const Effects = memo(SceneFX);
+
 /** 每帧把转盘往目标角度推一点；拖动时直接跟手。 */
 function SpinDriver({ spin, drag, aim, reducedMotion }: { spin: Spin; drag: DragTracker; aim: number; reducedMotion: boolean }) {
-  useEffect(() => { spin.aim(aim); if (reducedMotion) spin.approach(1); }, [spin, aim, reducedMotion]);
+  useEffect(() => { spin.aim(aim); if (reducedMotion) spin.snap(); }, [spin, aim, reducedMotion]);
   useFrame((_, dt) => {
     const d = drag.take();
     if (d !== 0) spin.nudge(-d * 0.006);
     if (drag.down) return;
-    const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.2);
-    spin.approach(k);
+    if (reducedMotion) spin.snap();
+    else spin.ease(Math.min(dt, 1 / 30)); // 偶尔有一帧慢了也不跳一大步
   });
   return null;
 }
 
-function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { landmark: Landmark; base: number; spin: Spin; active: boolean; current: boolean; onSelect: () => void }) {
+const LandmarkSpot = memo(function LandmarkSpot({ landmark, base, spin, active, current, onPick }: { landmark: Landmark; base: number; spin: Spin; active: boolean; current: boolean; onPick: (route: string) => void }) {
+  const onSelect = () => onPick(landmark.route);
   const { t: tr } = useLocale();
   const [hovered, setHovered] = useState(false);
   const group = useRef<Group>(null);
@@ -166,7 +183,7 @@ function LandmarkSpot({ landmark, base, spin, active, current, onSelect }: { lan
       </button>
     </Html>
   </group>;
-}
+});
 
 /** 镜头固定在正前方看光带最低点：不能左右绕圈（左右拖动交给转盘），可以上下俯仰和缩放。 */
 function CameraRig() {
