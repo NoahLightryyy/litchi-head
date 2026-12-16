@@ -155,7 +155,8 @@ fi
 
 # ── 6. 启动后端 ────────────────────────────────────────────────
 step "启动后端（端口 ${BACKEND_PORT}）"
-PYTHONUTF8=1 "$PY" -m uvicorn backend.main:app --host 127.0.0.1 --port "$BACKEND_PORT" > "$BACKEND_LOG" 2>&1 &
+# --loop asyncio：默认的 uvloop 自己解析域名，会绕过 src/utils/dns_fallback.py 的备用解析
+PYTHONUTF8=1 "$PY" -m uvicorn backend.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --loop asyncio > "$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
 wait_for "$BACKEND_URL" "$BACKEND_PID" 90
 case $? in
