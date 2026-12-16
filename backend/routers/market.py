@@ -32,6 +32,7 @@ from src.data.index_quote_runtime import (
 from src.data.providers.base import safe_float, safe_str
 from src.data.providers.caixin_news import fetch_caixin_news
 from src.data.providers.eastmoney_boards import (
+    SHANGHAI,
     BoardKind,
     BoardMembersSnapshot,
     BoardSnapshot,
@@ -361,7 +362,10 @@ def _fetch_concept_board_snapshot() -> pd.DataFrame:
 
 
 def _fetch_board_members_snapshot(sector_id: str, kind: BoardKind) -> pd.DataFrame:
-    snapshot: BoardMembersSnapshot = board_snapshots.fetch_members(sector_id, kind)
+    return _members_frame(board_snapshots.fetch_members(sector_id, kind))
+
+
+def _members_frame(snapshot: BoardMembersSnapshot) -> pd.DataFrame:
     frame = pd.DataFrame([
         {
             "代码": member.code,
@@ -883,7 +887,9 @@ async def get_sector_detail(sector_id: str):
                         if "timeout" in board_failures.values()
                         else "MARKET_SECTOR_DETAIL_FAILED"
                     )
-                    return _sector_detail_failed(
+                    return await _restored_sector_detail(
+                        sector_id, t0, list(board_failures),
+                    ) or _sector_detail_failed(
                         failure_code,
                         "板块详情上游超时" if failure_code.endswith("TIMEOUT")
                         else "板块详情暂时不可用",
@@ -910,7 +916,9 @@ async def get_sector_detail(sector_id: str):
             )
     except TimeoutError:
         logger.exception("板块详情聚合超时: sector_id=%s", sector_id)
-        return _sector_detail_failed(
+        return await _restored_sector_detail(
+            sector_id, t0, [board_type or "industry"],
+        ) or _sector_detail_failed(
             "MARKET_SECTOR_DETAIL_TIMEOUT",
             "板块详情上游超时",
             t0,
@@ -918,13 +926,73 @@ async def get_sector_detail(sector_id: str):
         )
     except Exception:
         logger.exception("板块详情上游失败: sector_id=%s", sector_id)
-        return _sector_detail_failed(
+        return await _restored_sector_detail(
+            sector_id, t0, [board_type or "industry"],
+        ) or _sector_detail_failed(
             "MARKET_SECTOR_DETAIL_FAILED",
             "板块详情暂时不可用",
             t0,
             failed_sources=[board_type or "industry"],
         )
     assert board_type is not None
+    return _sector_detail_payload(
+        sector_id, board_type, board_row, stocks_df, t0,
+        cached=(board_frames[board_type].attrs.get("cached") is True
+                or stocks_df.attrs.get("cached") is True),
+    )
+
+
+async def _restored_sector_detail(
+    sector_id: str, started_at: float, failed_sources: list[str],
+) -> dict[str, object] | None:
+    """Last saved detail for display when the upstream is down; None if nothing usable.
+
+    Display only: the result is marked stale and carries no generated summary.
+    """
+    store = board_snapshots.store
+    if store is None:
+        return None
+    try:
+        found: list[tuple[BoardKind, BoardMembersSnapshot]] = []
+        for kind in ("industry", "concept"):
+            stored = await run_sync(store.load, f"members:{kind}:{sector_id}")
+            if stored is not None and isinstance(stored.snapshot, BoardMembersSnapshot):
+                found.append((kind, stored.snapshot))
+        if len(found) != 1:
+            return None
+        kind, members = found[0]
+        boards = await run_sync(store.load, f"boards:{kind}")
+        if boards is None or not isinstance(boards.snapshot, BoardSnapshot):
+            return None
+        frame = _snapshot_frame(boards.snapshot)
+        matched = frame[frame["板块代码"] == sector_id]
+        if len(matched) != 1:
+            return None
+        row = matched.iloc[0].copy()
+        # 板块涨跌幅和成分股不是同一天的数据时，不拼在一起：板块指标按未知处理
+        members_day = max(item.as_of for item in members.members).astimezone(SHANGHAI).date()
+        if row["数据时间"].astimezone(SHANGHAI).date() != members_day:
+            row = pd.Series({"板块代码": sector_id, "板块名称": row["板块名称"]})
+        return _sector_detail_payload(
+            sector_id, kind, row, _members_frame(members), started_at,
+            cached=True, restored_at=members.fetched_at, failed_sources=failed_sources,
+        )
+    except Exception:
+        logger.exception("Board detail snapshot restore failed: sector_id=%s", sector_id)
+        return None
+
+
+def _sector_detail_payload(
+    sector_id: str,
+    board_type: BoardKind,
+    board_row: pd.Series,
+    stocks_df: pd.DataFrame,
+    t0: float,
+    *,
+    cached: bool,
+    restored_at: datetime | None = None,
+    failed_sources: list[str] | None = None,
+) -> dict[str, object]:
     board_name = safe_str(board_row.get("板块名称", sector_id))
     board_as_of = board_row.get("数据时间")
 
@@ -954,7 +1022,10 @@ async def get_sector_detail(sector_id: str):
             ))
 
     # AI 分析
-    ai_analysis = _build_ai_analysis(board_name, stocks_df, heat, board_type)
+    ai_analysis = (
+        "" if restored_at is not None
+        else _build_ai_analysis(board_name, stocks_df, heat, board_type)
+    )
 
     # 产业链映射
     chain_map = _build_chain_map(stocks_df, board_type)
@@ -984,8 +1055,20 @@ async def get_sector_detail(sector_id: str):
             code="BOARD_SNAPSHOT_MAY_BE_DELAYED",
             message=f"当前显示东方财富快照，可能延迟；数据时间 {time_range}",
         ),
-
     ]
+    if restored_at is not None:
+        saved_at = restored_at.astimezone(SHANGHAI).strftime("%Y-%m-%d %H:%M")
+        limitations = [
+            MarketLimitation(
+                code="BOARD_HISTORY_ONLY",
+                message="东方财富暂时不可用，当前为上次成功保存的数据，不用于实时决策",
+            ),
+            MarketLimitation(
+                code="BOARD_SNAPSHOT_MAY_BE_DELAYED",
+                message=(f"这是上次成功保存的数据，不是实时行情；保存于 {saved_at}（北京时间）；"
+                         f"数据时间 {time_range}"),
+            ),
+        ]
     if chain_evidence is None:
         limitations.append(MarketLimitation(
             code="CHAIN_EVIDENCE_INVALID" if chain_error else "CHAIN_MAP_UNAVAILABLE",
@@ -1019,9 +1102,9 @@ async def get_sector_detail(sector_id: str):
     return {
         "data": detail.model_dump(mode="json"),
         "meta": _market_meta(
-            "partial", t0,
-            cached=(board_frames[board_type].attrs.get("cached") is True
-                    or stocks_df.attrs.get("cached") is True),
+            "stale" if restored_at is not None else "partial", t0,
+            cached=cached,
+            failed_sources=failed_sources,
             limitations=limitations,
         ),
     }

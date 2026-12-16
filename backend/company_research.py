@@ -7,6 +7,7 @@ import hashlib
 import logging
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -20,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 HOST = "https://vip.stock.finance.sina.com.cn"
+# Same Sina servers: HOST is a DNS alias of this name. Some networks' DNS fails on the alias only.
+FALLBACK_HOST = "https://money.finance.sina.com.cn"
 
 
 class CompanySource(BaseModel):
@@ -125,13 +128,18 @@ def report_links(html: str, code: str) -> list[tuple[str, str]]:
     return list(found.values())[:2]
 
 
+def _identity(text: str) -> str:
+    """Comparable form of a company name: Sina writes (集团), filings write （集团）."""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+
+
 def parse_report(html: str, company: str, title: str, url: str, source_id: str) -> CompanySource:
     soup = BeautifulSoup(html, "html.parser")
     content = soup.select_one("#content")
     if not content:
         raise ValueError("Report body missing")
     text = re.sub(r"\s+", " ", content.get_text(" ", strip=True))
-    if re.sub(r"\s+", "", company) not in re.sub(r"\s+", "", text[:16000]):
+    if not _identity(company) or _identity(company) not in _identity(text[:16000]):
         raise ValueError("Report company mismatch")
     published = re.search(r"公告日期\s*[:：]\s*(\d{4}-\d{2}-\d{2})", soup.get_text(" "))
     if not published:
@@ -153,7 +161,14 @@ async def fetch_evidence(code: str) -> CompanyEvidence:
     async with httpx.AsyncClient(timeout=12, follow_redirects=False,
                                  headers={"User-Agent": "Mozilla/5.0"}) as client:
         async def html(url: str) -> str:
-            response = await client.get(url)
+            try:
+                response = await client.get(url)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                if not url.startswith(f"{HOST}/"):
+                    raise
+                logger.warning("Sina disclosure host unreachable, using its other hostname: "
+                               "code=%s error=%s", code, exc)
+                response = await client.get(FALLBACK_HOST + url.removeprefix(HOST))
             response.raise_for_status()
             if len(response.content) > 6_000_000:
                 raise ValueError("Oversized disclosure")

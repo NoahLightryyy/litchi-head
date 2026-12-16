@@ -1,13 +1,15 @@
 #!/bin/bash
 # 荔枝头 · 一键启动 3D 版（macOS）
 # 用法：在 Finder 里双击本文件。
-# 做的事：确认后端（8000，用主仓 litchi-head 的代码）→ 需要时构建 3D 前端 → 启动 3D 前端（3010）→ 打开 3D 市场总览。
+# 做的事：确认后端（8000）→ 需要时构建 3D 前端 → 启动 3D 前端（3010）→ 打开 3D 市场总览。
 # 关闭本窗口或按 Ctrl+C，会停止本窗口启动的服务；之前已经在运行的服务不受影响。
 
 set -u
 cd "$(dirname "$0")" || exit 1
 ROOT="$(pwd)"
-MAIN="${LITCHI_MAIN:-$ROOT/../litchi-head}"   # 后端用主仓代码：3D 分支只放前端改动
+# 后端代码：本仓库装好了 Python 环境就用本仓库；没有（单独的 3D 工作目录）就用旁边的主仓 litchi-head
+MAIN="${LITCHI_MAIN:-$ROOT}"
+[ -x "$MAIN/.venv/bin/python" ] || MAIN="$ROOT/../litchi-head"
 BACKEND_PORT=8000
 FRONTEND_PORT="${LITCHI_3D_PORT:-3010}"
 BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}/api/health"
