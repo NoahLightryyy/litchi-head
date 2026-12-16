@@ -66,7 +66,7 @@ function BoardCompanies({ board, selected, onAdd }: SearchProps & { board: Secto
       <Link href={`/sector/${board.id}`} className="text-sm text-accent-blue"><T s={"查看板块详情 ↗"} /></Link>
     </div>
     <p className="my-2 text-sm text-text-muted"><T s={"关联依据：东方财富「{0}」板块成分股。归属该板块不代表主营业务占比或投资推荐。"} v={[board.name]} /></p>
-    {members.data && <details className="my-2 text-sm text-text-muted">
+    {members.data && <details open={members.data.meta.status === "stale"} className="my-2 text-sm text-text-muted">
       <summary className="cursor-pointer"><T s={"数据来源与限制 · 东方财富"} /><T s={members.data.meta.cached ? " · 缓存" : ""} /><T s={members.data.meta.status !== "success" ? " · 部分数据可用" : ""} /></summary>
       <MarketDataNotice meta={members.data.meta} refreshError={members.isError} />
     </details>}
