@@ -175,6 +175,16 @@ def test_report_identity_and_publication_date(change):
         parse_report(html, "测试药业股份有限公司", "半年报", "https://example.com", "r")
 
 
+def test_report_identity_ignores_bracket_width_but_not_the_name():
+    html = '<div>公告日期:2026-03-31</div>' \
+           '<div id="content">东鹏饮料（集团）股份有限公司 年度报告</div>'
+    report = parse_report(html, "东鹏饮料(集团)股份有限公司", "年报", "https://example.com", "r")
+    assert "东鹏饮料（集团）股份有限公司" in report.excerpt
+    for other in ("东鹏饮料股份有限公司", "东鹏控股(集团)股份有限公司", " "):
+        with pytest.raises(ValueError, match="mismatch"):
+            parse_report(html, other, "年报", "https://example.com", "r")
+
+
 def test_incomplete_model_output_retries_before_saving(client):
     with patch.object(module, "fetch_evidence", AsyncMock(return_value=evidence())), \
             patch.object(module.llm_service, "invoke_structured", AsyncMock(
