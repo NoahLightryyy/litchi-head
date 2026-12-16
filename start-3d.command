@@ -110,10 +110,11 @@ else
   fail "没有找到 pnpm。" "请执行：npm install -g pnpm@10.33.0 后重试。"
 fi
 # 锁定文件有变化时也要重装，否则新增的依赖会缺失、构建失败
+# 依赖目录要清空重装时 pnpm 会停下来问 Y/n，双击启动的人不该看到，直接重装
 LOCK_STAMP="frontend/node_modules/.litchi-lock.yaml"
 if ! cmp -s frontend/pnpm-lock.yaml "$LOCK_STAMP"; then
   step "安装 3D 前端依赖（首次或依赖有更新，约 1–3 分钟）"
-  pnpm_run --dir frontend install --frozen-lockfile || fail "前端依赖安装失败。" "请检查网络后重试。"
+  pnpm_run --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false || fail "前端依赖安装失败。" "请检查网络后重试。"
   cp frontend/pnpm-lock.yaml "$LOCK_STAMP"
 fi
 

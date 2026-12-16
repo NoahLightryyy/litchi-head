@@ -174,7 +174,7 @@ $LockStamp = "frontend\node_modules\.litchi-lock.yaml"
 if (-not (Test-Path $LockStamp) -or
     (Get-FileHash $LockFile).Hash -ne (Get-FileHash $LockStamp).Hash) {
     Step "安装前端依赖（首次运行或依赖有更新，需要几分钟）"
-    & cmd.exe /c "$Pnpm --dir frontend install --frozen-lockfile"
+    & cmd.exe /c "$Pnpm --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false"
     if ($LASTEXITCODE -ne 0) { Fail "前端依赖安装失败。" @("请检查网络后重试。") }
     Copy-Item $LockFile $LockStamp -Force
 }
