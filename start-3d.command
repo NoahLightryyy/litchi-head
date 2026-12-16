@@ -72,8 +72,9 @@ else
   [ -x "$MAIN/.venv/bin/python" ] || fail "没有找到主仓的 Python 环境：$MAIN/.venv" \
     "请先在主仓 litchi-head 里双击 start.command 完成一次安装，然后再用本文件。"
   say "启动后端（主仓：$MAIN）"
+  # --loop asyncio：默认的 uvloop 自己解析域名，会绕过 src/utils/dns_fallback.py 的备用解析
   (cd "$MAIN" && PYTHONUTF8=1 exec .venv/bin/python -m uvicorn backend.main:app \
-    --host 127.0.0.1 --port "$BACKEND_PORT") > "$BACKEND_LOG" 2>&1 &
+    --host 127.0.0.1 --port "$BACKEND_PORT" --loop asyncio) > "$BACKEND_LOG" 2>&1 &
   BACKEND_PID=$!
   wait_for "$BACKEND_URL" "$BACKEND_PID" 90
   case $? in
