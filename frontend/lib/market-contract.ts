@@ -344,7 +344,7 @@ export function parseSectorDetailEnvelope(value: unknown): MarketEnvelope<Sector
     () => false,
   );
   if (envelope.data.change_pct === null && (
-    envelope.meta.status !== "partial" ||
+    (envelope.meta.status !== "partial" && envelope.meta.status !== "stale") ||
     !envelope.meta.limitations.some((item) => item.code === "BOARD_QUOTE_UNAVAILABLE")
   )) {
     throw new MarketContractError();
