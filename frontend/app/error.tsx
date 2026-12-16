@@ -10,7 +10,7 @@ export default function Error({
   reset: () => void;
 }) {
   return (
-    <div className="flex items-center justify-center min-h-[60vh] bg-bg-primary">
+    <div className="flex h-full min-h-[60vh] items-center justify-center">
       <div className="text-center max-w-md p-8">
         <div className="text-4xl mb-4">⚠️</div>
         <h2 className="text-lg font-semibold text-text-primary mb-2"><T s={"页面渲染出错"} /></h2>

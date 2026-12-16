@@ -8,8 +8,8 @@ export function SectorSummary({ items, source, historical, news = [] }: { items:
   if (!items.length) return null;
   const summary = summarizeSectors(items, source);
   const background = sectorContextNews(news, summary.contexts);
-  return <aside aria-label="榜单怎么看" className="rounded-lg border border-accent-blue/20 bg-accent-blue/5 p-4 space-y-3 text-sm leading-6">
-    <h4 className="font-semibold"><T s={"榜单怎么看"} /></h4>
+  return <aside aria-labelledby="sector-summary-title" className="rounded-lg border border-accent-blue/20 bg-accent-blue/5 p-4 space-y-3 text-sm leading-6">
+    <h4 id="sector-summary-title" className="font-semibold"><T s={"榜单怎么看"} /></h4>
     <p><T s={historical ? "按保留的历史榜单看：" : "这份榜单显示："} /><T s={summary.fact} /></p>
     <p><strong className="text-accent-blue"><T s={"可能意味着什么："} /></strong><T s={summary.inference} /></p>
     {summary.contexts.length > 0 && <details>

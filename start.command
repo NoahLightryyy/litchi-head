@@ -134,9 +134,12 @@ else
   fail "没有找到 pnpm。" "请执行：npm install -g pnpm@10.33.0 后重试。"
 fi
 
-if [ ! -d frontend/node_modules ]; then
-  step "安装前端依赖（首次运行，需要几分钟）"
+# 锁定文件有变化时也要重装，否则新增的依赖会缺失、构建失败
+LOCK_STAMP="frontend/node_modules/.litchi-lock.yaml"
+if ! cmp -s frontend/pnpm-lock.yaml "$LOCK_STAMP"; then
+  step "安装前端依赖（首次运行或依赖有更新，需要几分钟）"
   pnpm_run --dir frontend install --frozen-lockfile || fail "前端依赖安装失败。" "请检查网络后重试。"
+  cp frontend/pnpm-lock.yaml "$LOCK_STAMP"
 fi
 
 # ── 5. 前端构建（源码有变化才重建） ────────────────────────────

@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/components/shared/locale-provider";
 
 import { T } from "@/components/shared/t";
 import Link from "next/link";
@@ -74,6 +75,7 @@ export function MarketIndices({ indices, loading, error, meta, refreshError, onR
 function MarketIndexCard({ index, conflicted, verifiedSources }: {
   index: MarketIndex; conflicted?: boolean; verifiedSources: string[];
 }) {
+  const { t: tr } = useLocale();
   const isUp = index.change_pct >= 0;
   const dataTime = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
@@ -85,7 +87,7 @@ function MarketIndexCard({ index, conflicted, verifiedSources }: {
     hour12: false,
   }).format(new Date(index.as_of));
   return (
-    <Link href={`/index/${index.code === "000001" ? "sh" : "sz"}${index.code}`} aria-label={`查看${index.name}K线`} className="block rounded-lg border border-bg-tertiary bg-bg-secondary p-4 hover:border-accent-blue focus-visible:outline-2 transition-colors">
+    <Link href={`/index/${index.code === "000001" ? "sh" : "sz"}${index.code}`} aria-label={tr("查看{0}K线", [index.name])} className="block rounded-lg border border-bg-tertiary bg-bg-secondary p-4 hover:border-accent-blue focus-visible:outline-2 transition-colors">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs text-text-muted"><T s={index.code} /></span>
         <span className={`text-xs font-medium ${isUp ? "text-accent-green" : "text-accent-red"}`}>

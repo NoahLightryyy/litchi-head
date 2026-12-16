@@ -1,0 +1,26 @@
+diff --git a/web/Html.js b/web/Html.js
+index 81d68b7f4e9893a7d0b436a398bb38883d333374..2abd5603f0b4ecadf07c1d32ca458f72017a19e6 100644
+--- a/web/Html.js
++++ b/web/Html.js
+@@ -140,7 +140,11 @@ const Html = /* @__PURE__ */React.forwardRef(({
+   }, [occlude]);
+   React.useLayoutEffect(() => {
+     if (group.current) {
+-      const currentRoot = root.current = ReactDOM.createRoot(el);
++      // patched: each mount gets its own container, so a StrictMode re-run never reuses a root's node,
++      // and the old root can be unmounted after the current render (React 19 forbids a sync unmount mid-render).
++      const container = document.createElement('div');
++      el.appendChild(container);
++      const currentRoot = root.current = ReactDOM.createRoot(container);
+       scene.updateMatrixWorld();
+       if (transform) {
+         el.style.cssText = `position:absolute;top:0;left:0;pointer-events:none;overflow:hidden;`;
+@@ -153,7 +157,7 @@ const Html = /* @__PURE__ */React.forwardRef(({
+       }
+       return () => {
+         if (target) target.removeChild(el);
+-        currentRoot.unmount();
++        setTimeout(() => { currentRoot.unmount(); container.remove(); }, 0);
+       };
+     }
+   }, [target, transform]);

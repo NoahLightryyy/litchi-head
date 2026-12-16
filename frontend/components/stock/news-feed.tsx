@@ -39,7 +39,7 @@ export function NewsFeed({code}: {code: string}) {
         <p className="mt-1 text-xs text-text-muted"><T s={"自动检索公司相关新闻与官方公告 · 发布时间按北京时间"} /></p></div>
       <div className="flex items-center gap-2">
         <label className="text-xs text-text-muted"><T s={"时间范围"} /><T s={" "} /><select aria-label={tr("新闻时间范围")} value={days} onChange={e => {setDays(Number(e.target.value)); setPage(1);}} className="bg-bg-primary rounded p-2">
-          {[7,30,90].map(d => <option key={d} value={d}>近 {d} 天</option>)}
+          {[7,30,90].map(d => <option key={d} value={d}>{tr("近 {0} 天", [d])}</option>)}
         </select></label>
         <button className={button} disabled={query.isFetching || !online} onClick={() => void query.refetch()}><T s={query.isFetching ? "检索中…" : "刷新新闻"} /></button>
       </div>

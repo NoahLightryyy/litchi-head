@@ -2,6 +2,7 @@ export function parseRawDaily(value: unknown, symbol: string) {
   const x = value as Record<string, unknown>;
   if (!x || x.symbol !== symbol || x.source !== "tencent" || x.price_basis !== "raw" ||
       x.verification !== "single_source" || !Array.isArray(x.bars)) throw new Error("备用日线格式不兼容");
+  if (x.status === "unsupported") throw new Error("腾讯备用日线没有这只股票（常见于北交所或刚上市的股票）");
   if (x.status !== "success_data" || !x.bars.length) throw new Error("腾讯备用日线暂不可用");
   let previous = "";
   const bars = x.bars.map((item: Record<string, unknown>) => {
