@@ -7,6 +7,7 @@ import hashlib
 import logging
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -127,13 +128,18 @@ def report_links(html: str, code: str) -> list[tuple[str, str]]:
     return list(found.values())[:2]
 
 
+def _identity(text: str) -> str:
+    """Comparable form of a company name: Sina writes (集团), filings write （集团）."""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+
+
 def parse_report(html: str, company: str, title: str, url: str, source_id: str) -> CompanySource:
     soup = BeautifulSoup(html, "html.parser")
     content = soup.select_one("#content")
     if not content:
         raise ValueError("Report body missing")
     text = re.sub(r"\s+", " ", content.get_text(" ", strip=True))
-    if re.sub(r"\s+", "", company) not in re.sub(r"\s+", "", text[:16000]):
+    if not _identity(company) or _identity(company) not in _identity(text[:16000]):
         raise ValueError("Report company mismatch")
     published = re.search(r"公告日期\s*[:：]\s*(\d{4}-\d{2}-\d{2})", soup.get_text(" "))
     if not published:
