@@ -251,6 +251,9 @@ test("板块报价缺失时保留成分股，要求partial与明确诊断", () =
   const parsed = parseSectorDetailEnvelope(envelope);
   assert.equal(parsed.data.change_pct, null);
   assert.equal(parsed.data.stocks.length, 1);
+  const saved = parseSectorDetailEnvelope({ ...envelope,
+    meta: {...envelope.meta, status: "stale", cached: true} });
+  assert.equal(saved.meta.status, "stale");
   assert.throws(() => parseSectorDetailEnvelope({ ...envelope,
     meta: {...envelope.meta, status: "success"} }), MarketContractError);
   assert.throws(() => parseSectorDetailEnvelope({ ...envelope,

@@ -97,7 +97,10 @@ test("读取漏斗与成分股：数据不完整时报错，坏条目被过滤",
     await assert.rejects(data.readFunnel(), /不完整/);
     api.getRaw = async () => ({ data: { stocks: [{ code: "001309", name: "德明利", price: 176.5, change_pct: -4.36, fund_flow: -1.4 }, { code: "bad", name: "x" }] } }) as never;
     const stocks = await data.readSectorStocks("BK1036");
-    assert.deepEqual(stocks.map(s => s.code), ["001309"]);
+    assert.deepEqual(stocks.list.map(s => s.code), ["001309"]);
+    assert.equal(stocks.history, null);
+    api.getRaw = async () => ({ data: { stocks: [] }, meta: { status: "stale", limitations: [{ code: "BOARD_SNAPSHOT_MAY_BE_DELAYED", message: "保存于 2026-12-16 17:49" }] } }) as never;
+    assert.match((await data.readSectorStocks("BK1036")).history ?? "", /保存于/);
     api.getRaw = async () => ({ data: {} }) as never;
     await assert.rejects(data.readSectorStocks("BK1036"), /不完整/);
   } finally { api.getRaw = old; }

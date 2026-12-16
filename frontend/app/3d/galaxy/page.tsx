@@ -22,7 +22,7 @@ export default function GalaxyPage() {
   const [tick, setTick] = useState(0);
   const [category, setCategory] = useState<Category>("industry");
   const [focusId, setFocusId] = useState<string | null>(null);
-  const [stocks, setStocks] = useState<{ id: string; list: SectorStock[]; error: string } | null>(null);
+  const [stocks, setStocks] = useState<{ id: string; list: SectorStock[]; history: string | null; error: string } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
 
@@ -35,8 +35,8 @@ export default function GalaxyPage() {
     if (!focusId) return;
     let alive = true;
     readSectorStocks(focusId)
-      .then(list => { if (alive) setStocks({ id: focusId, list, error: "" }); })
-      .catch(e => { if (alive) setStocks({ id: focusId, list: [], error: e instanceof Error ? e.message : "读取失败" }); });
+      .then(({ list, history }) => { if (alive) setStocks({ id: focusId, list, history, error: "" }); })
+      .catch(e => { if (alive) setStocks({ id: focusId, list: [], history: null, error: e instanceof Error ? e.message : "读取失败" }); });
     return () => { alive = false; };
   }, [focusId]);
 
@@ -75,6 +75,7 @@ export default function GalaxyPage() {
       </div>
       {!members && <p className="mt-3 text-xs text-white/60"><T s={"正在读取成分股…"} /></p>}
       {members?.error && <p className="mt-3 text-xs text-[#f6ad55]"><T s={"成分股读取失败：{0}"} v={[members.error]} /></p>}
+      {members?.history && <p role="status" className="mt-3 rounded-lg border border-[#f6ad55]/40 bg-[#f6ad55]/10 px-2 py-1.5 text-xs text-[#f6ad55]"><T s={members.history} /></p>}
       {members && !members.error && members.list.length === 0 && <p className="mt-3 text-xs text-white/60"><T s={"这个板块暂时没有成分股数据。"} /></p>}
       {pick && <div className="mt-3 rounded-lg bg-white/10 p-3">
         <p className="font-medium text-white"><MachineText text={pick.name} /> <span className="text-xs text-white/50"><T s={pick.code} /></span></p>

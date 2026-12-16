@@ -59,12 +59,17 @@ export async function readSectors(): Promise<{ sectors: SectorLite[]; asOf: stri
   return { sectors, asOf: sectors[0]?.as_of ?? null, source: sectors[0]?.source ?? null };
 }
 
-export async function readSectorStocks(id: string): Promise<SectorStock[]> {
-  const raw = await api.getRaw<{ data?: { stocks?: unknown } }>(`/market/sector/${encodeURIComponent(id)}`);
+/** history：东方财富断开、显示的是上次保存的数据时，说明是什么时候的数据；实时数据为 null。 */
+export async function readSectorStocks(id: string): Promise<{ list: SectorStock[]; history: string | null }> {
+  const raw = await api.getRaw<{ data?: { stocks?: unknown }; meta?: { status?: string; limitations?: { code: string; message: string }[] } }>(`/market/sector/${encodeURIComponent(id)}`);
   const list = raw?.data?.stocks;
   if (!Array.isArray(list)) throw new Error("成分股数据不完整");
-  return list.filter((s): s is SectorStock => !!s && typeof s.code === "string" && /^\d{6}$/.test(s.code) && typeof s.name === "string" && numOrNull(s.change_pct))
+  const history = raw.meta?.status === "stale"
+    ? raw.meta.limitations?.find(l => l.code === "BOARD_SNAPSHOT_MAY_BE_DELAYED")?.message ?? "更新暂不可用，显示上次行情。"
+    : null;
+  const stocks = list.filter((s): s is SectorStock => !!s && typeof s.code === "string" && /^\d{6}$/.test(s.code) && typeof s.name === "string" && numOrNull(s.change_pct))
     .map(s => ({ code: s.code, name: s.name, price: s.price ?? null, change_pct: s.change_pct ?? null, fund_flow: s.fund_flow ?? null }));
+  return { list: stocks, history };
 }
 
 /* ── 大师圆桌 ── */
