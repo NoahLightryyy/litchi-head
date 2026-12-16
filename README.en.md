@@ -36,7 +36,7 @@ It focuses on one question: **what is the AI's conclusion based on, and does it 
 
 ## Features
 
-| | |
+| Feature | What it does |
 |---|---|
 | **Read the market** | Three major indices, sector fund flows, top gainers and losers. Each industry is a planet; click one to see its stocks |
 | **Look up stocks and ETFs** | Charts and indicators, financials, fund flows, announcements, news and related policy in one scene |
@@ -160,15 +160,11 @@ These features only call public data sources and do not use paid models.
 
 ```mermaid
 flowchart LR
-    A["Quotes · news<br/>financials · policy"] --> B["Check source<br/>and time"]
-    B --> C{"Enough evidence?"}
-    C -- "Missing or conflicting" --> X["Stop and say why"]
-    C -- "Yes" --> D["Analysts and<br/>investment schools"]
-    D --> E["Peer review"]
-    E --> F["Independent<br/>assessment"]
-    F --> G["Risk and planning"]
-    G --> H["Human review"]
-    H --> I["Records and<br/>retrospectives"]
+    A["Quotes, news, financials, policy<br/>source and time checked"] --> C{"Enough<br/>evidence?"}
+    C -- "No" --> X["Stop and<br/>say why"]
+    C -- "Yes" --> D["Analysts judge<br/>and review each other"]
+    D --> F["Independent assessment<br/>risk review"]
+    F --> H["Human review<br/>records"]
 ```
 
 - **Data.** Any one valid quote source is enough, and several back each other up. Conflicting identities or prices block the analysis; partial coverage is stated.
